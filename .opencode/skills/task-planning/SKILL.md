@@ -152,7 +152,7 @@ Then stop. Do NOT call the build agent. Do NOT edit source. Wait for the user.
 
 ## Step 5 — Hand off to build (only after user says proceed)
 
-When the user replies `proceed` (or equivalent), call the **build** agent via the `task` tool. Build runs on a cheaper model (deepseek-v4-flash) — the plan MD is what makes this safe: it's detailed enough that a cheaper model can execute it mechanically.
+When the user replies `proceed` (or equivalent), call the **build** agent via the `task` tool. Build runs on a cheaper model (deepseek-v4.1-flash) — the plan MD is what makes this safe: it's detailed enough that a cheaper model can execute it mechanically.
 
 The `task` prompt to build:
 
@@ -229,7 +229,7 @@ The manual ad-hoc refresh command is `/graphify` (see `.opencode/commands/graphi
 
 ## Step 8 — Docs sync (planner does this, NOT build)
 
-After the graph refresh (or if skipped), load the `docs-sync` skill and write the docs yourself. You run on glm-5.2 — docs are this repo's regression surface (no automated tests), so doc quality and AGENTS.md convention decisions need the smart model.
+After the graph refresh (or if skipped), load the `docs-sync` skill and write the docs yourself. You run on glm-5.3 — docs are this repo's regression surface (no automated tests), so doc quality and AGENTS.md convention decisions need the smart model.
 
 Follow the `docs-sync` skill's protocol:
 
@@ -285,12 +285,12 @@ If unsure whether a request warrants the full flow, default to running it — th
 
 | Step                     | Agent    | Model                     | Why                                             |
 | ------------------------ | -------- | ------------------------- | ----------------------------------------------- |
-| Interview + plan writing | planner  | glm-5.2 (smart)           | Judgment, ambiguity resolution                  |
-| Code implementation      | build    | deepseek-v4-flash (cheap) | Mechanical execution from detailed plan         |
-| Code review              | reviewer | deepseek-v4-flash (cheap) | Checklist verification, tsc/lint                |
-| Graph refresh            | planner  | glm-5.2 (smart)           | Trivial command, but planner owns the lifecycle |
-| Docs writing             | planner  | glm-5.2 (smart)           | Doc quality is the regression surface           |
-| Docs review              | reviewer | deepseek-v4-flash (cheap) | Checklist verification                          |
-| Archive                  | planner  | glm-5.2 (smart)           | Trivial, just file moves                        |
+| Interview + plan writing | planner  | glm-5.3 (smart)           | Judgment, ambiguity resolution                  |
+| Code implementation      | build    | deepseek-v4.1-flash (cheap) | Mechanical execution from detailed plan         |
+| Code review              | reviewer | deepseek-v4.1-flash (cheap) | Checklist verification, tsc/lint                |
+| Graph refresh            | planner  | glm-5.3 (smart)           | Trivial command, but planner owns the lifecycle |
+| Docs writing             | planner  | glm-5.3 (smart)           | Doc quality is the regression surface           |
+| Docs review              | reviewer | deepseek-v4.1-flash (cheap) | Checklist verification                          |
+| Archive                  | planner  | glm-5.3 (smart)           | Trivial, just file moves                        |
 
 The expensive judgment work (planning, docs) stays on the smart model. The token-heavy mechanical work (implementation, review) runs on the cheap model. The plan MD is the bridge that makes this safe — it's detailed enough that a cheap model can execute without judgment.
