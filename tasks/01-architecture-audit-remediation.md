@@ -470,3 +470,23 @@ Documentation is planner-owned after the code reviewer returns PASS; the build a
 - `docs/NeuralNetwork.md` — synchronize any Human Backpropagation accuracy/autosave descriptions affected by the collaborator extraction.
 - `docs/DesignSystem.md` — synchronize atom/molecule/organism inventories and the collapsible-helper path; include currently omitted existing CSS modules where the corresponding inventory is maintained.
 - No new `docs/*.md` file is warranted: this is internal remediation of existing architecture, not a new user-facing subsystem.
+
+## Implementation record (2026-12-18)
+
+All four phases and the docs sync are committed on `architecture-audit-remediation-impl` (not pushed, not merged, plan not archived — each awaits explicit user confirmation).
+
+| Check                                     | Result                                                                                                                                              |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run rebuild`                         | exit 0, no stale compiled files                                                                                                                     |
+| `npx tsc --noEmit` / ESLint / Prettier    | clean                                                                                                                                               |
+| `npm test`                                | 109 files / 1626 tests passed (master baseline: 104 / 1539)                                                                                         |
+| Playwright suite (36 tests)               | 35 passed, 1 failed — `mobile.spec.ts` "landing page renders the mobile layout" fails identically on untouched `master` (platform font/height diff) |
+| Layer guard                               | temporary forbidden imports in `ts/world/editors/stopEditor.ts` produced 5 `no-restricted-imports` errors; file restored                            |
+| Differential replays (temporary, deleted) | old vs new `drawSimulatorCars` over 600 random scenarios; old inline accuracy/autosave vs `AccuracyTracker`/`BrainAutoSave` over 200k random frames |
+| Real-browser smoke (ad hoc)               | human-backprop accuracy/autosave/Clear/Save/Restart/reload, world save + download + reload + OSM import + `?import=osm`, training simple + world    |
+
+Not done / not exercised:
+
+- Visual baselines were not updated. The suite was run with the locally installed Chromium build through a local-only config, because the Playwright-pinned browser build is not installed on this machine.
+- `graphify update .` was skipped — the `graphify` CLI is not installed on this machine (`graphify-out/` is gitignored).
+- The phone-camera steering overlay (`cameraControls.ts`, removed dead centroid field + named overlay colours) was not exercised manually: no camera hardware. Covered by typecheck and existing tests only.

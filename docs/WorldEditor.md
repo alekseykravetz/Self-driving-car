@@ -89,7 +89,7 @@ tinted ("stale") until rebuilt.
 
 The editor's bottom "Generate" checkbox has been replaced by a floating
 `<world-layers-toolbar>` (`ts/ui/molecules/worldLayersToolbar.ts` +
-`templates/worldLayersToolbarTemplate.ts`). It gives independent **visibility**
+`worldLayersToolbarTemplate.ts` beside it). It gives independent **visibility**
 control over each world layer via `<app-icon>` toggle buttons, plus the
 `regenerate` Regenerate action:
 
@@ -998,9 +998,43 @@ static load(info: any): Marking {
 
 ---
 
-## Editor System (`ts/world/editors/`)
+## Editor System (`ts/world/page/` host + `ts/world/editors/` tools)
 
-### World Editor (Master Coordinator)
+The world editor is split across two layers:
+
+- **Page host — `ts/world/page/worldEditorPage.ts`** (class `WorldEditor`,
+  Layer 4). The only world-editor module that constructs the concrete
+  `Viewport`, `MiniMap`, and `KeyboardManager`, wires the toolbars/panel custom
+  elements, and reads/writes the store.
+- **Editor tools — `ts/world/editors/**`** (Layer 2). `GraphEditor`,
+`CorridorEditor`, `InspectEditor`, the `MarkingEditor`family, and`WorldEditorOsmImporter`never import`viewport/`, `mini-map/`, `store/`,
+`ui/`, or the concrete `KeyboardManager`. They depend on small structural
+  **ports** instead, which the page host satisfies:
+
+| Port                                                        | Defined in                                 | Satisfied by                                      |
+| ----------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------- |
+| `EditorViewport` (`canvas`, `zoom`, `offset`, `getMouse()`) | `ts/world/types.ts`                        | `Viewport`                                        |
+| `KeyboardBindingManager` (`pushBindings`, `popBindings`)    | `ts/input/types.ts`                        | `KeyboardManager`                                 |
+| `WorldEditorPersistence`                                    | `ts/world/types.ts`                        | `StoreWorldEditorPersistence` (`ts/world/page/`)  |
+| `OsmImportLayersView`, `OsmImportProgressView`              | `ts/world/editors/worldEditorOsmImport.ts` | `<world-layers-toolbar>`, `<generation-progress>` |
+
+`BrushState` and `SegmentMetadata` (the road-panel ↔ editor data shapes) also
+live in `ts/world/types.ts`; `<world-editor-panel>` re-exports them.
+
+The boundary is enforced by an ESLint `no-restricted-imports` block for
+`ts/world/editors/**/*.ts` in `eslint.config.mjs` — if a tool needs something
+from a higher layer, add a port rather than an import.
+
+**Persistence port.** `WorldEditor` takes an optional third constructor
+argument, `persistence: WorldEditorPersistence` (default
+`new StoreWorldEditorPersistence()`). The port covers everything the editor
+stores: `getEditorWorld()` / `getActiveWorld()` / `selectEditorWorld()` /
+`setEditorWorld(world)` (localStorage key `editorWorld` + the store's active
+world selection) and `loadLayerVisibility()` / `saveLayerVisibility()`
+(`editor:worldLayers`). Tests inject an in-memory fake instead of mocking
+`localStorage` (`tests/unit/world/page/`).
+
+### World Editor (Page Host — `ts/world/page/worldEditorPage.ts`)
 
 ```typescript
 class WorldEditor {

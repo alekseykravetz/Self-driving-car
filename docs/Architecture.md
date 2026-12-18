@@ -97,14 +97,14 @@ import { Envelope } from '../math/primitives/envelope.js';
 
 ### Entry Points
 
-| Page                       | Entry module                                           |
-| -------------------------- | ------------------------------------------------------ |
-| `html/simulator.html`      | `ts/simulator/entry.ts`                                |
-| `html/traffic.html`        | `ts/traffic/entry.ts`                                  |
-| `html/race.html`           | `ts/race/entry.ts`                                     |
-| `html/world.html`          | `ts/world/entry.ts`                                    |
-| `html/human-training.html` | `ts/simulator/humanTraining/humanBackpropSimulator.ts` |
-| `index.html`               | `ts/landing/entry.ts`                                  |
+| Page                       | Entry module                          |
+| -------------------------- | ------------------------------------- |
+| `html/simulator.html`      | `ts/simulator/entry.ts`               |
+| `html/traffic.html`        | `ts/traffic/entry.ts`                 |
+| `html/race.html`           | `ts/race/entry.ts`                    |
+| `html/world.html`          | `ts/world/entry.ts`                   |
+| `html/human-training.html` | `ts/simulator/humanTraining/entry.ts` |
+| `index.html`               | `ts/landing/entry.ts`                 |
 
 ### Dependency Graph (Import Order)
 
@@ -116,7 +116,7 @@ math/primitives (Point, Segment, Polygon, Envelope)
   → math/graph (Graph)
   → math/spatialGrid, math/osm-importer
   → rendering (drawPoint, drawSegment, drawPolygon, drawEnvelope)
-  → world: items, markings, editors, corridor, trafficManager
+  → world: items, markings, editors (Layer 2 tools — ports only, see below), corridor, trafficManager
   → world/world, world/simple/simpleWorld, world/loader
   → camera, viewport, mini-map
   → audio
@@ -131,7 +131,8 @@ math/primitives (Point, Segment, Polygon, Envelope)
   → simulator/training/trainingSimulator
   → simulator/traffic/trafficSimulator
   → simulator/racing/raceSimulator
-  → simulator/humanTraining/humanBackpropSimulator
+  → simulator/humanTraining/humanBackpropSimulator (+ AccuracyTracker, BrainAutoSave)
+  → world/page (WorldEditor page host + StoreWorldEditorPersistence)
   → entry points (import everything needed and bootstrap)
 ```
 
@@ -218,7 +219,7 @@ to focused collaborators.
 | `car.ts`                     | Orchestrator: sensor, brain, physics, renderer, controls, audio callbacks                                                                                                                                                         |
 | `physics/carPhysics.ts`      | Motion (speed + translation), polygon creation, damage assessment. Steering (angle) handled by Car directly                                                                                                                       |
 | `physics/sensorRaycaster.ts` | Pure ray generation and intersection logic                                                                                                                                                                                        |
-| `rendering/carRenderer.ts`   | Sprite caching, mask compositing, draw (color/name/sensors)                                                                                                                                                                       |
+| `rendering/carRenderer.ts`   | Sprite caching, mask compositing, draw (color/name/sensor from plain `SensorDrawData`)                                                                                                                                            |
 | `carState.ts`                | `CarState` + `ControlsState` interfaces (breaks circular deps)                                                                                                                                                                    |
 | `brain/carBrainAdapter.ts`   | Sole bridge to NeuralNetwork: create, serialize, deserialize, feedforward; `inputLayerSize(rayCount, stateAware)` picks `rayCount*2+1` (state-aware) vs `rayCount+1` (legacy)                                                     |
 | `sensors/sensor.ts`          | Ray-casting state, obstacle detection, unified `sensorReadings` array; optional `trafficControls` param + `stateAware` flag for traffic-light perception                                                                          |
@@ -244,38 +245,42 @@ The AI brain and its visualization.
 
 Environment generation and interactive editing.
 
-| Module                         | Responsibility                                               |
-| ------------------------------ | ------------------------------------------------------------ |
-| `world.ts`                     | World class structure, properties, draw, static loader       |
-| `generation/worldGenerator.ts` | Procedural road/lane/separator/building/tree generation      |
-| `corridor.ts`                  | Standalone drivable-path object (authored or on-the-fly)     |
-| `trafficManager.ts`            | Traffic light cycling and intersection coordination          |
-| `types.ts`                     | Editor-specific type declarations (IWorld, etc.)             |
-| `editors/worldEditor.ts`       | Master editor coordinator                                    |
-| `editors/graphEditor.ts`       | Road network point/segment manipulation (one-way + hard-sep) |
-| `editors/corridorEditor.ts`    | Authors corridor world objects (start→end, tunnel mode)      |
-| `editors/markingEditor.ts`     | Base class for all marking placement tools                   |
-| `editors/*Editor.ts`           | Specialized editors (light, stop, start, target, etc.)       |
-| `items/building.ts`            | 3D building rendering with perspective                       |
-| `items/tree.ts`                | Procedural multi-level tree with noisy canopy                |
-| `markings/*.ts`                | Traffic marking types (start, stop, light, crossing, etc.)   |
+| Module                                | Responsibility                                                                                                                                       |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `world.ts`                            | World class structure, properties, draw, static loader                                                                                               |
+| `generation/worldGenerator.ts`        | Procedural road/lane/separator/building/tree generation                                                                                              |
+| `corridor.ts`                         | Standalone drivable-path object (authored or on-the-fly)                                                                                             |
+| `trafficManager.ts`                   | Traffic light cycling and intersection coordination                                                                                                  |
+| `types.ts`                            | World-layer types and ports: `IWorld`, `EditorType`, `BrushState`/`SegmentMetadata`, `EditorViewport`, `WorldEditorPersistence`                      |
+| `page/worldEditorPage.ts`             | `WorldEditor` — Layer-4 page host: owns `Viewport`, `MiniMap`, `KeyboardManager`, toolbars/panel wiring, save/load, and coordinates the editor tools |
+| `page/storeWorldEditorPersistence.ts` | `StoreWorldEditorPersistence` — `WorldEditorPersistence` port implemented over `StoreManager` + `localStorage` (`editorWorld`, `editor:worldLayers`) |
+| `editors/worldEditorOsmImport.ts`     | `WorldEditorOsmImporter` — OSM panel + chunked import; talks to the UI only through `OsmImportLayersView`/`OsmImportProgressView`                    |
+| `editors/segmentMetadata.ts`          | Pure brush/segment metadata helpers shared by the graph and inspect editors                                                                          |
+| `editors/graphEditor.ts`              | Road network point/segment manipulation (one-way + hard-sep)                                                                                         |
+| `editors/corridorEditor.ts`           | Authors corridor world objects (start→end, tunnel mode)                                                                                              |
+| `editors/markingEditor.ts`            | Base class for all marking placement tools                                                                                                           |
+| `editors/*Editor.ts`                  | Specialized editors (light, stop, start, target, etc.)                                                                                               |
+| `items/building.ts`                   | 3D building rendering with perspective                                                                                                               |
+| `items/tree.ts`                       | Procedural multi-level tree with noisy canopy                                                                                                        |
+| `markings/*.ts`                       | Traffic marking types (start, stop, light, crossing, etc.)                                                                                           |
 
 ### 5. Simulators & Training (`ts/simulator/training/`, `ts/world/simple/`)
 
 Training environments and genetic algorithm orchestration.
 
-| Module                        | Responsibility                                                                          |
-| ----------------------------- | --------------------------------------------------------------------------------------- |
-| `trainingPanel.ts`            | Custom element: training UI + genetic algorithm orchestration + car generation          |
-| `trainingSimulator.ts`        | Strategy host: shared state + helpers, delegates per-mode behavior to a strategy object |
-| `genetics/poolManager.ts`     | Pure functions for car creation, brain application, pool sorting                        |
-| `genetics/storageManager.ts`  | localStorage persistence: load/save/discard/legacy migration                            |
-| `modes/trafficFactory.ts`     | Traffic row generation for simple mode                                                  |
-| `modes/simpleModeBehavior.ts` | `SimpleSimState` + pure update functions + `SimpleTrainingStrategy` class               |
-| `modes/worldModeBehavior.ts`  | Pure `updateWorldCars()` function + `WorldTrainingStrategy` class                       |
-| `modes/borderCollision.ts`    | Collision response: push cars back onto road instead of stopping                        |
-| `rendering/carRenderer.ts`    | Simulator-specific car drawing: pool highlighting, name labels, layering                |
-| `templates/`                  | HTML template strings for custom elements                                               |
+| Module                         | Responsibility                                                                                                                                                                                                               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trainingPanel.ts`             | Custom element: training UI + genetic algorithm orchestration + car generation                                                                                                                                               |
+| `trainingSimulator.ts`         | Strategy host: shared state + helpers, delegates per-mode behavior to a strategy object                                                                                                                                      |
+| `genetics/poolManager.ts`      | Pure functions for car creation, brain application, pool sorting                                                                                                                                                             |
+| `genetics/storageManager.ts`   | localStorage persistence: load/save/discard/legacy migration                                                                                                                                                                 |
+| `modes/trafficFactory.ts`      | Traffic row generation for simple mode                                                                                                                                                                                       |
+| `modes/simpleModeBehavior.ts`  | `SimpleSimState` + pure update functions + `SimpleTrainingStrategy` class                                                                                                                                                    |
+| `modes/worldModeBehavior.ts`   | Pure `updateWorldCars()` function + `WorldTrainingStrategy` class                                                                                                                                                            |
+| `modes/borderCollision.ts`     | Collision response: push cars back onto road instead of stopping                                                                                                                                                             |
+| `rendering/simulatorCars.ts`   | Pure renderer: walks a `SimulatorCarDrawPlan` (layer order, viewport cull, alpha, pool colours, name labels) and calls `CarRenderer.draw` — no `Car` or pool knowledge                                                       |
+| `simulatorCarDrawPlan.ts`      | `buildSimulatorCarDrawPlan()` — classifies cars into regular / previous-pool / current-pool / KEYS layers as plain `CarDrawData` and picks the sensor car; plus the `drawSimulatorCars()` wrapper used by the mode behaviors |
+| `ts/ui/organisms/*Template.ts` | HTML template strings live beside their custom element (no `templates/` folders in domain directories)                                                                                                                       |
 
 ### 5b. Shared Simulator Utilities (`ts/simulator/`)
 
@@ -293,15 +298,15 @@ Functions shared by all canvas-based simulators (TrainingSimulator, TrafficSimul
 Scaffolding shared by every canvas-based simulator, plus the concrete simulators
 built on it (Live Traffic Jam, Racing).
 
-| Module                        | Responsibility                                                                                                                                                                                       |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `views/simulatorPageHost.ts`  | Lightweight host object carrying toolbar/panel refs, injected into `SimulatorShell` to decouple it from page-specific DOM queries                                                                    |
-| `core/simulatorShell.ts`      | Abstract base class: canvases/contexts, viewport/camera/mini-map, panel refs (via `SimulatorPageHost`), responsive layout, network visualizer, and the render-throttled `requestAnimationFrame` loop |
-| `traffic/trafficSimulator.ts` | Live Traffic Jam: loads a world, spawns self-driving cars on click, car-vs-car collision with “ghosting” of wrecks                                                                                   |
-| `traffic/trafficPanel.ts`     | Custom element `<traffic-panel>`: per-car list (swatch, status, speed, distance, read-only config) + select/remove/clear/pause controls                                                              |
-| `traffic/templates/`          | HTML template strings for the traffic panel                                                                                                                                                          |
-| `racing/raceSimulator.ts`     | Racing mode: competitive race from Start to Target markings with AI opponents, corridor progress tracking, countdown                                                                                 |
-| `racing/racePanel.ts`         | Race-specific DOM construction, statistics panel, restart button, countdown UI                                                                                                                       |
+| Module                                    | Responsibility                                                                                                                                                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `views/simulatorPageHost.ts`              | Lightweight host object carrying toolbar/panel refs, injected into `SimulatorShell` to decouple it from page-specific DOM queries                                                                    |
+| `core/simulatorShell.ts`                  | Abstract base class: canvases/contexts, viewport/camera/mini-map, panel refs (via `SimulatorPageHost`), responsive layout, network visualizer, and the render-throttled `requestAnimationFrame` loop |
+| `traffic/trafficSimulator.ts`             | Live Traffic Jam: loads a world, spawns self-driving cars on click, car-vs-car collision with “ghosting” of wrecks                                                                                   |
+| `traffic/trafficPanel.ts`                 | Custom element `<traffic-panel>`: per-car list (swatch, status, speed, distance, read-only config) + select/remove/clear/pause controls                                                              |
+| `ts/ui/organisms/trafficPanelTemplate.ts` | HTML template string for the traffic panel (lives beside `trafficPanel.ts`)                                                                                                                          |
+| `racing/raceSimulator.ts`                 | Racing mode: competitive race from Start to Target markings with AI opponents, corridor progress tracking, countdown                                                                                 |
+| `racing/racePanel.ts`                     | Race-specific DOM construction, statistics panel, restart button, countdown UI                                                                                                                       |
 
 `TrainingSimulator` (`ts/simulator/training/trainingSimulator.ts`) extends
 `SimulatorShell` and uses the **strategy pattern** — it detects the mode from the
@@ -327,14 +332,14 @@ Pure renderer functions extracted from math primitives to break the cross-cuttin
 dependency on Canvas 2D APIs. Each function accepts a primitive as data and an
 options interface for style control.
 
-| Module                | Responsibility                                                                               |
-| --------------------- | -------------------------------------------------------------------------------------------- |
-| `pointRenderer.ts`    | Draws `Point` as filled/outlined circles                                                     |
-| `segmentRenderer.ts`  | Draws `Segment` as styled lines with optional dash/cap                                       |
-| `polygonRenderer.ts`  | Draws `Polygon` as filled and stroked closed shapes                                          |
-| `envelopeRenderer.ts` | Draws `Envelope` by delegating to `drawPolygon`                                              |
-| `heatmapRenderer.ts`  | Paints a `HeatmapGrid` as a viewport-culled colour overlay (blue→cyan→yellow→red)            |
-| `sensorRenderer.ts`   | Draws `Sensor` rays and hit-point dots (extracted from `Sensor` class to `rendering/` layer) |
+| Module                | Responsibility                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `pointRenderer.ts`    | Draws `Point` as filled/outlined circles                                                                                  |
+| `segmentRenderer.ts`  | Draws `Segment` as styled lines with optional dash/cap                                                                    |
+| `polygonRenderer.ts`  | Draws `Polygon` as filled and stroked closed shapes                                                                       |
+| `envelopeRenderer.ts` | Draws `Envelope` by delegating to `drawPolygon`                                                                           |
+| `heatmapRenderer.ts`  | Paints a `HeatmapGrid` as a viewport-culled colour overlay (blue→cyan→yellow→red)                                         |
+| `sensorRenderer.ts`   | Draws sensor rays and hit-point dots from plain `SensorDrawData` (built by `Sensor.toDrawData()`); never imports `Sensor` |
 
 These are importable by any file that needs them (World, editors, markings) via
 `import { drawPoint } from '../rendering/pointRenderer.js'`.
@@ -351,15 +356,15 @@ These are importable by any file that needs them (World, editors, markings) via
 
 ### 8. Racing, Audio & Utilities (`ts/simulator/racing/`, `ts/audio/`, `ts/`)
 
-| Module                              | Responsibility                                                                                         |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `simulator/racing/raceSimulator.ts` | `RaceSimulator` — extends `SimulatorShell`; racing logic, car generation, countdown, corridor progress |
-| `simulator/racing/racePanel.ts`     | `RacePanel` — DOM assembly, stats updates, toolbar wiring for the race page                            |
-| `audio/sound.ts`                    | Audio synthesis (beep, explosion, ta-daa fanfare)                                                      |
-| `math/collision.ts`                 | `polysIntersect` — edge intersection detection (moved from utils.ts)                                   |
-| `math/color.ts`                     | `getRGBA`, `getRandomColor` (moved from utils.ts)                                                      |
-| `store/serialization.ts`            | `safeJsonParse`, `stripFileExtension` (moved from utils.ts)                                            |
-| `types.ts`                          | Global type/interface declarations                                                                     |
+| Module                              | Responsibility                                                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `simulator/racing/raceSimulator.ts` | `RaceSimulator` — extends `SimulatorShell`; racing logic, car generation, countdown, corridor progress                  |
+| `simulator/racing/racePanel.ts`     | `RacePanel` — DOM assembly, stats updates, toolbar wiring for the race page                                             |
+| `audio/sound.ts`                    | Audio synthesis (beep, explosion, ta-daa fanfare)                                                                       |
+| `math/collision.ts`                 | `polysIntersect` — edge intersection detection (moved from utils.ts)                                                    |
+| `math/color.ts`                     | `getRGBA`, `getRandomColor` (moved from utils.ts)                                                                       |
+| `math/serialization.ts`             | `safeJsonParse`, `stripFileExtension` — pure helpers in the math layer so no layer needs an upward import into `store/` |
+| `types.ts`                          | Global type/interface declarations                                                                                      |
 
 ### 9. UI Components (`ts/ui/` — Atomic Design)
 
@@ -374,10 +379,11 @@ into three layers under `ts/ui/`:
 
 **Atom-level files:**
 
-| Module            | Responsibility                                                                                  |
-| ----------------- | ----------------------------------------------------------------------------------------------- |
-| `appIcon.ts`      | `<app-icon>` custom element — inlines registry SVG, `currentColor` + `.ic-*` animations         |
-| `iconRegistry.ts` | Central SVG icon registry (`ICON_REGISTRY`, `IconName`) — single source of truth for every icon |
+| Module            | Responsibility                                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `appIcon.ts`      | `<app-icon>` custom element — inlines registry SVG, `currentColor` + `.ic-*` animations             |
+| `iconRegistry.ts` | Central SVG icon registry (`ICON_REGISTRY`, `IconName`) — single source of truth for every icon     |
+| `tooltip.ts`      | Global tooltip behaviour (hover/focus + capture-phase Escape dismissal) for `data-tooltip` elements |
 
 > `KeyboardManager` and its pure `LatchedToggle` state machine live in `ts/input/`
 > — they are cross-cutting input utilities outside the Atomic Design tree (used
@@ -386,12 +392,13 @@ into three layers under `ts/ui/`:
 
 **Molecule-level components:**
 
-| Module                  | Tag             | Responsibility                                                                                 |
-| ----------------------- | --------------- | ---------------------------------------------------------------------------------------------- |
-| `worldSetup.ts`         | `<world-setup>` | Composition root: file I/O, border/tracking mode (+ best-pool car picker), camera debug toggle |
-| `worldSetupTemplate.ts` | —               | HTML template for the toolbar                                                                  |
-| `modeControls.ts`       | —               | `ToolbarModeControls` — border/tracking/viewport modes + best-pool track-car index             |
-| `assetSelectors.ts`     | —               | `ToolbarAssetSelectors` — world/car picker popovers and file I/O binding                       |
+| Module                  | Tag             | Responsibility                                                                                                                              |
+| ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `collapsibleToolbar.ts` | —               | `makeToolbarCollapsible(host, name)` — shared collapse/expand behaviour for the six toolbars (a molecule: it renders its own toggle button) |
+| `worldSetup.ts`         | `<world-setup>` | Composition root: file I/O, border/tracking mode (+ best-pool car picker), camera debug toggle                                              |
+| `worldSetupTemplate.ts` | —               | HTML template for the toolbar                                                                                                               |
+| `modeControls.ts`       | —               | `ToolbarModeControls` — border/tracking/viewport modes + best-pool track-car index                                                          |
+| `assetSelectors.ts`     | —               | `ToolbarAssetSelectors` — world/car picker popovers and file I/O binding                                                                    |
 
 <!-- assetSelectors.ts moved from organisms to molecules (2026-08-13) -->
 
@@ -408,18 +415,21 @@ into three layers under `ts/ui/`:
 
 **Organism-level panels:**
 
-| Module                         | Tag                             | Responsibility                                            |
-| ------------------------------ | ------------------------------- | --------------------------------------------------------- |
-| `trainingPanel.ts`             | `<training-panel>`              | Training UI + genetic algorithm + car generation          |
-| `trainingPanelTemplate.ts`     | —                               | HTML template for the training panel                      |
-| `trainingInitModal.ts`         | `<training-init-modal>`         | Training init modal (params + car config + brain source)  |
-| `trainingInitModalTemplate.ts` | —                               | HTML template for the init modal                          |
-| `humanTrainingPanel.ts`        | `<human-training-panel>`        | Human backpropagation training info display               |
-| `humanTrainingConfigModal.ts`  | `<human-training-config-modal>` | Car config modal for human backprop mode                  |
-| `trafficPanel.ts`              | `<traffic-panel>`               | Live Traffic Jam: per-car list, select/remove/clear/pause |
-| `storePanel.ts`                | `<store-panel>`                 | Landing-page read-only viewer/manager                     |
-| `storePanelTemplate.ts`        | —                               | HTML template for the store panel                         |
-| `previewSimulator.ts`          | `<preview-simulator>`           | Landing-page canvas lifecycle shell                       |
+| Module                                | Tag                             | Responsibility                                            |
+| ------------------------------------- | ------------------------------- | --------------------------------------------------------- |
+| `trainingPanel.ts`                    | `<training-panel>`              | Training UI + genetic algorithm + car generation          |
+| `trainingPanelTemplate.ts`            | —                               | HTML template for the training panel                      |
+| `trainingInitModal.ts`                | `<training-init-modal>`         | Training init modal (params + car config + brain source)  |
+| `trainingInitModalTemplate.ts`        | —                               | HTML template for the init modal                          |
+| `humanTrainingPanel.ts`               | `<human-training-panel>`        | Human backpropagation training info display               |
+| `humanTrainingPanelTemplate.ts`       | —                               | HTML template for the human-training panel                |
+| `humanTrainingConfigModal.ts`         | `<human-training-config-modal>` | Car config modal for human backprop mode                  |
+| `humanTrainingConfigModalTemplate.ts` | —                               | HTML template for the config modal                        |
+| `trafficPanel.ts`                     | `<traffic-panel>`               | Live Traffic Jam: per-car list, select/remove/clear/pause |
+| `trafficPanelTemplate.ts`             | —                               | HTML template for the traffic panel                       |
+| `storePanel.ts`                       | `<store-panel>`                 | Landing-page read-only viewer/manager                     |
+| `storePanelTemplate.ts`               | —                               | HTML template for the store panel                         |
+| `previewSimulator.ts`                 | `<preview-simulator>`           | Landing-page canvas lifecycle shell                       |
 
 The landing preview's simulation state and RAF loop live in the plain
 `ts/landing/previewSimulatorEngine.ts` engine. The custom element only creates
@@ -729,5 +739,5 @@ were rewritten to allocate nothing per car/ray/segment:
 | Private members          | `#` prefix (ES2022 private fields)                                                                                                                                                                                                                                                                                                                                                                             |
 | Serialization            | `static load(info)` factory + instance `toInfo()` method                                                                                                                                                                                                                                                                                                                                                       |
 | Drawing                  | Math primitives (`Point`, `Segment`, `Polygon`, `Envelope`) are pure data — their draw logic lives in `ts/rendering/` as standalone renderer functions (`drawPoint`, `drawSegment`, `drawPolygon`, `drawEnvelope`). Higher-level classes (`World`, `Car`, editors) own their own `draw(ctx, options?)` and call renderers as needed. Options are typed interfaces (`CarDrawOptions`, `WorldDrawOptions`, etc.) |
-| Templates                | HTML template strings in `templates/` subdirectories                                                                                                                                                                                                                                                                                                                                                           |
+| Templates                | HTML template strings in `*Template.ts` files beside their custom element (`ts/ui/molecules/`, `ts/ui/organisms/`)                                                                                                                                                                                                                                                                                             |
 | Custom elements          | `connectedCallback()` renders template, `configure()` binds                                                                                                                                                                                                                                                                                                                                                    |
