@@ -1,4 +1,4 @@
-import { IWorld, WorldDrawOptions } from '../types.js';
+import type { IWorld, WorldDrawOptions } from '../types.js';
 import { Point } from '../../math/primitives/point.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { Envelope } from '../../math/primitives/envelope.js';

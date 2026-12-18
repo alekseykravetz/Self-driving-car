@@ -1,5 +1,5 @@
 import type { ShortcutDef, ToolbarUpdater } from '../../input/types.js';
-import { makeToolbarCollapsible } from '../atoms/collapsibleToolbar.js';
+import { makeToolbarCollapsible } from './collapsibleToolbar.js';
 import { SHORTCUTS_TOOLBAR_TEMPLATE } from './shortcutsToolbarTemplate.js';
 
 /**

@@ -1,5 +1,5 @@
 import type { EditorType } from '../../world/types.js';
-import { makeToolbarCollapsible } from '../atoms/collapsibleToolbar.js';
+import { makeToolbarCollapsible } from './collapsibleToolbar.js';
 import { EDITOR_TOOLBAR_TEMPLATE } from './editorToolbarTemplate.js';
 
 export class EditorToolbarElement extends HTMLElement {

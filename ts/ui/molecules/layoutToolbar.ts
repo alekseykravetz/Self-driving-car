@@ -1,5 +1,5 @@
 import type { LayoutMode } from '../../simulator/types.js';
-import { makeToolbarCollapsible } from '../atoms/collapsibleToolbar.js';
+import { makeToolbarCollapsible } from './collapsibleToolbar.js';
 import { LAYOUT_TOOLBAR_TEMPLATE } from './layoutToolbarTemplate.js';
 
 export class LayoutToolbarElement extends HTMLElement {

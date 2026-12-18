@@ -6,12 +6,16 @@ const VIDEO_DOWNSCALE_FACTOR = 4;
 const REVERSE_SIZE_RATIO = 0.8;
 const FORWARD_SIZE_RATIO = 1.2;
 
+/** Fill colors of the detected-wheel overlay, by driving state. */
+const OVERLAY_FORWARD_COLOR = 'blue';
+const OVERLAY_REVERSE_COLOR = 'red';
+const OVERLAY_NEUTRAL_COLOR = 'gray';
+
 interface DetectionOverlay {
   wheelCenter: Point;
   wheelRadius: number;
   forward: boolean;
   reverse: boolean;
-  centroids: Point[];
 }
 
 export class CameraControls {
@@ -147,25 +151,21 @@ export class CameraControls {
       wheelRadius,
       forward: this.forward,
       reverse: this.reverse,
-      centroids: [leftMarker.centroid as Point, rightMarker.centroid as Point],
     };
   }
 
   #drawDetectionOverlay(overlay: DetectionOverlay): void {
-    const { wheelCenter, wheelRadius, forward, reverse, centroids } = overlay;
+    const { wheelCenter, wheelRadius, forward, reverse } = overlay;
 
+    // Wheel disc colored by the forward/reverse/neutral driving state.
     this.ctx.beginPath();
-    this.ctx.fillStyle = forward ? 'blue' : reverse ? 'red' : 'gray'; // Indicate forward/reverse state
+    this.ctx.fillStyle = forward
+      ? OVERLAY_FORWARD_COLOR
+      : reverse
+        ? OVERLAY_REVERSE_COLOR
+        : OVERLAY_NEUTRAL_COLOR;
     this.ctx.arc(wheelCenter.x, wheelCenter.y, wheelRadius, 0, 2 * Math.PI);
     this.ctx.fill();
-
-    // Optionally draw detected marker points/centroids for debugging
-    this.ctx.fillStyle = 'lime';
-    for (const centroid of centroids) {
-      this.ctx.beginPath();
-      this.ctx.arc(centroid.x, centroid.y, 5, 0, 2 * Math.PI);
-      this.ctx.fill();
-    }
   }
 
   #loop(): void {

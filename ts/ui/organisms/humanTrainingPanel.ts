@@ -1,4 +1,4 @@
-import { HUMAN_TRAINING_PANEL_TEMPLATE } from '../../simulator/humanTraining/templates/humanTrainingPanelTemplate.js';
+import { HUMAN_TRAINING_PANEL_TEMPLATE } from './humanTrainingPanelTemplate.js';
 import type { CarInfo } from '../../car/car.js';
 import { CarConfigPanel } from '../molecules/carConfigPanel.js';
 

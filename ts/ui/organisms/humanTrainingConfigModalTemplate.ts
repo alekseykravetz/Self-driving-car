@@ -1,4 +1,4 @@
-import { numInputRowHtml } from '../../../ui/molecules/numInputRow.js';
+import { numInputRowHtml } from '../molecules/numInputRow.js';
 
 export const HUMAN_TRAINING_CONFIG_MODAL_TEMPLATE = `
 <div class="ti-overlay">

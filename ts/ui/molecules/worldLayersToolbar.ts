@@ -1,6 +1,6 @@
 import type { WorldLayerId, WorldLayerVisibility } from '../../world/types.js';
 import { DEFAULT_LAYER_VISIBILITY } from '../../world/types.js';
-import { makeToolbarCollapsible } from '../atoms/collapsibleToolbar.js';
+import { makeToolbarCollapsible } from './collapsibleToolbar.js';
 import { WORLD_LAYERS_TOOLBAR_TEMPLATE } from './worldLayersToolbarTemplate.js';
 
 /**

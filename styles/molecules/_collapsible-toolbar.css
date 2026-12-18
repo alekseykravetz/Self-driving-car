@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════════════
    Collapsible Toolbar
-   Injected by makeToolbarCollapsible() (ts/ui/atoms/collapsibleToolbar.ts).
+   Injected by makeToolbarCollapsible() (ts/ui/molecules/collapsibleToolbar.ts).
    Adds a slim, full-height collapse button at the left edge of any floating
    toolbar. When collapsed, only the toolbar name + section names are shown.
    ═══════════════════════════════════════════════════════════════════ */

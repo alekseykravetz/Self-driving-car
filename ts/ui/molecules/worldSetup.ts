@@ -5,7 +5,7 @@ import type { ToolbarViewportMode } from './modeControls.js';
 import { ToolbarAssetSelectors } from './assetSelectors.js';
 import type { UnifiedWorldEntry } from '../../store/types.js';
 import type { CarInfo } from '../../car/car.js';
-import { makeToolbarCollapsible } from '../atoms/collapsibleToolbar.js';
+import { makeToolbarCollapsible } from './collapsibleToolbar.js';
 import { WORLD_SETUP_TEMPLATE } from './worldSetupTemplate.js';
 
 export class WorldSetupElement extends HTMLElement {

@@ -1,4 +1,4 @@
-import { numInputRowHtml } from '../../../ui/molecules/numInputRow.js';
+import { numInputRowHtml } from '../molecules/numInputRow.js';
 
 export const HUMAN_TRAINING_PANEL_TEMPLATE = `
 <div id="trainingManagerPanel">
