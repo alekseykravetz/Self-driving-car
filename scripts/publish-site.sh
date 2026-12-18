@@ -31,8 +31,11 @@ if [[ -z "$SLUG" && -f ".herenow/state.json" ]] && command -v jq >/dev/null 2>&1
   SLUG="$(jq -r '.publishes | keys[0] // empty' .herenow/state.json)"
 fi
 
-# Files the live site actually needs.
-ITEMS=(index.html serve.json html js styles store assets)
+# Files the live site actually needs. `js/` is NOT copied from the working
+# tree: it is compiled fresh into the stage below, so the published modules
+# always match `ts/` (tsc never deletes outputs, so the local `js/` can hold
+# stale or orphaned modules after renames).
+ITEMS=(index.html serve.json html styles store assets)
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
@@ -40,6 +43,11 @@ trap 'rm -rf "$STAGE"' EXIT
 for item in "${ITEMS[@]}"; do
   [[ -e "$item" ]] && cp -r "$item" "$STAGE/"
 done
+
+# Clean compile straight into the stage. A type error aborts the publish
+# (`set -e`), so a broken build is never shipped.
+echo "compiling ts/ -> stage/js ..." >&2
+npx tsc --outDir "$STAGE/js"
 
 echo "staged $(find "$STAGE" -type f | wc -l) files ($(du -sh "$STAGE" | cut -f1))" >&2
 

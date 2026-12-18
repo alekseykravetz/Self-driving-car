@@ -19,14 +19,20 @@ export class Graph {
 
   static load(info: Graph): Graph {
     const points = info.points.map((i) => new Point(i.x, i.y));
+    // Resolve segment endpoints through an exact-coordinate index instead of a
+    // linear `points.find(p => p.equals(...))` per endpoint, which was
+    // O(segments × points) and froze large worlds for seconds on load.
+    // `Point.equals` is an exact x/y compare, so the "x,y" key is equivalent;
+    // the first point wins on duplicate coordinates, as `find` did.
+    const pointByCoord = new Map<string, Point>();
+    for (const p of points) {
+      const key = `${p.x},${p.y}`;
+      if (!pointByCoord.has(key)) pointByCoord.set(key, p);
+    }
+    const pointAt = (p: { x: number; y: number }): Point =>
+      pointByCoord.get(`${p.x},${p.y}`)!;
     const segments = info.segments.map(
-      (i) =>
-        new Segment(
-          points.find((p) => p.equals(i.p1 as Point))!,
-          points.find((p) => p.equals(i.p2 as Point))!,
-          i.oneWay,
-          i.separated,
-        ),
+      (i) => new Segment(pointAt(i.p1), pointAt(i.p2), i.oneWay, i.separated),
     );
     info.segments.forEach((s, idx) => {
       segments[idx].highwayType = s.highwayType;
@@ -54,7 +60,8 @@ export class Graph {
 
   /**
    * Cheap change-detection signature. Folds point coordinates, segment
-   * endpoints/flags, and the `name`/`maxSpeed` OSM metadata into a 32-bit
+   * endpoints/flags, lane count, layer, and the OSM metadata that derived
+   * output depends on (`highwayType`, `name`, `maxSpeed`, …) into a 32-bit
    * hash (FNV-1a style), so metadata edits also invalidate derived caches
    * (e.g. road signage placement). Runs every frame in the editor, so it
    * deliberately avoids `JSON.stringify` — on large worlds that allocated a
@@ -77,17 +84,20 @@ export class Graph {
       mix(s.p1.y * 1000);
       mix(s.p2.x * 1000);
       mix(s.p2.y * 1000);
+      // Boolean flags only. `lanes` and `layer` are mixed as their own terms:
+      // packed into this word, a negative `layer` (tunnels) sign-extended over
+      // every higher bit and hid the laneMarkings/roundabout/parking flags.
       const hFlags =
         (s.oneWay ? 1 : 0) |
         (s.separated ? 2 : 0) |
-        ((s.lanes ?? 2) << 2) |
-        (s.bridge ? 64 : 0) |
-        ((s.layer ?? 0) << 7) |
-        (s.laneMarkings === false ? 4096 : 0) |
-        (s.roundabout ? 8192 : 0) |
-        (s.parkingLeft ? 16384 : 0) |
-        (s.parkingRight ? 32768 : 0);
+        (s.bridge ? 4 : 0) |
+        (s.laneMarkings === false ? 8 : 0) |
+        (s.roundabout ? 16 : 0) |
+        (s.parkingLeft ? 32 : 0) |
+        (s.parkingRight ? 64 : 0);
       mix(hFlags);
+      mix(s.lanes ?? 2);
+      mix(s.layer ?? 0);
       // Metadata: maxSpeed scaled to preserve one decimal; name folded per
       // char with a trailing 0 separating named/unnamed and delimiting names.
       mix(((s.maxSpeed ?? 0) * 10) | 0);
@@ -97,7 +107,10 @@ export class Graph {
       mix(0);
       // New OSM metadata: per-char folding of string fields (only when
       // defined) so metadata edits invalidate derived signage caches.
+      // `highwayType` drives the tier draw order, shield colours and exit-sign
+      // placement, all of which are cached by this hash.
       for (const fld of [
+        s.highwayType,
         s.ref,
         s.destination,
         s.destinationRef,

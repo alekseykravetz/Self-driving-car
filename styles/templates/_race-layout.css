@@ -82,7 +82,7 @@
   top: 50%;
   transform: translate(-50%, -50%);
   font-size: var(--text-4xl);
-  font-family: Ariel;
+  font-family: var(--font-display);
   opacity: 50%;
   color: var(--color-text-primary);
 }

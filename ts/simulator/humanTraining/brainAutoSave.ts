@@ -17,6 +17,11 @@ export interface BrainAutoSaveOptions {
   storage: BrainSaveStorage;
   /** Called after each successful write (e.g. to flip the saved indicator). */
   onSaved: () => void;
+  /**
+   * Called when the browser refuses a write (quota exceeded or storage
+   * blocked). The save is skipped; the next `tick`/`saveNow` tries again.
+   */
+  onSaveFailed?: (error: unknown) => void;
 }
 
 /**
@@ -32,12 +37,25 @@ export class BrainAutoSave {
     this.#options = options;
   }
 
-  /** Writes the current car now. No-op when there is no car. */
-  saveNow(): void {
+  /**
+   * Writes the current car now and returns whether it was written. No-op
+   * (false) when there is no car. A refused write never throws: `tick` runs
+   * inside the simulator's frame loop, where an exception would stop the loop.
+   */
+  saveNow(): boolean {
     const info = this.#options.getCarInfo();
-    if (!info) return;
-    this.#options.storage.setItem(HUMAN_TRAINED_CAR_KEY, JSON.stringify(info));
+    if (!info) return false;
+    try {
+      this.#options.storage.setItem(
+        HUMAN_TRAINED_CAR_KEY,
+        JSON.stringify(info),
+      );
+    } catch (error) {
+      this.#options.onSaveFailed?.(error);
+      return false;
+    }
     this.#options.onSaved();
+    return true;
   }
 
   /** Counts one eligible simulator update; saves on every 60th. */

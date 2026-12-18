@@ -1376,8 +1376,11 @@ Saving is owned by `BrainAutoSave`
 (`ts/simulator/humanTraining/brainAutoSave.ts`): `tick()` runs once per
 simulator update and writes on every 60th, `saveNow()` writes immediately
 (manual **Save**, crash, `beforeunload`) without restarting that cadence. It
-receives `{ getCarInfo, storage, onSaved }`, so the storage is injectable and
-the class is unit-tested without `localStorage`. The key is exported as
+receives `{ getCarInfo, storage, onSaved, onSaveFailed? }`, so the storage is
+injectable and the class is unit-tested without `localStorage`. A refused write
+(quota exceeded, storage blocked) is caught: `saveNow()` returns `false` and
+calls `onSaveFailed`, which the simulator shows as an orange dot plus a
+"NOT saved" status — it never throws into the frame loop. The key is exported as
 `HUMAN_TRAINED_CAR_KEY`.
 
 Auto-save is kept but made visible: the panel's Storage status dot shows saved
@@ -1606,9 +1609,12 @@ Returns the top K car configurations as `CarInfo[]` for storage/next generation.
 4. If nothing found: return []
 ```
 
-### `savePoolToStorage(pool: CarInfo[]): void`
+### `savePoolToStorage(pool: CarInfo[]): boolean`
 
-Writes `JSON.stringify(pool)` to `localStorage['bestPool']`.
+Writes `JSON.stringify(pool)` to `localStorage['bestPool']`. Returns `true`
+when written, `false` when the pool is empty or the browser refuses the write
+(quota exceeded / storage blocked) — it never throws. The training panel's
+**Save** alerts the user on a refused write.
 
 ### `discardStoredPool(): void`
 

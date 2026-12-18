@@ -905,6 +905,44 @@ describe('WorldEditor', () => {
     });
   });
 
+  describe('animate', () => {
+    it('keeps a single frame loop however often it is started', () => {
+      const originalRaf = globalThis.requestAnimationFrame;
+      const frames = new Map<number, () => void>();
+      let nextId = 1;
+      vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+        frames.set(nextId, cb);
+        return nextId++;
+      });
+      vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+        frames.delete(id);
+      });
+      try {
+        const editor = createEditor();
+        const draw = vi.spyOn(editor, 'draw').mockImplementation(() => {});
+
+        // e.g. boot + two window resizes that (wrongly) restart the loop
+        editor.animate();
+        editor.animate();
+        editor.animate();
+        expect(frames.size).toBe(1);
+
+        // Running one frame draws once and schedules exactly one successor.
+        draw.mockClear();
+        const [id, frame] = [...frames.entries()][0];
+        frames.delete(id);
+        frame();
+        expect(draw).toHaveBeenCalledTimes(1);
+        expect(frames.size).toBe(1);
+
+        editor.pause();
+        expect(frames.size).toBe(0);
+      } finally {
+        vi.stubGlobal('requestAnimationFrame', originalRaf);
+      }
+    });
+  });
+
   describe('injected persistence — initial world', () => {
     it('opens the editor world in preference to the active store world', () => {
       const persistence = makePersistence({

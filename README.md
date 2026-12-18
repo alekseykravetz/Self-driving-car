@@ -59,26 +59,26 @@ Open [http://localhost:9090](http://localhost:9090) in your browser to see the l
 
 ## Available Commands
 
-| Command                      | Description                                                |
-| ---------------------------- | ---------------------------------------------------------- |
-| `npm start`                  | Full dev environment (compile + serve + lint/format watch) |
-| `npm run tsc:watch`          | TypeScript compiler in watch mode only                     |
-| `npm run serve`              | Static file server on port 9090                            |
-| `npm run watch:fix`          | Auto-format + lint on file change                          |
-| `npm run format`             | Format all files with Prettier                             |
-| `npm run format:check`       | Prettier check only (no write)                             |
-| `npm run lint`               | Lint and auto-fix with ESLint                              |
-| `npm run fix:all`            | Format + lint combined                                     |
-| `npm run lint:watch`         | Watch mode linter (on changed files only)                  |
-| `npm test`                   | Run all unit tests                                         |
-| `npm run test:watch`         | Run tests in watch mode (TDD)                              |
-| `npm run test:fast`          | Run tests for changed files only                           |
-| `npm run test:changed`       | Run tests for changed files only (alias for test:fast)     |
-| `npm run test:dev`           | Watch mode with verbose output for changed files           |
-| `npm run test:coverage`      | Run tests with coverage report (output in `coverage/`)     |
-| `npm run test:visual`        | Run Playwright visual regression tests                     |
-| `npm run test:visual:update` | Update Playwright visual baselines                         |
-| `npm run publish:site`       | Deploy via here.now (`scripts/publish-site.sh`)            |
+| Command                      | Description                                                                                |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `npm start`                  | Full dev environment (compile + serve + lint/format watch)                                 |
+| `npm run tsc:watch`          | TypeScript compiler in watch mode only                                                     |
+| `npm run serve`              | Static file server on port 9090                                                            |
+| `npm run watch:fix`          | Auto-format + lint on file change                                                          |
+| `npm run format`             | Format all files with Prettier                                                             |
+| `npm run format:check`       | Prettier check only (no write)                                                             |
+| `npm run lint`               | Lint and auto-fix with ESLint                                                              |
+| `npm run fix:all`            | Format + lint combined                                                                     |
+| `npm run lint:watch`         | Watch mode linter (on changed files only)                                                  |
+| `npm test`                   | Run all unit tests                                                                         |
+| `npm run test:watch`         | Run tests in watch mode (TDD)                                                              |
+| `npm run test:fast`          | Run tests for changed files only                                                           |
+| `npm run test:changed`       | Run tests for changed files only (alias for test:fast)                                     |
+| `npm run test:dev`           | Watch mode with verbose output for changed files                                           |
+| `npm run test:coverage`      | Run tests with coverage report (output in `coverage/`)                                     |
+| `npm run test:visual`        | Run Playwright visual regression tests                                                     |
+| `npm run test:visual:update` | Update Playwright visual baselines                                                         |
+| `npm run publish:site`       | Deploy via here.now (`scripts/publish-site.sh`); compiles `ts/` fresh into the staged site |
 
 ---
 

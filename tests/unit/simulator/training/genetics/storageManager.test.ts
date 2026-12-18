@@ -200,6 +200,36 @@ describe('savePoolToStorage', () => {
   it('does not throw when pool is empty', () => {
     expect(() => savePoolToStorage([])).not.toThrow();
   });
+
+  it('returns true when written and false when there was nothing to save', () => {
+    const logSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(savePoolToStorage([makeCarInfo()])).toBe(true);
+    expect(savePoolToStorage([])).toBe(false);
+    logSpy.mockRestore();
+    warnSpy.mockRestore();
+  });
+
+  it('returns false instead of throwing when storage refuses the write', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+
+    let result: boolean | undefined;
+    expect(() => {
+      result = savePoolToStorage([makeCarInfo()]);
+    }).not.toThrow();
+    expect(result).toBe(false);
+    expect(store['bestPool']).toBeUndefined();
+    expect(logSpy).not.toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalled();
+
+    setItem.mockRestore();
+    warnSpy.mockRestore();
+    logSpy.mockRestore();
+  });
 });
 
 describe('discardStoredPool', () => {
