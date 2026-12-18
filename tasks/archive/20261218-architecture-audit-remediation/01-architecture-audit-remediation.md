@@ -473,7 +473,7 @@ Documentation is planner-owned after the code reviewer returns PASS; the build a
 
 ## Implementation record (2026-12-18)
 
-All four phases and the docs sync are committed on `architecture-audit-remediation-impl` (not pushed, not merged, plan not archived — each awaits explicit user confirmation).
+All four phases and the docs sync were committed on `architecture-audit-remediation-impl`, merged into `master` as PR #53 (squash commit `35fbff3`, all CI checks green), and the plan was then archived on the user's confirmation.
 
 | Check                                     | Result                                                                                                                                              |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
