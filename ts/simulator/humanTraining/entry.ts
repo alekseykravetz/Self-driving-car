@@ -92,6 +92,8 @@ import '../../ui/organisms/humanTrainingConfigModal.js';
 import '../../ui/organisms/humanTrainingPanel.js';
 import '../../simulator/views/simulatorPageHost.js';
 import '../../simulator/core/simulatorShell.js';
+import './accuracyTracker.js';
+import './brainAutoSave.js';
 import './humanBackpropSimulator.js';
 
 (async () => {

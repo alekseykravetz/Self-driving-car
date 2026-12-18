@@ -45,6 +45,8 @@ import { pxPerFrameToKmh } from '../../math/worldUnits.js';
 import type { IWorld } from '../../world/types.js';
 import type { HumanTrainingPanelElement } from '../../ui/organisms/humanTrainingPanel.js';
 import type { HumanTrainingConfigModalElement } from '../../ui/organisms/humanTrainingConfigModal.js';
+import { AccuracyTracker } from './accuracyTracker.js';
+import { BrainAutoSave, HUMAN_TRAINED_CAR_KEY } from './brainAutoSave.js';
 
 export class HumanBackpropSimulator extends SimulatorShell {
   #mode: 'simple' | 'world';
@@ -58,12 +60,16 @@ export class HumanBackpropSimulator extends SimulatorShell {
   #simpleState: SimpleSimState = new SimpleSimState();
   #keyboardManager: KeyboardManager | null = null;
 
-  #accuracyWindow: (boolean | null)[][] = [];
-  #ACCURACY_WINDOW_SIZE = 120;
-  #currentMatch: (boolean | null)[] = [null, null, null, null];
+  // Rolling brain-vs-human agreement shown in the panel and visualizer.
+  #accuracyTracker = new AccuracyTracker();
   #trainingFrames: number = 0;
-  #autoSaveFrameCounter = 0;
-  #AUTO_SAVE_INTERVAL = 60;
+  // Persists the brain on demand and every 60 simulator updates. The car is
+  // looked up lazily, so it always saves whichever car is current.
+  #brainAutoSave = new BrainAutoSave({
+    getCarInfo: () => this.#car?.toInfo() ?? null,
+    storage: localStorage,
+    onSaved: () => this.#panel.setSaveState(true),
+  });
 
   #brainInspectorCounter = 0;
   #BRAIN_INSPECTOR_INTERVAL = 10;
@@ -103,7 +109,9 @@ export class HumanBackpropSimulator extends SimulatorShell {
     this.#initKeyboardManager();
     this.#configModal.setKeyboardManager(this.#keyboardManager);
     this.#openConfigModal('entry');
-    window.addEventListener('beforeunload', () => this.#saveCar());
+    window.addEventListener('beforeunload', () =>
+      this.#brainAutoSave.saveNow(),
+    );
     this.animate(0);
   }
 
@@ -179,7 +187,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
 
   #openConfigModal(context: 'entry' | 'new-brain'): void {
     const savedInfo = safeJsonParse<CarInfo>(
-      localStorage.getItem('humanTrainedCar'),
+      localStorage.getItem(HUMAN_TRAINED_CAR_KEY),
     );
     let defaults: CarInfo;
     if (context === 'new-brain') {
@@ -200,7 +208,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
         // "New brain" always starts from random weights; entry reuses the saved
         // brain when its topology matches the chosen config.
         if (context === 'new-brain') {
-          this.#accuracyWindow = [];
+          this.#accuracyTracker.resetWindow();
           this.#applyConfigAndCreateCar(result.carConfig, null);
         } else {
           this.#applyConfigAndCreateCar(result.carConfig, savedInfo);
@@ -418,11 +426,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
       this.#brainInspectorCounter = 0;
     }
 
-    this.#autoSaveFrameCounter++;
-    if (this.#autoSaveFrameCounter >= this.#AUTO_SAVE_INTERVAL) {
-      this.#saveCar();
-      this.#autoSaveFrameCounter = 0;
-    }
+    this.#brainAutoSave.tick();
   }
 
   #setLearning(enabled: boolean): void {
@@ -433,70 +437,24 @@ export class HumanBackpropSimulator extends SimulatorShell {
   #setAutopilot(enabled: boolean): void {
     this.#car?.setAutopilot(enabled);
     this.#panel.setAutopilotActive(enabled);
-    this.#accuracyWindow = [];
+    this.#accuracyTracker.resetWindow();
   }
 
   #updateAccuracy(): void {
     if (!this.#car) return;
-    if (this.#car.damaged) {
-      this.#currentMatch = [null, null, null, null];
-      this.#panel.setAccuracy(this.#currentMatch, null);
-      this.#panel.setPerChannelAccuracy([null, null, null, null]);
-      this.#accuracyWindow = [];
-      return;
-    }
-
     // Compare the brain's prediction against what the HUMAN wants — the raw key
     // holds, not the effective controls (which the brain drives in autopilot).
     // This keeps accuracy meaningful both when driving manually and when
     // correcting the brain during autopilot (DAgger).
-    const human = (this.#car.controls as Controls).humanControls;
-
-    // On idle frames (no keys held) there is nothing meaningful to compare — the
-    // trained brain still "wants" to drive forward — so freeze the display
-    // instead of feeding brain-vs-idle mismatches into the rolling window (which
-    // would otherwise drag the number to 0% whenever you stop driving).
-    const driving = human.forward || human.left || human.right || human.reverse;
-    if (!driving) {
-      this.#currentMatch = [null, null, null, null];
-      return;
-    }
-
-    const brain = this.#car.lastBrainOutput;
-    const match: (boolean | null)[] = [
-      brain.forward === human.forward,
-      brain.left === human.left,
-      brain.right === human.right,
-      brain.reverse === human.reverse,
-    ];
-    this.#currentMatch = match;
-
-    this.#accuracyWindow.push(match);
-    if (this.#accuracyWindow.length > this.#ACCURACY_WINDOW_SIZE) {
-      this.#accuracyWindow.shift();
-    }
-
-    let total = 0,
-      matched = 0;
-    const perChannelMatched = [0, 0, 0, 0];
-    const perChannelTotal = [0, 0, 0, 0];
-    for (const frame of this.#accuracyWindow) {
-      for (let i = 0; i < 4; i++) {
-        total++;
-        perChannelTotal[i]++;
-        if (frame[i]) {
-          matched++;
-          perChannelMatched[i]++;
-        }
-      }
-    }
-    const pct = total > 0 ? Math.round((100 * matched) / total) : null;
-    this.#panel.setAccuracy(match, pct);
-
-    const perChannel: (number | null)[] = perChannelTotal.map((t, i) =>
-      t > 0 ? Math.round((100 * perChannelMatched[i]) / t) : null,
-    );
-    this.#panel.setPerChannelAccuracy(perChannel);
+    const update = this.#accuracyTracker.update({
+      damaged: this.#car.damaged,
+      human: (this.#car.controls as Controls).humanControls,
+      brain: this.#car.lastBrainOutput,
+    });
+    // Idle frame: leave the panel's numbers frozen.
+    if (!update) return;
+    this.#panel.setAccuracy(update.match, update.pct);
+    this.#panel.setPerChannelAccuracy(update.perChannel);
   }
 
   #updateBrainInspector(): void {
@@ -581,7 +539,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
       time,
       this.#car.brain,
       this.#car.sensor?.stateAware,
-      this.#currentMatch,
+      this.#accuracyTracker.currentMatch,
     );
 
     if (this.miniMap) {
@@ -636,20 +594,14 @@ export class HumanBackpropSimulator extends SimulatorShell {
   }
 
   #onCrash(): void {
-    this.#saveCar();
+    this.#brainAutoSave.saveNow();
     this.#car?.respawn(this.getStartInfo());
     if (this.#car && this.viewport) {
       this.viewport.offset.x = -this.#car.x;
       this.viewport.offset.y = -this.#car.y;
     }
     this.#regenTraffic();
-    this.#accuracyWindow = [];
-  }
-
-  #saveCar(): void {
-    if (!this.#car) return;
-    localStorage.setItem('humanTrainedCar', JSON.stringify(this.#car.toInfo()));
-    this.#panel.setSaveState(true);
+    this.#accuracyTracker.resetWindow();
   }
 
   #wirePanel(): void {
@@ -661,11 +613,11 @@ export class HumanBackpropSimulator extends SimulatorShell {
       this.#applyInlineConfig();
     };
     panel.onSave = () => {
-      this.#saveCar();
+      this.#brainAutoSave.saveNow();
       this.#panel.setStatus('Brain: saved');
     };
     panel.onClear = () => {
-      localStorage.removeItem('humanTrainedCar');
+      localStorage.removeItem(HUMAN_TRAINED_CAR_KEY);
       this.#panel.setStatus('Brain: not saved (cleared)');
       this.#panel.setSaveState(false);
     };
@@ -683,7 +635,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
       }
       this.#snapCameraToStart();
       this.#regenTraffic();
-      this.#accuracyWindow = [];
+      this.#accuracyTracker.resetWindow();
       this.#trainingFrames = 0;
     };
   }

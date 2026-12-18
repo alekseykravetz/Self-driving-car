@@ -1,0 +1,51 @@
+import type { CarInfo } from '../../car/car.js';
+
+/** localStorage key holding the human-trained car (a single `CarInfo`). */
+export const HUMAN_TRAINED_CAR_KEY = 'humanTrainedCar';
+
+/** Eligible simulator updates between periodic saves. */
+const AUTO_SAVE_INTERVAL = 60;
+
+/** The slice of `Storage` the saver writes through. */
+export interface BrainSaveStorage {
+  setItem(key: string, value: string): void;
+}
+
+export interface BrainAutoSaveOptions {
+  /** Current car to persist, looked up at save time; null when there is none. */
+  getCarInfo: () => CarInfo | null;
+  storage: BrainSaveStorage;
+  /** Called after each successful write (e.g. to flip the saved indicator). */
+  onSaved: () => void;
+}
+
+/**
+ * Persists the human-trained brain: immediately on demand (`saveNow`) and
+ * every {@link AUTO_SAVE_INTERVAL} simulator updates (`tick`). An immediate
+ * save does not restart the periodic cadence.
+ */
+export class BrainAutoSave {
+  #options: BrainAutoSaveOptions;
+  #ticksSinceSave = 0;
+
+  constructor(options: BrainAutoSaveOptions) {
+    this.#options = options;
+  }
+
+  /** Writes the current car now. No-op when there is no car. */
+  saveNow(): void {
+    const info = this.#options.getCarInfo();
+    if (!info) return;
+    this.#options.storage.setItem(HUMAN_TRAINED_CAR_KEY, JSON.stringify(info));
+    this.#options.onSaved();
+  }
+
+  /** Counts one eligible simulator update; saves on every 60th. */
+  tick(): void {
+    this.#ticksSinceSave++;
+    if (this.#ticksSinceSave >= AUTO_SAVE_INTERVAL) {
+      this.saveNow();
+      this.#ticksSinceSave = 0;
+    }
+  }
+}
