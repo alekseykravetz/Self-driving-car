@@ -3,7 +3,7 @@
 **Date:** 2026-11-27  
 **Slug:** `architecture-audit-remediation`  
 **Plan order:** 01 of 01 — execute phases in order  
-**Branch:** `architecture-audit-remediation` (already created from clean `master`)  
+**Branch:** `architecture-audit-remediation-impl` (created from clean `master` on 2026-12-18 — see "Plan amendments")  
 **Recommended implementation agent:** `build` (`opencode-go/deepseek-v4.1-flash`) via the `task` tool  
 **Audience:** an implementation agent with **zero prior conversation context**. This file is the complete specification; no audit transcript or prior chat is required.  
 **Entry points affected:** `html/world.html`, `html/simulator.html`, `html/traffic.html`, `html/race.html`, `html/human-training.html`; shared import-path changes also affect code loaded by `index.html`. No HTML markup changes are planned.  
@@ -29,42 +29,56 @@ The audit observed, before this task began:
 
 New tests in this task will increase the test/file counts. Measure the final counts with `npm test`; do not force the final count to equal the baseline and do not update documentation with guessed numbers.
 
+## Plan amendments (2026-12-18, pre-implementation review)
+
+The plan was re-checked against current `master` (`3674991`) before implementation. The baseline above was reproduced exactly (typecheck, lint, and Prettier clean; 104 files / 1539 tests). Every line reference and symbol named below was confirmed in source. The following corrections apply and are already folded into the sections they affect:
+
+1. **Branch.** The original `architecture-audit-remediation` branch only ever carried this plan file and was squash-merged into `master` as PR #52; it still exists on `origin` with a history that has diverged from `master`. Reusing the name would need a force-push, which this plan forbids. Implementation therefore happens on a new branch, `architecture-audit-remediation-impl`, cut from clean `master`.
+2. **Paths.** All paths in this file are repo-relative (the original used one machine's absolute prefix).
+3. **Generated output is not committed.** `js/` and `graphify-out/` are gitignored, so commits contain source, tests, the task file, and docs only. `npm run rebuild` is still required locally (the visual suite serves `js/`).
+4. **World-editor test location (Phase 1D).** The coordinator test moves with its subject to `tests/unit/world/page/worldEditorPage.test.ts` (tests mirror `ts/`; same directory depth, so its relative imports and `vi.mock` paths are unchanged apart from the module under test).
+5. **Render plan without `rank` (Phase 2B).** The originally specified `rank` field would be written by the adapter and never read by the renderer. Pool collections are instead kept best-first (index 0 = top rank) and the renderer walks them back-to-front, which is exactly the existing layering. Filtering current-pool members out of the previous pool preserves relative order, so no index needs to travel with the item.
+6. **Lazy renderer instance (Phase 2B).** The pure renderer creates its shared `CarRenderer` on first draw rather than at module load, because `CarRenderer`'s constructor touches `Image` and the module must stay importable in Node tests.
+7. **Lint guard proof (Phase 1E).** The new restricted-import block is verified by temporarily adding a forbidden import to an editor file and confirming ESLint reports it, then reverting.
+8. **Testable plan builder and renderer test (Phase 2B).** The adapter exposes a pure `buildSimulatorCarDrawPlan(...)` next to the `drawSimulatorCars(ctx, ...)` wrapper so the classification can be asserted without a canvas, and the pure renderer gets its own recording-canvas test. The visual suite masks every canvas, so without these nothing would catch a layering or culling regression.
+9. **Visual baseline first.** `npm run test:visual` is run on untouched `master` before any change, so that pre-existing or platform-only failures (the committed baselines were captured on macOS) are not attributed to this work and are not hidden by updating baselines.
+
 ## Context (read first)
 
-Read these files fully or to the specified extent before editing. Also read `/Users/alex/Code/Self-driving-car/AGENTS.md` fully; its architecture, testing, import-path, generated-output, and documentation rules apply throughout.
+Read these files fully or to the specified extent before editing. Also read `AGENTS.md` fully; its architecture, testing, import-path, generated-output, and documentation rules apply throughout.
 
 ### World editor and shared utilities
 
-- `/Users/alex/Code/Self-driving-car/ts/world/editors/worldEditor.ts` — current 634-line Layer-4 page coordinator incorrectly located under Layer-2 `world/editors/`; upward imports are at lines 17-28, initial-world selection at 140-155, world initialization at 311-358, save behavior at 434-468, and frame behavior at 561-633.
-- `/Users/alex/Code/Self-driving-car/ts/world/editors/worldEditorOsmImport.ts` — OSM domain collaborator; concrete `Viewport` and UI view types are at lines 2 and 16-17, options at 39-53.
-- `/Users/alex/Code/Self-driving-car/ts/world/editors/graphEditor.ts`, `corridorEditor.ts`, `inspectEditor.ts`, `markingEditor.ts`, `segmentMetadata.ts`, and all marking subclasses — use structural domain ports instead of concrete viewport/keyboard/UI types.
-- `/Users/alex/Code/Self-driving-car/ts/world/entry.ts` — production `WorldEditor` import at line 4, duplicate side-effect import at 46, construction/public debug handle at 78-96.
-- `/Users/alex/Code/Self-driving-car/ts/world/types.ts` — canonical shared world/editor types; currently ends with `WorldDrawOptions`.
-- `/Users/alex/Code/Self-driving-car/ts/input/types.ts` and `/Users/alex/Code/Self-driving-car/ts/input/keyboardManager.ts` — neutral input contracts and the current `ShortcutBinding` definition.
-- `/Users/alex/Code/Self-driving-car/ts/ui/organisms/worldEditorPanel.ts` — `BrushState` and `SegmentMetadata` currently at lines 13-47.
-- `/Users/alex/Code/Self-driving-car/ts/viewport/viewport.ts` — the real viewport already satisfies the required structural editor port (`canvas`, `zoom`, `offset`, `getMouse()`).
-- `/Users/alex/Code/Self-driving-car/ts/store/storeManager.ts` — editor-world persistence at lines 272-294 and active-world APIs at 354-371 and 512-520.
-- `/Users/alex/Code/Self-driving-car/ts/store/serialization.ts` — pure `safeJsonParse` and `stripFileExtension` functions with no store dependency.
-- `/Users/alex/Code/Self-driving-car/tests/unit/world/editors/worldEditor.test.ts` and the other editor tests — preserve construction, public methods, mode lifecycle, OSM behavior, generation, and draw behavior.
-- `/Users/alex/Code/Self-driving-car/eslint.config.mjs` — existing Layer-1 `no-restricted-imports` example at lines 123-157.
+- `ts/world/editors/worldEditor.ts` — current 634-line Layer-4 page coordinator incorrectly located under Layer-2 `world/editors/`; upward imports are at lines 17-28, initial-world selection at 140-155, world initialization at 311-358, save behavior at 434-468, and frame behavior at 561-633.
+- `ts/world/editors/worldEditorOsmImport.ts` — OSM domain collaborator; concrete `Viewport` and UI view types are at lines 2 and 16-17, options at 39-53.
+- `ts/world/editors/graphEditor.ts`, `corridorEditor.ts`, `inspectEditor.ts`, `markingEditor.ts`, `segmentMetadata.ts`, and all marking subclasses — use structural domain ports instead of concrete viewport/keyboard/UI types.
+- `ts/world/entry.ts` — production `WorldEditor` import at line 4, duplicate side-effect import at 46, construction/public debug handle at 78-96.
+- `ts/world/types.ts` — canonical shared world/editor types; currently ends with `WorldDrawOptions`.
+- `ts/input/types.ts` and `ts/input/keyboardManager.ts` — neutral input contracts and the current `ShortcutBinding` definition.
+- `ts/ui/organisms/worldEditorPanel.ts` — `BrushState` and `SegmentMetadata` currently at lines 13-47.
+- `ts/viewport/viewport.ts` — the real viewport already satisfies the required structural editor port (`canvas`, `zoom`, `offset`, `getMouse()`).
+- `ts/store/storeManager.ts` — editor-world persistence at lines 272-294 and active-world APIs at 354-371 and 512-520.
+- `ts/store/serialization.ts` — pure `safeJsonParse` and `stripFileExtension` functions with no store dependency.
+- `tests/unit/world/editors/worldEditor.test.ts` and the other editor tests — preserve construction, public methods, mode lifecycle, OSM behavior, generation, and draw behavior.
+- `eslint.config.mjs` — existing Layer-1 `no-restricted-imports` example at lines 123-157.
 
 ### Rendering and UI hygiene
 
-- `/Users/alex/Code/Self-driving-car/ts/car/sensors/sensor.ts` and `/Users/alex/Code/Self-driving-car/ts/rendering/sensorRenderer.ts` — current type-level back-import and renderer delegation.
-- `/Users/alex/Code/Self-driving-car/ts/car/rendering/carRenderer.ts` — `CarDrawData`, sensor drawing at line 94, and the plain-shape renderer pattern.
-- `/Users/alex/Code/Self-driving-car/ts/car/car.ts` — `toDrawData()` at lines 389-405.
-- `/Users/alex/Code/Self-driving-car/ts/simulator/training/rendering/carRenderer.ts` — acknowledged `Car[]` renderer debt and exact pool layering/culling behavior.
-- `/Users/alex/Code/Self-driving-car/ts/simulator/training/modes/worldModeBehavior.ts` and `simpleModeBehavior.ts` — the two `drawSimulatorCars` call sites.
-- `/Users/alex/Code/Self-driving-car/ts/ui/organisms/trafficPanel.ts`, `humanTrainingPanel.ts`, and `humanTrainingConfigModal.ts` — organisms importing templates from simulator domain folders.
-- `/Users/alex/Code/Self-driving-car/ts/car/controls/cameraControls.ts` — `DetectionOverlay` and `#drawDetectionOverlay()` at lines 154-169.
-- `/Users/alex/Code/Self-driving-car/ts/ui/atoms/collapsibleToolbar.ts` and `/Users/alex/Code/Self-driving-car/styles/molecules/_collapsible-toolbar.css` — DOM-building helper currently filed as an atom.
+- `ts/car/sensors/sensor.ts` and `ts/rendering/sensorRenderer.ts` — current type-level back-import and renderer delegation.
+- `ts/car/rendering/carRenderer.ts` — `CarDrawData`, sensor drawing at line 94, and the plain-shape renderer pattern.
+- `ts/car/car.ts` — `toDrawData()` at lines 389-405.
+- `ts/simulator/training/rendering/carRenderer.ts` — acknowledged `Car[]` renderer debt and exact pool layering/culling behavior.
+- `ts/simulator/training/modes/worldModeBehavior.ts` and `simpleModeBehavior.ts` — the two `drawSimulatorCars` call sites.
+- `ts/ui/organisms/trafficPanel.ts`, `humanTrainingPanel.ts`, and `humanTrainingConfigModal.ts` — organisms importing templates from simulator domain folders.
+- `ts/car/controls/cameraControls.ts` — `DetectionOverlay` and `#drawDetectionOverlay()` at lines 154-169.
+- `ts/ui/atoms/collapsibleToolbar.ts` and `styles/molecules/_collapsible-toolbar.css` — DOM-building helper currently filed as an atom.
 
 ### Human Backpropagation
 
-- `/Users/alex/Code/Self-driving-car/ts/simulator/humanTraining/humanBackpropSimulator.ts` — 753 lines; accuracy state at 61-63, autosave state at 65-66, update ordering around 396-425, accuracy calculation at 439-500, visualizer match at 584, crash handling at 638-653, and panel save/clear/restart handlers at 663-699.
-- `/Users/alex/Code/Self-driving-car/ts/car/brain/carLearningManager.ts` — reuse its exported `ControlSnapshot` interface; do not duplicate the four-control shape.
-- `/Users/alex/Code/Self-driving-car/ts/simulator/core/simulatorShell.ts` — update/draw throttling; autosave counts eligible simulator updates, not wall-clock time or RAF callbacks.
-- `/Users/alex/Code/Self-driving-car/ts/ui/organisms/humanTrainingPanel.ts` — presentation boundary; no panel changes are needed.
+- `ts/simulator/humanTraining/humanBackpropSimulator.ts` — 753 lines; accuracy state at 61-63, autosave state at 65-66, update ordering around 396-425, accuracy calculation at 439-500, visualizer match at 584, crash handling at 638-653, and panel save/clear/restart handlers at 663-699.
+- `ts/car/brain/carLearningManager.ts` — reuse its exported `ControlSnapshot` interface; do not duplicate the four-control shape.
+- `ts/simulator/core/simulatorShell.ts` — update/draw throttling; autosave counts eligible simulator updates, not wall-clock time or RAF callbacks.
+- `ts/ui/organisms/humanTrainingPanel.ts` — presentation boundary; no panel changes are needed.
 
 ## Scope
 
@@ -89,8 +103,8 @@ Read these files fully or to the specified extent before editing. Also read `/Us
 
 #### 1A. Move serialization utilities without a compatibility shim
 
-- Move `/Users/alex/Code/Self-driving-car/ts/store/serialization.ts` to `/Users/alex/Code/Self-driving-car/ts/math/serialization.ts` with function implementations unchanged. These are pure generic utilities, so Layer-1 math is the neutral home; this removes L2/L3 → store imports.
-- Move `/Users/alex/Code/Self-driving-car/tests/unit/store/serialization.test.ts` to `/Users/alex/Code/Self-driving-car/tests/unit/math/serialization.test.ts` and import from `../../../ts/math/serialization.js`.
+- Move `ts/store/serialization.ts` to `ts/math/serialization.ts` with function implementations unchanged. These are pure generic utilities, so Layer-1 math is the neutral home; this removes L2/L3 → store imports.
+- Move `tests/unit/store/serialization.test.ts` to `tests/unit/math/serialization.test.ts` and import from `../../../ts/math/serialization.js`.
 - Update all current importers; do not leave `ts/store/serialization.ts` as a re-export:
   - `ts/store/storeManager.ts` → `../math/serialization.js`.
   - `ts/ui/molecules/poolTable.ts`, `assetSelectors.ts`, `ts/ui/organisms/trainingInitModal.ts`, `storePanel.ts`, `ts/simulator/core/simulatorShell.ts`, and `ts/simulator/humanTraining/humanBackpropSimulator.ts` → `../../math/serialization.js`.
@@ -156,7 +170,7 @@ Read these files fully or to the specified extent before editing. Also read `/Us
 
 #### 1D. Move the page coordinator and invert persistence
 
-- Create `/Users/alex/Code/Self-driving-car/ts/world/page/worldEditorPage.ts` and move the existing exported `WorldEditor` class, `Editor` interface, private `Editors` mapped type, fields, and methods there from `ts/world/editors/worldEditor.ts`. Keep the class name and all public methods/signatures visible to callers, including `initializeEditors`, `setMode`, `disableEditors`, `setViewportMode`, `save`, `dispose`, all OSM facade methods, `regenerateItems`, `draw`, `animate`, and `pause`.
+- Create `ts/world/page/worldEditorPage.ts` and move the existing exported `WorldEditor` class, `Editor` interface, private `Editors` mapped type, fields, and methods there from `ts/world/editors/worldEditor.ts`. Keep the class name and all public methods/signatures visible to callers, including `initializeEditors`, `setMode`, `disableEditors`, `setViewportMode`, `save`, `dispose`, all OSM facade methods, `regenerateItems`, `draw`, `animate`, and `pause`.
 - Do not leave a re-export at the old path. `ts/world/page/` is a Layer-4 page-host location and may import viewport, mini-map, store adapters, input manager, and UI element types; `ts/world/editors/` remains the domain-tool location.
 - Convert host-only UI class imports to `import type`; they are used as element types, not constructed by `WorldEditor`. Use inline `type` for mixed imports such as `WorldLayerVisibility`/`DEFAULT_LAYER_VISIBILITY` and `EditorType`.
 - Add an optional third constructor argument so current two-argument construction remains valid:
@@ -167,7 +181,7 @@ Read these files fully or to the specified extent before editing. Also read `/Us
     persistence: WorldEditorPersistence = new StoreWorldEditorPersistence(),
   )
   ```
-- Create `/Users/alex/Code/Self-driving-car/ts/world/page/storeWorldEditorPersistence.ts` exporting `StoreWorldEditorPersistence implements WorldEditorPersistence`. It alone owns the editor's direct storage/store integration:
+- Create `ts/world/page/storeWorldEditorPersistence.ts` exporting `StoreWorldEditorPersistence implements WorldEditorPersistence`. It alone owns the editor's direct storage/store integration:
   - `getEditorWorld()` = safe parse of `localStorage.getItem('editorWorld')`, preserving null on missing/malformed data.
   - `getActiveWorld()` = `StoreManager.getActiveWorld()`.
   - `selectEditorWorld()` = `StoreManager.getInstance()?.setActiveWorldId('editor')`.
@@ -177,7 +191,7 @@ Read these files fully or to the specified extent before editing. Also read `/Us
 - Preserve initial-world priority and ordering exactly: direct editor world wins; call `selectEditorWorld()` before selector configuration; otherwise use active store world. Cast the port's serialized `object` to the existing `World` input shape at the host boundary, matching current behavior.
 - In `save()`, preserve zoom/offset copying, JSON generation, store failure alert, toolbar refresh, and download order. A failed localStorage save must still download the `.world` file.
 - Update `ts/world/entry.ts` to import `./page/worldEditorPage.js`; remove the redundant old side-effect import or point it at the new host. Keep `html/world.html`, `StoreManager.init()`, `window.__sim`, deep-link `?import=osm`, and `?paused=1` behavior unchanged.
-- Update `tests/unit/world/editors/worldEditor.test.ts` to import the new host path. Its two-argument factory and existing module mocks should otherwise remain usable.
+- Move `tests/unit/world/editors/worldEditor.test.ts` to `tests/unit/world/page/worldEditorPage.test.ts` (tests mirror `ts/`) and import the new host path. The directory depth is unchanged, so its two-argument factory, relative imports, and existing `vi.mock` paths remain usable as they are.
 
 #### 1E. Add regression guards
 
@@ -222,19 +236,16 @@ Read these files fully or to the specified extent before editing. Also read `/Us
 
 - Remove `ts/simulator/training/rendering/carRenderer.ts`; do not retain the duplicate basename or its `Car[]` renderer API.
 - Create `ts/simulator/training/rendering/simulatorCars.ts` as the pure renderer. It may import `CarRenderer` and plain `CarDrawData`, but must not import `Car`.
-- Define a plain render plan with four ordered collections and the existing draw settings:
+- Define a plain render plan with four ordered collections and the existing draw settings. Pool collections are **best-first** (index 0 = top rank); no separate rank field is carried because the renderer only needs their order:
   ```ts
   interface SimulatorCarDrawItem {
     data: CarDrawData;
     showSensor?: boolean;
   }
-  interface RankedSimulatorCarDrawItem extends SimulatorCarDrawItem {
-    rank: number;
-  }
   interface SimulatorCarDrawPlan {
     regular: SimulatorCarDrawItem[];
-    previousPool: RankedSimulatorCarDrawItem[];
-    currentPool: RankedSimulatorCarDrawItem[];
+    previousPool: SimulatorCarDrawItem[];
+    currentPool: SimulatorCarDrawItem[];
     keys?: SimulatorCarDrawItem;
     viewportTop: number;
     viewportBottom: number;
@@ -247,19 +258,19 @@ Read these files fully or to the specified extent before editing. Also read `/Us
   ```
   Export the types needed by the adapter. Export `drawSimulatorCars(ctx, plan): void` as the pure renderer.
 - Create `ts/simulator/training/simulatorCarDrawPlan.ts` as the **domain adapter**, not a renderer. Keep the existing public `drawSimulatorCars(ctx, cars, bestPool, viewportTop, viewportBottom, drawMasks, poolColor = 'gold', prevPoolCars = [], prevPoolColor = 'deepskyblue', viewportLeft = -Infinity, viewportRight = Infinity, keysShowSensor = false, sensorCar?)` signature here so callers retain their current argument list.
-- The adapter must map each unique `Car` to one cached `CarDrawData` per call, then build the plan using the original identity sets/ranks:
-  - Regular cars exclude current/previous pool members and `type === 'KEYS'`.
-  - Previous-pool entries exclude current-pool members and retain their original index as `rank`.
-  - Current-pool entries retain their original index and use `showSensor = sensorCar ? car === sensorCar : i === 0`.
-  - The KEYS entry uses `keysShowSensor`.
+- The adapter must map each unique `Car` to one cached `CarDrawData` per call, then build the plan using the original identity sets and ordering. Split it into an exported pure `buildSimulatorCarDrawPlan(...)` (same arguments minus `ctx`, returns the plan — this is what the unit test exercises) and the thin `drawSimulatorCars(ctx, ...)` wrapper that builds the plan and hands it to the renderer:
+  - Regular cars keep `cars` order and exclude current/previous pool members and `type === 'KEYS'`.
+  - Previous-pool entries keep `prevPoolCars` order and exclude current-pool members.
+  - Current-pool entries keep `bestPool` order and use `showSensor = sensorCar ? car === sensorCar : i === 0`, where `i` is the index in `bestPool`.
+  - The KEYS entry is the first `type === 'KEYS'` car in `cars` (even if it is also a pool member, as today) and uses `keysShowSensor`.
   - Import the pure renderer under an alias and invoke it with the completed plan.
-- In the pure renderer, use a `CarRenderer` to draw `item.data`; no item may expose a live `Car`. Preserve original behavior exactly:
+- In the pure renderer, use a lazily created shared `CarRenderer` to draw `item.data`; no item may expose a live `Car`. Preserve original behavior exactly:
   - Regular batch: alpha 0.2, four-sided culling, `showMask: drawMasks`, then restore alpha to 1.
-  - Previous pool: reverse rank order, top/bottom culling only, mask + name + previous-pool color.
-  - Current pool: reverse rank order, top/bottom culling only, selected sensor + mask + name + pool color.
+  - Previous pool: back-to-front (last index first), top/bottom culling only, mask + name + previous-pool color.
+  - Current pool: back-to-front (last index first), top/bottom culling only, selected sensor + mask + name + pool color.
   - KEYS: top/bottom culling only, `drawMasks`, and `keysShowSensor`.
 - Update `worldModeBehavior.ts` and `simpleModeBehavior.ts` to import the adapter from `../simulatorCarDrawPlan.js`; call arguments stay unchanged. Update side-effect imports in `ts/simulator/entry.ts`, `ts/race/entry.ts`, and `ts/simulator/humanTraining/entry.ts` so no old `training/rendering/carRenderer.js` path remains.
-- Add `tests/unit/simulator/training/simulatorCarDrawPlan.test.ts` using existing car test helpers/Image mocks. Verify shared identity mapping, regular/pool/KEYS classification, current-over-previous precedence, rank preservation, default/selected sensor choice, and viewport/default option propagation. Rendering pixel equivalence is covered by the visual suite.
+- Add `tests/unit/simulator/training/simulatorCarDrawPlan.test.ts` using existing car test helpers/Image mocks. Verify shared identity mapping, regular/pool/KEYS classification, current-over-previous precedence, order preservation, default/selected sensor choice, and viewport/default option propagation. Also add `tests/unit/simulator/training/rendering/simulatorCars.test.ts`, which drives the pure renderer with a recording canvas mock and hand-built plain draw data (no `Car`) to pin the layer order, back-to-front pool walk, culling rules, and the alpha reset — the visual suite masks canvases, so it cannot catch a layering regression.
 
 ### Phase 3 — UI ownership and low-severity hygiene (findings F4, F6, F8, and F9)
 
@@ -402,7 +413,7 @@ The build agent runs and reports exact results for:
 ### Git completion requirements
 
 - Each implementation phase is committed and pushed separately using the workflow below; no unrelated files are staged.
-- The final branch contains only intended source, test, generated-output, graphify, task, and documentation changes for this remediation.
+- The final branch contains only intended source, test, task, and documentation changes for this remediation (`js/` and `graphify-out/` are gitignored and never committed).
 - The branch is left unmerged for the user. No force-push, history rewrite, or merge to `master`.
 
 ## Agent handoff and git workflow
@@ -414,23 +425,23 @@ Use the **`build`** agent for Phases 1-4. The plan is deliberately explicit so t
 Suggested build handoff prompt:
 
 ```text
-Read /Users/alex/Code/Self-driving-car/tasks/01-architecture-audit-remediation.md fully before doing anything. Implement Phases 1-4 exactly, in order, with zero reliance on prior conversation context. Do not edit documentation; the planner owns docs. Follow the per-phase commit/push checkpoints and final verification requirements. Run npm run rebuild and npm run fix:all before reporting done. Report files changed, tests run with exact results, commits/pushes created, and any skipped item or limitation.
+Read tasks/01-architecture-audit-remediation.md fully before doing anything. Implement Phases 1-4 exactly, in order, with zero reliance on prior conversation context. Do not edit documentation; the planner owns docs. Follow the per-phase commit/push checkpoints and final verification requirements. Run npm run rebuild and npm run fix:all before reporting done. Report files changed, tests run with exact results, commits/pushes created, and any skipped item or limitation.
 ```
 
 ### Branch, commit, and push checkpoints
 
-The planner already created `architecture-audit-remediation` from clean `master`. Do not create a second task branch or reset existing history.
+Work happens on `architecture-audit-remediation-impl`, cut from clean `master` (see "Plan amendments" for why the original branch name is not reused). Do not create another task branch or reset existing history.
 
 Before every commit, inspect `git status`, the complete `git diff`, and recent `git log --oneline -10`; stage only intended files and never commit secrets or unrelated user changes. Follow existing repository commit-message style. Do not amend a failed commit, skip hooks, force-push, or use interactive rebase.
 
-| Checkpoint                                                                           | Commit message                                      | Push                                                            |
-| ------------------------------------------------------------------------------------ | --------------------------------------------------- | --------------------------------------------------------------- |
-| Phase 1 green                                                                        | `refactor: enforce world editor layer boundaries`   | First push: `git push -u origin architecture-audit-remediation` |
-| Phase 2 green                                                                        | `refactor: decouple sensor and simulator rendering` | `git push`                                                      |
-| Phase 3 green                                                                        | `refactor: align UI ownership and hygiene`          | `git push`                                                      |
-| Phase 4 green                                                                        | `refactor: extract human backprop collaborators`    | `git push`                                                      |
-| Reviewer PASS, graphify, and docs complete                                           | `docs: sync architecture audit remediation`         | `git push`                                                      |
-| User explicitly confirms completion and archive is requested by the normal lifecycle | `archive: architecture-audit-remediation`           | `git push`; leave branch unmerged                               |
+| Checkpoint                                                                           | Commit message                                      | Push                                                                 |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------- | -------------------------------------------------------------------- |
+| Phase 1 green                                                                        | `refactor: enforce world editor layer boundaries`   | First push: `git push -u origin architecture-audit-remediation-impl` |
+| Phase 2 green                                                                        | `refactor: decouple sensor and simulator rendering` | `git push`                                                           |
+| Phase 3 green                                                                        | `refactor: align UI ownership and hygiene`          | `git push`                                                           |
+| Phase 4 green                                                                        | `refactor: extract human backprop collaborators`    | `git push`                                                           |
+| Reviewer PASS, graphify, and docs complete                                           | `docs: sync architecture audit remediation`         | `git push`                                                           |
+| User explicitly confirms completion and archive is requested by the normal lifecycle | `archive: architecture-audit-remediation`           | `git push`; leave branch unmerged                                    |
 
 A phase may be committed only after its focused tests, typecheck, and lint are green. Run the complete verification matrix before the final implementation commit and again if later changes could invalidate it. If the user or reviewer changes scope, record that in the plan before continuing rather than silently deviating.
 
@@ -440,22 +451,22 @@ After code review passes, the planner runs `graphify update .`, performs Docs sy
 
 Documentation is planner-owned after the code reviewer returns PASS; the build agent must not edit these files.
 
-- `/Users/alex/Code/Self-driving-car/AGENTS.md`
+- `AGENTS.md`
   - Document `ts/world/page/` as the Layer-4 world-editor host and the structural editor/persistence ports; retain the domain rules for `ts/world/editors/`.
   - Update the `utils.ts` split entry from `store/serialization.ts` to `math/serialization.ts`.
   - Update the TS component tree: remove the stale `latchedToggle.ts` atom example, list current atoms accurately, and place `collapsibleToolbar.ts` under molecules.
   - Update the CSS hierarchy with all existing files omitted from the stale tree: `_icon.css`, `_tooltip.css`, `_collapsible-toolbar.css`, `_generation-progress.css`, `_preview-simulator.css`, and `_world-editor-panel.css`.
   - Update Human Backpropagation notes to name `AccuracyTracker` and `BrainAutoSave`, preserving the 120-non-idle-sample and 60-eligible-update semantics.
   - Replace the stale **98 files / 1402 tests** claim with final observed counts. Leave coverage percentages unchanged unless coverage is actually rerun and measured.
-- `/Users/alex/Code/Self-driving-car/docs/Architecture.md`
+- `docs/Architecture.md`
   - Fix the human-training entry to `ts/simulator/humanTraining/entry.ts`.
   - Update the DAG and World Editor table for `world/page/` versus `world/editors/`, neutral ports, and the persistence adapter.
   - Replace `store/serialization.ts` with `math/serialization.ts`.
   - Document `SensorDrawData`, the new simulator render-plan adapter/pure renderer, and the new renderer filename; remove stale `editors/worldEditor.ts`, old renderer, and simulator template-directory references.
-- `/Users/alex/Code/Self-driving-car/docs/WorldEditor.md` — explain the page-host/domain-editor split and injected persistence/view ports without changing documented user behavior.
-- `/Users/alex/Code/Self-driving-car/docs/Keyboard.md` — replace the stale `ts/world/editors/worldEditor.ts` coordinator reference with `ts/world/page/worldEditorPage.ts`, preserving the documented keyboard-routing behavior.
-- `/Users/alex/Code/Self-driving-car/docs/Physics.md` — update Sensor Rendering to `Sensor.toDrawData()` + `SensorRenderer.draw(ctx, SensorDrawData)` and the CarRenderer sensor bridge.
-- `/Users/alex/Code/Self-driving-car/docs/Simulators.md` — update the `drawSimulatorCars` section to distinguish the unchanged public domain adapter signature from the pure render-plan renderer; update Human Backpropagation accuracy/autosave ownership.
-- `/Users/alex/Code/Self-driving-car/docs/NeuralNetwork.md` — synchronize any Human Backpropagation accuracy/autosave descriptions affected by the collaborator extraction.
-- `/Users/alex/Code/Self-driving-car/docs/DesignSystem.md` — synchronize atom/molecule/organism inventories and the collapsible-helper path; include currently omitted existing CSS modules where the corresponding inventory is maintained.
+- `docs/WorldEditor.md` — explain the page-host/domain-editor split and injected persistence/view ports without changing documented user behavior.
+- `docs/Keyboard.md` — replace the stale `ts/world/editors/worldEditor.ts` coordinator reference with `ts/world/page/worldEditorPage.ts`, preserving the documented keyboard-routing behavior.
+- `docs/Physics.md` — update Sensor Rendering to `Sensor.toDrawData()` + `SensorRenderer.draw(ctx, SensorDrawData)` and the CarRenderer sensor bridge.
+- `docs/Simulators.md` — update the `drawSimulatorCars` section to distinguish the unchanged public domain adapter signature from the pure render-plan renderer; update Human Backpropagation accuracy/autosave ownership.
+- `docs/NeuralNetwork.md` — synchronize any Human Backpropagation accuracy/autosave descriptions affected by the collaborator extraction.
+- `docs/DesignSystem.md` — synchronize atom/molecule/organism inventories and the collapsible-helper path; include currently omitted existing CSS modules where the corresponding inventory is maintained.
 - No new `docs/*.md` file is warranted: this is internal remediation of existing architecture, not a new user-facing subsystem.
