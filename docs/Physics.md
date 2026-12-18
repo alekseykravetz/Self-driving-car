@@ -643,7 +643,7 @@ The traffic-control set is built per frame by the simulator via `buildTrafficCon
 
 ### Sensor Rendering (SensorRenderer)
 
-Rendering of sensor rays is handled by `SensorRenderer` (`ts/rendering/sensorRenderer.ts`), extracted from the `Sensor` class to keep domain logic free of Canvas 2D dependencies. `Sensor.draw(ctx)` delegates to `SensorRenderer.draw(ctx, this)` — the public API is unchanged.
+Rendering of sensor rays is handled by `SensorRenderer` (`ts/rendering/sensorRenderer.ts`), extracted from the `Sensor` class to keep domain logic free of Canvas 2D dependencies. `SensorRenderer` does **not** import `Sensor`: it draws a plain `SensorDrawData` (`{ stateAware, rays, readings, sensorReadings }`, exported from the renderer module). `Sensor.toDrawData()` builds that shape, `Sensor.draw(ctx)` delegates to `SensorRenderer.draw(ctx, this.toDrawData())`, and `Car.toDrawData()` puts the same plain data on `CarDrawData.sensor` — so the rendering layer has no dependency on the car domain. The public `Sensor.draw(ctx)` API is unchanged.
 
 ### Sensor Visualization
 
@@ -818,12 +818,12 @@ mask drawing is therefore a single `drawImage`, which is what makes masks
 affordable for thousands of cars (see the `drawMasks` threshold in
 [Simulators](Simulators.md)).
 
-### Pool Car Rendering (via `carRenderer.ts`)
+### Pool Car Rendering (via `simulatorCarDrawPlan.ts` + `rendering/simulatorCars.ts`)
 
 The simulator draws cars in layers for visual clarity:
 
 1. **Regular AI cars** — 20% alpha, no sensors, no name labels
-2. **Previous pool cars** — full alpha, lime green mask, name labels
+2. **Previous pool cars** — full alpha, deep-sky-blue mask, name labels
 3. **Current pool cars** — full alpha, gold mask, name labels, sensors on best only
 4. **KEYS car** — full alpha, own color, always visible
 

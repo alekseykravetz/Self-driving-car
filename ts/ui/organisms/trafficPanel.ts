@@ -1,4 +1,4 @@
-import { TRAFFIC_PANEL_TEMPLATE } from '../../simulator/traffic/templates/trafficPanelTemplate.js';
+import { TRAFFIC_PANEL_TEMPLATE } from './trafficPanelTemplate.js';
 import type { Car } from '../../car/car.js';
 import { wireNumInputRows } from '../molecules/numInputRow.js';
 import {

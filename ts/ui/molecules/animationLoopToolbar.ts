@@ -1,5 +1,5 @@
 import { ANIMATION_LOOP_TOOLBAR_TEMPLATE } from './animationLoopToolbarTemplate.js';
-import { makeToolbarCollapsible } from '../atoms/collapsibleToolbar.js';
+import { makeToolbarCollapsible } from './collapsibleToolbar.js';
 import { formatElapsedTime } from '../../math/worldUnits.js';
 
 /**

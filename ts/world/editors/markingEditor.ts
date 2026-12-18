@@ -1,5 +1,5 @@
-import { Viewport } from '../../viewport/viewport.js';
 import { World } from '../world.js';
+import type { EditorViewport } from '../types.js';
 import { Point } from '../../math/primitives/point.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { Marking } from '../markings/marking.js';
@@ -8,7 +8,7 @@ import { PointerGestures } from '../../input/pointerGestures.js';
 import { createEditorGestures } from './editorPointerInput.js';
 
 export class MarkingEditor {
-  protected viewport: Viewport;
+  protected viewport: EditorViewport;
   protected world: World;
   protected targetSegments: Segment[]; // Segments where markings can be placed
   protected canvas: HTMLCanvasElement;
@@ -24,7 +24,7 @@ export class MarkingEditor {
   #gestures: PointerGestures;
 
   constructor(
-    viewport: Viewport,
+    viewport: EditorViewport,
     world: World,
     targetSegments: Segment[] = world.graph.segments,
   ) {

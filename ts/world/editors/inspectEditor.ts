@@ -1,18 +1,18 @@
-import { Viewport } from '../../viewport/viewport.js';
 import { Point } from '../../math/primitives/point.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { getNearestSegment } from '../../math/utils.js';
 import { drawSegment } from '../../rendering/segmentRenderer.js';
 import type { World } from '../world.js';
+import type { EditorViewport } from '../types.js';
 import type {
-  KeyboardManager,
+  KeyboardBindingManager,
   ShortcutBinding,
-} from '../../input/keyboardManager.js';
+} from '../../input/types.js';
 import { PointerGestures } from '../../input/pointerGestures.js';
 import { createEditorGestures } from './editorPointerInput.js';
 
 export class InspectEditor {
-  #viewport: Viewport;
+  #viewport: EditorViewport;
   #world: World;
   #canvas: HTMLCanvasElement;
   #ctx: CanvasRenderingContext2D;
@@ -21,7 +21,7 @@ export class InspectEditor {
   #selectedSegment: Segment | null = null;
   #hoveredSegment: Segment | null = null;
   #onSegmentSelected: ((segment: Segment | null) => void) | null = null;
-  #keyboardManager: KeyboardManager | null = null;
+  #keyboardManager: KeyboardBindingManager | null = null;
 
   #boundMouseDown: (event: MouseEvent) => void;
   #boundMouseMove: (event: MouseEvent) => void;
@@ -44,7 +44,7 @@ export class InspectEditor {
     },
   ];
 
-  constructor(viewport: Viewport, world: World) {
+  constructor(viewport: EditorViewport, world: World) {
     this.#viewport = viewport;
     this.#world = world;
     this.#canvas = viewport.canvas;
@@ -61,7 +61,7 @@ export class InspectEditor {
     });
   }
 
-  bindKeyboard(km: KeyboardManager): void {
+  bindKeyboard(km: KeyboardBindingManager): void {
     this.#keyboardManager = km;
   }
 

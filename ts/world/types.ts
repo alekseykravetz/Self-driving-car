@@ -136,3 +136,77 @@ export interface WorldDrawOptions {
    */
   screenBounds?: VisibleWorldRect;
 }
+
+/**
+ * Road metadata the graph editor stamps onto newly drawn segments. Owned by
+ * the world domain; the `<world-editor-panel>` organism edits it.
+ */
+export interface BrushState {
+  highwayType: string | undefined;
+  lanes: number;
+  oneWay: boolean;
+  separated: boolean;
+  name: string;
+  nameEn: string;
+  nameHe: string;
+  nameAr: string;
+  nameRu: string;
+  maxSpeed: number | undefined;
+  ref: string;
+  bridge: boolean;
+  laneMarkings: boolean;
+  parkingLeft: boolean;
+  parkingRight: boolean;
+}
+
+/**
+ * Editable OSM-style metadata of an existing segment, as shown and edited by
+ * the inspect tool.
+ */
+export interface SegmentMetadata {
+  highwayType: string | undefined;
+  lanes: number | undefined;
+  oneWay: boolean;
+  separated: boolean;
+  name: string | undefined;
+  nameEn?: string | undefined;
+  nameHe?: string | undefined;
+  nameAr?: string | undefined;
+  nameRu?: string | undefined;
+  maxSpeed: number | undefined;
+  ref: string | undefined;
+  bridge: boolean | undefined;
+  laneMarkings: boolean | undefined;
+  parkingLeft?: boolean | undefined;
+  parkingRight?: boolean | undefined;
+}
+
+/**
+ * The slice of the viewport the world-editor tools need. The real `Viewport`
+ * satisfies it structurally, so the domain editors never import the viewport
+ * layer.
+ */
+export interface EditorViewport {
+  readonly canvas: HTMLCanvasElement;
+  zoom: number;
+  offset: Point;
+  getMouse(e: PointerEvent | MouseEvent, subtractDragOffset?: boolean): Point;
+}
+
+/**
+ * Storage the world-editor page needs, injected so the page coordinator does
+ * not reach into the store or `localStorage` directly. Worlds cross this
+ * boundary as plain serialized objects.
+ */
+export interface WorldEditorPersistence {
+  /** The world last saved by the editor, or null. */
+  getEditorWorld(): object | null;
+  /** The store's currently active world, or null. */
+  getActiveWorld(): object | null;
+  /** Marks the editor's own world as the active store selection. */
+  selectEditorWorld(): void;
+  /** Persists the editor world; false when it could not be stored. */
+  setEditorWorld(world: object): boolean;
+  loadLayerVisibility(): Partial<WorldLayerVisibility> | null;
+  saveLayerVisibility(visibility: WorldLayerVisibility): void;
+}

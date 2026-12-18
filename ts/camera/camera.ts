@@ -11,7 +11,7 @@ import { Point } from '../math/primitives/point.js';
 import { Segment } from '../math/primitives/segment.js';
 import { Polygon } from '../math/primitives/polygon.js';
 
-import { IWorld } from '../world/types.js';
+import type { IWorld } from '../world/types.js';
 import { Corridor } from '../world/corridor.js';
 import {
   FLAT_ROOF_FILL,

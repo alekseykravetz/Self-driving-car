@@ -19,7 +19,7 @@ import {
   queryTrafficControlsNearCar,
 } from '../../trafficControlUtils.js';
 import { handleCollisionWithRoadBorders } from './borderCollision.js';
-import { drawSimulatorCars } from '../rendering/carRenderer.js';
+import { drawSimulatorCars } from '../simulatorCarDrawPlan.js';
 import { scale } from '../../../math/utils.js';
 
 export function updateWorldCars(

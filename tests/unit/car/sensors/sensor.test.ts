@@ -325,6 +325,79 @@ describe('Sensor draw (mock canvas)', () => {
   });
 });
 
+describe('Sensor.toDrawData', () => {
+  it('exposes the current rays, readings and mode', () => {
+    const sensor = new Sensor({ rayCount: 3, raySpread: 1, rayLength: 200 });
+    sensor.update(0, 0, 0, [makeSquare(0, -100, 20)]);
+
+    const data = sensor.toDrawData();
+
+    expect(data.stateAware).toBe(false);
+    expect(data.rays).toBe(sensor.rays);
+    expect(data.readings).toBe(sensor.readings);
+    expect(data.sensorReadings).toBe(sensor.sensorReadings);
+    expect(data.rays.length).toBe(3);
+    expect(data.readings.some((r) => r !== null)).toBe(true);
+  });
+
+  it('carries state-aware readings with type and state', () => {
+    const sensor = new Sensor({
+      rayCount: 1,
+      raySpread: 0,
+      rayLength: 200,
+      stateAware: true,
+    });
+    const tc: SensorTrafficControl = {
+      polygon: makeSquare(0, -100, 30),
+      state: 'red',
+    };
+    sensor.update(0, 0, 0, [], [tc]);
+
+    const data = sensor.toDrawData();
+
+    expect(data.stateAware).toBe(true);
+    expect(data.sensorReadings[0]).toMatchObject({
+      type: 'trafficControl',
+      state: 1,
+    });
+    expect(data.sensorReadings[0]!.y).toBeCloseTo(-85);
+  });
+
+  it('returns a new plain object each call that is not the sensor', () => {
+    const sensor = new Sensor({ rayCount: 2 });
+    sensor.update(0, 0, 0, []);
+
+    const a = sensor.toDrawData();
+    const b = sensor.toDrawData();
+
+    expect(a).not.toBe(sensor);
+    expect(a).not.toBe(b);
+    expect(a).toEqual(b);
+    expect(Object.keys(a).sort()).toEqual([
+      'rays',
+      'readings',
+      'sensorReadings',
+      'stateAware',
+    ]);
+  });
+
+  it('reflects a later update when called again', () => {
+    const sensor = new Sensor({ rayCount: 1, raySpread: 0, rayLength: 200 });
+    sensor.update(0, 0, 0, []);
+    const before = sensor.toDrawData();
+    expect(before.readings[0]).toBeNull();
+
+    sensor.update(500, 0, 0, [makeSquare(500, -100, 20)]);
+    const after = sensor.toDrawData();
+
+    expect(after.rays[0][0].x).toBe(500);
+    expect(after.readings[0]).not.toBeNull();
+    // The earlier snapshot still describes the earlier frame.
+    expect(before.rays[0][0].x).toBe(0);
+    expect(before.readings[0]).toBeNull();
+  });
+});
+
 describe('encodeTrafficState', () => {
   it('red returns 1', () => {
     expect(encodeTrafficState('red')).toBe(1);

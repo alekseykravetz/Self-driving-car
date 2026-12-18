@@ -1,5 +1,5 @@
 import { World } from '../world.js';
-import { Viewport } from '../../viewport/viewport.js';
+import type { EditorViewport } from '../types.js';
 import { Point } from '../../math/primitives/point.js';
 import { Polygon } from '../../math/primitives/polygon.js';
 import { Segment } from '../../math/primitives/segment.js';
@@ -13,11 +13,10 @@ import {
   expandDirectionalMarking,
   OSM_STOP_YIELD_SIZE_PX,
 } from '../osmDirectionalMarkings.js';
-import { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
-import { GenerationProgressElement } from '../../ui/molecules/generationProgress.js';
 import {
   yieldToBrowser,
   runChunkedGenerator,
+  type GenerationProgress,
 } from '../generation/generationProgress.js';
 
 /** Overpass QL filter used to query drivable roads (and building footprints)
@@ -36,9 +35,22 @@ out body;
 >;
 out body;`;
 
+/** The layers-toolbar surface the importer drives (busy spinner + stale pulse). */
+export interface OsmImportLayersView {
+  setBusy(busy: boolean): void;
+  setStale(stale: boolean): void;
+}
+
+/** The progress-overlay surface the importer drives during a chunked import. */
+export interface OsmImportProgressView {
+  start(title?: string): void;
+  update(progress: GenerationProgress): void;
+  finish(): void;
+}
+
 export interface WorldEditorOsmImportOptions {
   getWorld: () => World;
-  getViewport: () => Viewport;
+  getViewport: () => EditorViewport;
   getCanvas: () => HTMLCanvasElement;
   getAutoRegen: () => boolean;
   /** Notifies the owner that the graph hash changed so change-detection stays in sync. */
@@ -46,8 +58,8 @@ export interface WorldEditorOsmImportOptions {
   osmPanel: HTMLElement;
   osmDataContainer: HTMLTextAreaElement;
   copyFilterBtn: HTMLButtonElement;
-  worldLayersToolbar: WorldLayersToolbarElement;
-  generationProgress: GenerationProgressElement | null;
+  worldLayersToolbar: OsmImportLayersView;
+  generationProgress: OsmImportProgressView | null;
   /** Shares the owner's re-entrancy guard for time-sliced generation. */
   generatingGuard: { get: () => boolean; set: (v: boolean) => void };
 }

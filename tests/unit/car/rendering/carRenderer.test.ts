@@ -101,6 +101,57 @@ describe('CarRenderer', () => {
     expect(methods).toContain('drawImage');
   });
 
+  it('draw() renders sensor rays from plain draw data when showSensor is set', () => {
+    const sensor = {
+      stateAware: false,
+      rays: [
+        [
+          { x: 50, y: 50 },
+          { x: 50, y: -150 },
+        ],
+      ],
+      readings: [{ x: 50, y: -40 }],
+      sensorReadings: [null],
+    };
+    const data = makeDrawData({ sensor });
+
+    renderer.draw(mock.ctx, data, { showMask: false, showSensor: true });
+
+    // Ray is drawn from its origin to the reading, before the car body.
+    const moveTo = mock.calls.findIndex(
+      (c) => c.method === 'moveTo' && c.args[0] === 50 && c.args[1] === 50,
+    );
+    const lineTo = mock.calls.findIndex(
+      (c) => c.method === 'lineTo' && c.args[0] === 50 && c.args[1] === -40,
+    );
+    const body = mock.calls.findIndex(
+      (c) => c.method === 'moveTo' && c.args[0] === 0 && c.args[1] === 0,
+    );
+    expect(moveTo).toBeGreaterThanOrEqual(0);
+    expect(lineTo).toBeGreaterThan(moveTo);
+    expect(body).toBeGreaterThan(lineTo);
+    expect(mock.calls.some((c) => c.method === 'arc')).toBe(true);
+  });
+
+  it('draw() skips the sensor unless showSensor is set', () => {
+    const sensor = {
+      stateAware: false,
+      rays: [
+        [
+          { x: 50, y: 50 },
+          { x: 50, y: -150 },
+        ],
+      ],
+      readings: [{ x: 50, y: -40 }],
+      sensorReadings: [null],
+    };
+
+    renderer.draw(mock.ctx, makeDrawData({ sensor }), { showMask: false });
+
+    expect(mock.calls.some((c) => c.method === 'arc')).toBe(false);
+    expect(mock.calls.some((c) => c.method === 'stroke')).toBe(false);
+  });
+
   it('draw() temporarily changes globalAlpha when alpha option is set', () => {
     const data = makeDrawData();
     const prevAlpha = mock.ctx.globalAlpha;

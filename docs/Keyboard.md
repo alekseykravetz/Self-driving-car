@@ -248,20 +248,21 @@ page.
 
 ## Files
 
-| File                                                   | Role                                                                                                   |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `ts/input/keyboardManager.ts`                          | Central orchestrator — owns window listeners, routing, LatchedToggle management, toolbar sync          |
-| `ts/input/viewShortcuts.ts`                            | `zoomViewBindings()` — shared Ctrl / Shift View-group zoom indicators reused by every page             |
-| `ts/input/simulatorShortcuts.ts`                       | `driveKeyBindings()` / `greenWaveBinding()` / `visualizerDensityBinding()` — shared simulator bindings |
-| `ts/input/latchedToggle.ts`                            | Held/latched state machine (extracted from 4 prior copies)                                             |
-| `ts/ui/molecules/shortcutsToolbar.ts`                  | `<shortcuts-toolbar>` custom element — purely presentational rendering of key indicators               |
-| `ts/ui/molecules/shortcutsToolbarTemplate.ts`          | Static HTML template for the toolbar                                                                   |
-| `ts/world/editors/worldEditor.ts`                      | Creates `KeyboardManager`, sets root bindings, passes to editors                                       |
-| `ts/world/editors/graphEditor.ts`                      | Defines shortcut bindings for S/E/C/O/H keys, calls `pushBindings`/`popBindings`                       |
-| `ts/world/editors/corridorEditor.ts`                   | Defines shortcut bindings for T key, calls `pushBindings`/`popBindings`                                |
-| `ts/simulator/training/trainingSimulator.ts`           | Creates `KeyboardManager` with training simulator bindings (arrows, G, Ctrl/Shift)                     |
-| `ts/simulator/traffic/trafficSimulator.ts`             | Creates `KeyboardManager` with traffic simulator bindings (R, G, Ctrl/Shift)                           |
-| `ts/simulator/humanTraining/humanBackpropSimulator.ts` | Creates `KeyboardManager` with Human Backpropagation bindings (L, P, arrows, Ctrl/Shift)               |
+| File                                                   | Role                                                                                                                                     |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `ts/input/keyboardManager.ts`                          | Central orchestrator — owns window listeners, routing, LatchedToggle management, toolbar sync                                            |
+| `ts/input/viewShortcuts.ts`                            | `zoomViewBindings()` — shared Ctrl / Shift View-group zoom indicators reused by every page                                               |
+| `ts/input/simulatorShortcuts.ts`                       | `driveKeyBindings()` / `greenWaveBinding()` / `visualizerDensityBinding()` — shared simulator bindings                                   |
+| `ts/input/latchedToggle.ts`                            | Held/latched state machine (extracted from 4 prior copies)                                                                               |
+| `ts/input/types.ts`                                    | `ShortcutDef`/`ShortcutBinding` shapes + the `KeyboardBindingManager` port (`pushBindings`/`popBindings`) that Layer-2 editors depend on |
+| `ts/ui/molecules/shortcutsToolbar.ts`                  | `<shortcuts-toolbar>` custom element — purely presentational rendering of key indicators                                                 |
+| `ts/ui/molecules/shortcutsToolbarTemplate.ts`          | Static HTML template for the toolbar                                                                                                     |
+| `ts/world/page/worldEditorPage.ts`                     | Creates `KeyboardManager`, sets root bindings, passes it to editors (typed as `KeyboardBindingManager`)                                  |
+| `ts/world/editors/graphEditor.ts`                      | Defines shortcut bindings for S/E/C/O/H keys, calls `pushBindings`/`popBindings`                                                         |
+| `ts/world/editors/corridorEditor.ts`                   | Defines shortcut bindings for T key, calls `pushBindings`/`popBindings`                                                                  |
+| `ts/simulator/training/trainingSimulator.ts`           | Creates `KeyboardManager` with training simulator bindings (arrows, G, Ctrl/Shift)                                                       |
+| `ts/simulator/traffic/trafficSimulator.ts`             | Creates `KeyboardManager` with traffic simulator bindings (R, G, Ctrl/Shift)                                                             |
+| `ts/simulator/humanTraining/humanBackpropSimulator.ts` | Creates `KeyboardManager` with Human Backpropagation bindings (L, P, arrows, Ctrl/Shift)                                                 |
 
 ---
 

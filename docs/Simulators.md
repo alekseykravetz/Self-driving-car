@@ -1198,8 +1198,15 @@ class HumanBackpropSimulator extends SimulatorShell {
 
 ### Accuracy display
 
-Each frame, `#updateAccuracy` compares the brain's `lastBrainOutput` to the
-human's actual keypresses across all 4 channels (forward/left/right/reverse).
+Each frame, `#updateAccuracy` hands the brain's `lastBrainOutput` and the
+human's actual keypresses to an `AccuracyTracker`
+(`ts/simulator/humanTraining/accuracyTracker.ts`), which compares them across
+all 4 channels (forward/left/right/reverse), owns the rolling window, and
+returns the panel update (or `null` when nothing should change). The simulator
+only forwards that update to the panel and reads `currentMatch` for the
+visualizer rings; it calls `resetWindow()` on a new brain, an autopilot change,
+a crash, and **Restart drive**. The tracker has no DOM/canvas dependency and is
+unit-tested directly (`tests/unit/simulator/humanTraining/accuracyTracker.test.ts`).
 Match/mismatch is shown two ways:
 
 - **Network visualizer** — green/red rings on output neurons (via the `match`
@@ -1365,6 +1372,14 @@ The `<human-training-panel>` displays live training information:
 | ----------------- | --------------------------------------------------------------------------------------------- |
 | `humanTrainedCar` | Single `CarInfo` (brain + config), auto-saved every ~60 frames + on crash + on `beforeunload` |
 
+Saving is owned by `BrainAutoSave`
+(`ts/simulator/humanTraining/brainAutoSave.ts`): `tick()` runs once per
+simulator update and writes on every 60th, `saveNow()` writes immediately
+(manual **Save**, crash, `beforeunload`) without restarting that cadence. It
+receives `{ getCarInfo, storage, onSaved }`, so the storage is injectable and
+the class is unit-tested without `localStorage`. The key is exported as
+`HUMAN_TRAINED_CAR_KEY`.
+
 Auto-save is kept but made visible: the panel's Storage status dot shows saved
 (green) vs unsaved (orange), and **Save** persists immediately while **Clear**
 deletes the saved brain (the live brain keeps driving).
@@ -1453,11 +1468,27 @@ floating mini-map style).
 
 ---
 
-## Car Renderer (`ts/simulator/training/rendering/carRenderer.ts`)
+## Simulator Car Rendering (`ts/simulator/training/simulatorCarDrawPlan.ts` + `rendering/simulatorCars.ts`)
+
+Car drawing is split along the domain/rendering boundary:
+
+- **`simulatorCarDrawPlan.ts` (domain adapter)** — `buildSimulatorCarDrawPlan(...)`
+  knows about `Car`, car types and pool membership. It classifies the cars into
+  the four layers below, converts each distinct `Car` to plain `CarDrawData`
+  exactly once (`car.toDrawData()`), decides which car shows its sensor, and
+  returns a `SimulatorCarDrawPlan` (`regular` / `previousPool` / `currentPool` /
+  `keys` + viewport bounds, `drawMasks`, pool colours). It also exports the
+  `drawSimulatorCars(ctx, ...)` convenience wrapper (build plan → render) that
+  the mode behaviors call — the signature below.
+- **`rendering/simulatorCars.ts` (pure renderer)** — `drawSimulatorCars(ctx, plan)`
+  walks the plan and calls `CarRenderer.draw(ctx, data, options)`. It never sees
+  a `Car`; it applies the layer order, the viewport cull, the batch alpha and
+  the pool colours from the plan. Pool lists are best-first and are drawn
+  back-to-front so the top rank paints last.
 
 ### `drawSimulatorCars(ctx, cars, bestPool, viewportTop, viewportBottom, drawMasks, poolColor, prevPoolCars, prevPoolColor, viewportLeft, viewportRight, keysShowSensor, sensorCar?)`
 
-Draws cars in layered order for visual clarity. Each car's `draw()` method is called with `CarDrawOptions` — no external state mutation:
+Draws cars in layered order for visual clarity. Each car's plain draw data is drawn with `CarDrawOptions` — no external state mutation:
 
 ```typescript
 interface CarDrawOptions {
@@ -1481,7 +1512,8 @@ Layer 1: Regular AI cars
   - Viewport culled on BOTH axes (only draw if x AND y within visible bounds)
 
 Layer 2: Previous pool cars (from last generation)
-  - car.draw(ctx, { colorOverride: 'lime', showMask: true, showName: true })
+  - car.draw(ctx, { colorOverride: prevPoolColor, showMask: true, showName: true })
+    (`prevPoolColor` defaults to 'deepskyblue')
   - Skip cars that are also in current pool
 
 Layer 3: Current pool cars

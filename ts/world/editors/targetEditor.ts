@@ -1,6 +1,6 @@
 import { MarkingEditor } from './markingEditor.js';
-import { Viewport } from '../../viewport/viewport.js';
 import { World } from '../world.js';
+import type { EditorViewport } from '../types.js';
 import { Point } from '../../math/primitives/point.js';
 import { Target } from '../markings/target.js';
 
@@ -9,7 +9,7 @@ export class TargetEditor extends MarkingEditor {
    * Editor for creating Target markings.
    * Targets lane guide segments.
    */
-  constructor(viewport: Viewport, world: World) {
+  constructor(viewport: EditorViewport, world: World) {
     // Call base constructor, passing lane guides as targets
     super(viewport, world, world.laneGuides);
   }

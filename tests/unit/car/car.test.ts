@@ -159,10 +159,21 @@ describe('toInfo / toDrawData', () => {
     expect(data.height).toBe(63);
   });
 
-  it('toDrawData sensor matches car.sensor', () => {
+  it('toDrawData exposes the sensor as plain draw data, not the live Sensor', () => {
     const car = new Car({ x: 0, y: 0, controlType: 'AI' });
+    car.update([], [], []);
     const data = car.toDrawData();
-    expect(data.sensor).toBe(car.sensor);
+    expect(data.sensor).toEqual(car.sensor?.toDrawData());
+    expect(data.sensor).not.toBe(car.sensor);
+    // Same ray/reading arrays the sensor currently holds (no copying).
+    expect(data.sensor?.rays).toBe(car.sensor?.rays);
+    expect(data.sensor?.rays.length).toBe(car.sensor?.rayCount);
+  });
+
+  it('toDrawData has no sensor for a sensorless car', () => {
+    const car = new Car(defaultOpts);
+    expect(car.sensor).toBeUndefined();
+    expect(car.toDrawData().sensor).toBeUndefined();
   });
 });
 

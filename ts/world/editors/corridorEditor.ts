@@ -1,15 +1,15 @@
-import { Viewport } from '../../viewport/viewport.js';
 import { World } from '../world.js';
+import type { EditorViewport } from '../types.js';
 import { Point } from '../../math/primitives/point.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { Corridor } from '../corridor.js';
 import { getNearestPoint } from '../../math/utils.js';
 import { drawPoint } from '../../rendering/pointRenderer.js';
 import { drawSegment } from '../../rendering/segmentRenderer.js';
-import {
-  KeyboardManager,
+import type {
+  KeyboardBindingManager,
   ShortcutBinding,
-} from '../../input/keyboardManager.js';
+} from '../../input/types.js';
 import { PointerGestures } from '../../input/pointerGestures.js';
 import { createEditorGestures } from './editorPointerInput.js';
 
@@ -24,7 +24,7 @@ import { createEditorGestures } from './editorPointerInput.js';
  * pick).
  */
 export class CorridorEditor {
-  #viewport: Viewport;
+  #viewport: EditorViewport;
   #world: World;
   #canvas: HTMLCanvasElement;
   #ctx: CanvasRenderingContext2D;
@@ -37,7 +37,7 @@ export class CorridorEditor {
   // active while 't' is held OR latched via the shortcuts toolbar.
   #isOpen: boolean = false;
   #onToggleChange: ((key: string, active: boolean) => void) | null = null;
-  #keyboardManager: KeyboardManager | null = null;
+  #keyboardManager: KeyboardBindingManager | null = null;
 
   #boundMouseDown: (event: MouseEvent) => void;
   #boundMouseMove: (event: MouseEvent) => void;
@@ -46,7 +46,7 @@ export class CorridorEditor {
 
   #bindings: ShortcutBinding[];
 
-  constructor(viewport: Viewport, world: World) {
+  constructor(viewport: EditorViewport, world: World) {
     this.#viewport = viewport;
     this.#world = world;
     this.#canvas = viewport.canvas;
@@ -66,10 +66,10 @@ export class CorridorEditor {
   }
 
   /**
-   * Connect the {@link KeyboardManager} so the tunnel toggle ('t') is
+   * Connect the keyboard manager so the tunnel toggle ('t') is
    * registered while the corridor editor is enabled.
    */
-  public bindKeyboard(km: KeyboardManager): void {
+  public bindKeyboard(km: KeyboardBindingManager): void {
     this.#keyboardManager = km;
   }
 

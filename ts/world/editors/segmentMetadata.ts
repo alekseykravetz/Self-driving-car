@@ -1,5 +1,5 @@
 import type { Segment } from '../../math/primitives/segment.js';
-import type { SegmentMetadata } from '../../ui/organisms/worldEditorPanel.js';
+import type { SegmentMetadata } from '../types.js';
 
 /** Reads a segment's OSM metadata into the panel's {@link SegmentMetadata} shape. */
 export function segmentToMetadata(seg: Segment): SegmentMetadata {

@@ -9,7 +9,7 @@ import {
   generateInitialTraffic,
   generateTrafficRow,
 } from './trafficFactory.js';
-import { drawSimulatorCars } from '../rendering/carRenderer.js';
+import { drawSimulatorCars } from '../simulatorCarDrawPlan.js';
 import { scale } from '../../../math/utils.js';
 
 export const SIMPLE_MODE_CONFIG = {

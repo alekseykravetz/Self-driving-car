@@ -1,39 +1,12 @@
-import type { ShortcutDef, ToolbarUpdater } from './types.js';
+import type {
+  KeyboardBindingManager,
+  ShortcutBinding,
+  ShortcutDef,
+  ToolbarUpdater,
+} from './types.js';
 import { LatchedToggle } from './latchedToggle.js';
 
-/**
- * A binding extends the visual {@link ShortcutDef} with the physical key
- * that triggers it and optional behavioural callbacks.
- */
-export interface ShortcutBinding extends ShortcutDef {
-  /**
-   * The physical KeyboardEvent.key value (case-insensitive, store lower-case).
-   * Required for `momentary` and `toggle` bindings; ignored for `display`.
-   */
-  key: string;
-  /** Handler for a one-shot momentary action. */
-  handler?: {
-    onKeyDown: () => void;
-  };
-  /** Handlers for a toggle (held-or-latched) action. */
-  toggle?: {
-    onActivate: () => void;
-    onDeactivate: () => void;
-  };
-  /**
-   * When true, the toggle uses press-to-toggle (latch) behavior:
-   * each keydown calls toggleLatch(), keyup is a no-op.
-   * When false (default), uses held/latched behavior:
-   * keydown sets physical hold, keyup releases it.
-   */
-  latchOnly?: boolean;
-  /**
-   * When true, the binding is active (key events routed, toggle state managed)
-   * but NOT rendered in the shortcuts toolbar. Used by the world editor panel
-   * to move O/H/T toggles out of the shortcuts toolbar into the panel.
-   */
-  hidden?: boolean;
-}
+export type { ShortcutBinding } from './types.js';
 
 /**
  * KeyboardManager — central orchestrator for all keyboard shortcuts.
@@ -52,7 +25,7 @@ export interface ShortcutBinding extends ShortcutDef {
  * km.dispose();                           // teardown
  * ```
  */
-export class KeyboardManager {
+export class KeyboardManager implements KeyboardBindingManager {
   #toolbar: ToolbarUpdater;
   #rootBindings: ShortcutBinding[] = [];
   #pushedBindings: ShortcutBinding[] = [];

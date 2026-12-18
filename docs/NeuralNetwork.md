@@ -245,7 +245,10 @@ population, no generations.
 5. A **rolling-window accuracy** percentage (last 120 frames ≈ 2 seconds) tracks
    how often the brain matches the human across all four control channels.
    Per-channel accuracy is shown under each key indicator so the user can see
-   that left/right accuracy is lower than forward accuracy.
+   that left/right accuracy is lower than forward accuracy. The window and the
+   match flags are owned by `AccuracyTracker`
+   (`ts/simulator/humanTraining/accuracyTracker.ts`,
+   `ACCURACY_WINDOW_SIZE = 120` non-idle samples).
 
 ### Learning toggle (L key)
 
@@ -283,7 +286,9 @@ disengaged, all four controls are reset to `false` so the car stops immediately
 ### Persistence
 
 The brain is auto-saved to localStorage key `humanTrainedCar` (a single
-`CarInfo` JSON) every ~60 frames, on crash, and on page unload. Reloading the
+`CarInfo` JSON) every ~60 frames, on crash, and on page unload — the cadence
+and the key live in `BrainAutoSave`
+(`ts/simulator/humanTraining/brainAutoSave.ts`). Reloading the
 page restores the trained brain and resumes training. The panel's **Storage**
 section makes this visible with a saved (green) / unsaved (orange) status dot and
 explicit **Save** / **Download .car** / **Clear** buttons; **New brain** starts

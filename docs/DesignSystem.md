@@ -232,16 +232,17 @@ Letter-spacing: `--tracking-wide` (0.5px), `--tracking-wider` (1px),
 
 Smallest reusable styles — single-element rules and base resets.
 
-| File                 | Scope                                                                |
-| -------------------- | -------------------------------------------------------------------- |
-| `_base.css`          | Global reset, body, scrollbar, label, button, file-input defaults    |
-| `_button.css`        | Button base styles (`.btn`, `.btn-icon`, `.btn-*`)                   |
-| `_input.css`         | Input field styles (`input[type=number]`, `.input`, `.input-number`) |
-| `_label.css`         | Label styles (`.label`, `.label-*`)                                  |
-| `_badge.css`         | Status badge / indicator dot styles                                  |
-| `_key-indicator.css` | Keyboard shortcut indicator caps                                     |
-| `_toolbar-btn.css`   | Toolbar-specific button sizing and appearance                        |
-| `_icon.css`          | `<app-icon>` sizing, colour, and idle/hover SVG animations           |
+| File                 | Scope                                                                                           |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| `_base.css`          | Global reset, body, scrollbar, label, button, file-input defaults                               |
+| `_button.css`        | Button base styles (`.btn`, `.btn-icon`, `.btn-*`)                                              |
+| `_input.css`         | Input field styles (`input[type=number]`, `.input`, `.input-number`)                            |
+| `_label.css`         | Label styles (`.label`, `.label-*`)                                                             |
+| `_badge.css`         | Status badge / indicator dot styles                                                             |
+| `_key-indicator.css` | Keyboard shortcut indicator caps                                                                |
+| `_toolbar-btn.css`   | Toolbar-specific button sizing and appearance                                                   |
+| `_icon.css`          | `<app-icon>` sizing, colour, and idle/hover SVG animations                                      |
+| `_tooltip.css`       | Appearance of the single shared `.app-tooltip` element (positioned by `ts/ui/atoms/tooltip.ts`) |
 
 > **Colour inheritance note:** App pages set `body:not(.main-page)` to
 > `--color-text-primary`, and every icon-hosting `<button>` (`.toolbar-btn`,
@@ -294,19 +295,21 @@ have been replaced by this single, coherent set.
 
 Compound groups — composed from atoms to form reusable UI patterns.
 
-| File                     | Components / Usage                                                     |
-| ------------------------ | ---------------------------------------------------------------------- |
-| `_stat-row.css`          | Label + value rows (training panel stats)                              |
-| `_toggle-row.css`        | Label + toggle switch rows                                             |
-| `_num-input-row.css`     | Label + number input rows (parameter editors)                          |
-| `_btn-group.css`         | Button groups (radio-style toolbar groups, mode selectors)             |
-| `_param-grid.css`        | Grid layout for parameter columns                                      |
-| `_controls-group.css`    | Control group wrappers (border/tracking mode groups + best-car picker) |
-| `_asset-picker.css`      | World/car asset picker popovers                                        |
-| `_collapsible.css`       | Collapsible section (`.collapsible-header`, `.collapsible-body`)       |
-| `_view-toggles.css`      | Viewport mode toggles (mouse vs touchpad)                              |
-| `_shortcuts-keys.css`    | Shortcut key cap display (keyboard toolbar)                            |
-| `_world-layers-keys.css` | World layer visibility key indicators                                  |
+| File                       | Components / Usage                                                                                                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `_stat-row.css`            | Label + value rows (training panel stats)                                                                                           |
+| `_toggle-row.css`          | Label + toggle switch rows                                                                                                          |
+| `_num-input-row.css`       | Label + number input rows (parameter editors)                                                                                       |
+| `_btn-group.css`           | Button groups (radio-style toolbar groups, mode selectors)                                                                          |
+| `_param-grid.css`          | Grid layout for parameter columns                                                                                                   |
+| `_controls-group.css`      | Control group wrappers (border/tracking mode groups + best-car picker)                                                              |
+| `_asset-picker.css`        | World/car asset picker popovers                                                                                                     |
+| `_collapsible.css`         | Collapsible section (`.collapsible-header`, `.collapsible-body`)                                                                    |
+| `_collapsible-toolbar.css` | Collapse button / body wrapper / collapsed summary injected by `makeToolbarCollapsible()` (`ts/ui/molecules/collapsibleToolbar.ts`) |
+| `_view-toggles.css`        | Viewport mode toggles (mouse vs touchpad)                                                                                           |
+| `_shortcuts-keys.css`      | Shortcut key cap display (keyboard toolbar)                                                                                         |
+| `_world-layers-keys.css`   | World layer visibility key indicators                                                                                               |
+| `_generation-progress.css` | `<generation-progress>` — full-screen progress overlay for OSM import / Regenerate items                                            |
 
 ---
 

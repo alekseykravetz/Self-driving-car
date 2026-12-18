@@ -1,4 +1,31 @@
-import type { Sensor } from '../car/sensors/sensor.js';
+import type { Point } from '../math/primitives/point.js';
+
+/** Where a ray stopped (world coordinates). */
+export interface SensorRayHitDrawData {
+  x: number;
+  y: number;
+}
+
+/** A state-aware ray hit: what it struck and how blocking that obstacle is. */
+export interface SensorReadingDrawData extends SensorRayHitDrawData {
+  state: number;
+  type: 'border' | 'car' | 'trafficControl' | 'none';
+}
+
+/**
+ * Plain snapshot of a sensor for rendering. Deliberately structural (no
+ * car-domain imports) so this generic renderer never depends on `Sensor`;
+ * `Sensor.toDrawData()` produces it.
+ */
+export interface SensorDrawData {
+  stateAware: boolean;
+  /** One `[start, end]` pair per ray. */
+  rays: Point[][];
+  /** Border hit per ray (legacy mode), or null when the ray hit nothing. */
+  readings: (SensorRayHitDrawData | null)[];
+  /** Nearest classified hit per ray (state-aware mode). */
+  sensorReadings: (SensorReadingDrawData | null)[];
+}
 
 const TRAFFIC_STATE_RED_THRESHOLD = 0.9;
 const TRAFFIC_STATE_YELLOW_THRESHOLD = 0.4;
@@ -6,7 +33,7 @@ const BASIC_RAY_DOT_RADIUS = 3;
 const TRAFFIC_RAY_DOT_RADIUS = 4;
 
 export class SensorRenderer {
-  static draw(ctx: CanvasRenderingContext2D, sensor: Sensor): void {
+  static draw(ctx: CanvasRenderingContext2D, sensor: SensorDrawData): void {
     if (sensor.stateAware) {
       this.#drawStateAware(ctx, sensor);
     } else {
@@ -14,7 +41,10 @@ export class SensorRenderer {
     }
   }
 
-  static #drawBasic(ctx: CanvasRenderingContext2D, sensor: Sensor): void {
+  static #drawBasic(
+    ctx: CanvasRenderingContext2D,
+    sensor: SensorDrawData,
+  ): void {
     for (let i = 0; i < sensor.rays.length; i++) {
       const reading = sensor.readings[i];
 
@@ -44,7 +74,10 @@ export class SensorRenderer {
     }
   }
 
-  static #drawStateAware(ctx: CanvasRenderingContext2D, sensor: Sensor): void {
+  static #drawStateAware(
+    ctx: CanvasRenderingContext2D,
+    sensor: SensorDrawData,
+  ): void {
     for (let i = 0; i < sensor.rays.length; i++) {
       const sr = sensor.sensorReadings[i];
 

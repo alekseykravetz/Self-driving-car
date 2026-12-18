@@ -7,7 +7,7 @@ import { Point } from '../../math/primitives/point.js';
 import { Envelope } from '../../math/primitives/envelope.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { Building } from '../items/building.js';
-import { Tree, TreePrototype } from '../items/tree.js';
+import { Tree, type TreePrototype } from '../items/tree.js';
 import { lerp, distance, mulberry32 } from '../../math/utils.js';
 import { drainGenerator } from './generationProgress.js';
 import { OwnerGrid } from './ownerGrid.js';

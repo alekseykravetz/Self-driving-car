@@ -10,41 +10,11 @@ import {
   setSignageLanguage,
   type SignageLanguage,
 } from '../../world/signageLanguage.js';
-export interface BrushState {
-  highwayType: string | undefined;
-  lanes: number;
-  oneWay: boolean;
-  separated: boolean;
-  name: string;
-  nameEn: string;
-  nameHe: string;
-  nameAr: string;
-  nameRu: string;
-  maxSpeed: number | undefined;
-  ref: string;
-  bridge: boolean;
-  laneMarkings: boolean;
-  parkingLeft: boolean;
-  parkingRight: boolean;
-}
+import type { BrushState, SegmentMetadata } from '../../world/types.js';
 
-export interface SegmentMetadata {
-  highwayType: string | undefined;
-  lanes: number | undefined;
-  oneWay: boolean;
-  separated: boolean;
-  name: string | undefined;
-  nameEn?: string | undefined;
-  nameHe?: string | undefined;
-  nameAr?: string | undefined;
-  nameRu?: string | undefined;
-  maxSpeed: number | undefined;
-  ref: string | undefined;
-  bridge: boolean | undefined;
-  laneMarkings: boolean | undefined;
-  parkingLeft?: boolean | undefined;
-  parkingRight?: boolean | undefined;
-}
+// Canonical definitions live in the world domain; re-exported so UI-side
+// consumers can keep importing them from the panel.
+export type { BrushState, SegmentMetadata } from '../../world/types.js';
 
 export class WorldEditorPanelElement extends HTMLElement {
   #brushState: BrushState = {

@@ -1,4 +1,4 @@
-import { numInputRowHtml } from '../../../ui/molecules/numInputRow.js';
+import { numInputRowHtml } from '../molecules/numInputRow.js';
 
 export const TRAFFIC_PANEL_TEMPLATE = `
 <!-- ── Spawn ───────────────────────────────────────── -->

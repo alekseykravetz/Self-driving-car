@@ -79,18 +79,21 @@ import '../../ui/molecules/shortcutsToolbar.js';
 import '../../simulator/spatialGridUtils.js';
 import '../../simulator/training/modes/trafficFactory.js';
 import '../../simulator/training/modes/borderCollision.js';
-import '../../simulator/training/rendering/carRenderer.js';
+import '../../simulator/training/rendering/simulatorCars.js';
+import '../../simulator/training/simulatorCarDrawPlan.js';
 import '../../simulator/rendering/layoutManager.js';
 import '../../simulator/training/modes/simpleModeBehavior.js';
 import '../../simulator/training/modes/worldModeBehavior.js';
 import '../../simulator/training/genetics/storageManager.js';
 import '../../simulator/training/genetics/poolManager.js';
-import '../../simulator/humanTraining/templates/humanTrainingConfigModalTemplate.js';
-import '../../simulator/humanTraining/templates/humanTrainingPanelTemplate.js';
+import '../../ui/organisms/humanTrainingConfigModalTemplate.js';
+import '../../ui/organisms/humanTrainingPanelTemplate.js';
 import '../../ui/organisms/humanTrainingConfigModal.js';
 import '../../ui/organisms/humanTrainingPanel.js';
 import '../../simulator/views/simulatorPageHost.js';
 import '../../simulator/core/simulatorShell.js';
+import './accuracyTracker.js';
+import './brainAutoSave.js';
 import './humanBackpropSimulator.js';
 
 (async () => {

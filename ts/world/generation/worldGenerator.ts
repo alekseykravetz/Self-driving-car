@@ -15,14 +15,18 @@ import { Envelope } from '../../math/primitives/envelope.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { Point } from '../../math/primitives/point.js';
 import { Building } from '../items/building.js';
-import { Tree, TreePrototype, buildTreePrototypes } from '../items/tree.js';
+import {
+  Tree,
+  type TreePrototype,
+  buildTreePrototypes,
+} from '../items/tree.js';
 import { Marking } from '../markings/marking.js';
 import { Corridor } from '../corridor.js';
 import { add, scale, normalize } from '../../math/utils.js';
 import { LANE_WIDTH_PX, PARKING_LANE_WIDTH_PX } from '../../math/worldUnits.js';
 import {
-  GenerationProgress,
-  GenerationProgressCallback,
+  type GenerationProgress,
+  type GenerationProgressCallback,
   drainGenerator,
   runChunkedGenerator,
   yieldToBrowser,
