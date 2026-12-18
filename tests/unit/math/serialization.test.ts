@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   safeJsonParse,
   stripFileExtension,
-} from '../../../ts/store/serialization.js';
+} from '../../../ts/math/serialization.js';
 
 describe('safeJsonParse', () => {
   it('valid JSON -> parsed object', () => {

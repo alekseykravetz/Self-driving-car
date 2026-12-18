@@ -1,56 +1,50 @@
-import { WorldLayerVisibility, DEFAULT_LAYER_VISIBILITY } from '../types.js';
-import { EditorType } from '../types.js';
+/**
+ * World-editor page coordinator (Layer 4 page host).
+ *
+ * Wires the page together: canvas + viewport + mini-map, the toolbars and
+ * side panel, the keyboard manager, storage, and the domain editor tools in
+ * `ts/world/editors/`. It is the only world-editor module allowed to import
+ * the viewport, mini-map, input-manager, and UI layers; the editor tools
+ * themselves depend on the structural ports in `ts/world/types.ts` instead.
+ */
+import {
+  DEFAULT_LAYER_VISIBILITY,
+  type EditorType,
+  type SegmentMetadata,
+  type WorldEditorPersistence,
+  type WorldLayerVisibility,
+} from '../types.js';
 import { World } from '../world.js';
 import { WorldGenerator } from '../generation/worldGenerator.js';
-import { GraphEditor } from './graphEditor.js';
-import { MarkingEditor } from './markingEditor.js';
-import { CorridorEditor } from './corridorEditor.js';
-import { InspectEditor } from './inspectEditor.js';
-import { StopEditor } from './stopEditor.js';
-import { CrossingEditor } from './crossingEditor.js';
-import { StartEditor } from './startEditor.js';
-import { ParkingEditor } from './parkingEditor.js';
-import { LightEditor } from './lightEditor.js';
-import { TargetEditor } from './targetEditor.js';
-import { YieldEditor } from './yieldEditor.js';
-import { Graph } from '../../math/graph/graph.js';
-import { Viewport } from '../../viewport/viewport.js';
-import { MiniMap, wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
-import { WorldEditorOsmImporter } from './worldEditorOsmImport.js';
-import { StoreManager } from '../../store/storeManager.js';
-import { WorldSetupElement } from '../../ui/molecules/worldSetup.js';
-import { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
-import { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
-import { EditorToolbarElement } from '../../ui/molecules/editorToolbar.js';
-import { GenerationProgressElement } from '../../ui/molecules/generationProgress.js';
-import { KeyboardManager } from '../../input/keyboardManager.js';
-import { zoomViewBindings } from '../../input/viewShortcuts.js';
-import { safeJsonParse } from '../../store/serialization.js';
-import { scale } from '../../math/utils.js';
+import { GraphEditor } from '../editors/graphEditor.js';
+import { MarkingEditor } from '../editors/markingEditor.js';
+import { CorridorEditor } from '../editors/corridorEditor.js';
+import { InspectEditor } from '../editors/inspectEditor.js';
+import { StopEditor } from '../editors/stopEditor.js';
+import { CrossingEditor } from '../editors/crossingEditor.js';
+import { StartEditor } from '../editors/startEditor.js';
+import { ParkingEditor } from '../editors/parkingEditor.js';
+import { LightEditor } from '../editors/lightEditor.js';
+import { TargetEditor } from '../editors/targetEditor.js';
+import { YieldEditor } from '../editors/yieldEditor.js';
+import { WorldEditorOsmImporter } from '../editors/worldEditorOsmImport.js';
 import {
   segmentToMetadata,
   applyMetadataToSegment,
-} from './segmentMetadata.js';
-import type {
-  WorldEditorPanelElement,
-  SegmentMetadata,
-} from '../../ui/organisms/worldEditorPanel.js';
-
-/** localStorage key for the editor's per-layer visibility preference. */
-const EDITOR_LAYERS_KEY = 'editor:worldLayers';
-
-/** Reads the persisted layer visibility, falling back to the defaults. */
-function loadLayerVisibility(): WorldLayerVisibility {
-  const stored = safeJsonParse<Partial<WorldLayerVisibility>>(
-    localStorage.getItem(EDITOR_LAYERS_KEY),
-  );
-  return { ...DEFAULT_LAYER_VISIBILITY, ...(stored ?? {}) };
-}
-
-/** Persists the layer visibility preference. */
-function saveLayerVisibility(visibility: WorldLayerVisibility): void {
-  localStorage.setItem(EDITOR_LAYERS_KEY, JSON.stringify(visibility));
-}
+} from '../editors/segmentMetadata.js';
+import { Graph } from '../../math/graph/graph.js';
+import { scale } from '../../math/utils.js';
+import { Viewport } from '../../viewport/viewport.js';
+import { MiniMap, wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
+import { KeyboardManager } from '../../input/keyboardManager.js';
+import { zoomViewBindings } from '../../input/viewShortcuts.js';
+import type { WorldSetupElement } from '../../ui/molecules/worldSetup.js';
+import type { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
+import type { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
+import type { EditorToolbarElement } from '../../ui/molecules/editorToolbar.js';
+import type { GenerationProgressElement } from '../../ui/molecules/generationProgress.js';
+import type { WorldEditorPanelElement } from '../../ui/organisms/worldEditorPanel.js';
+import { StoreWorldEditorPersistence } from './storeWorldEditorPersistence.js';
 
 export interface Editor {
   enable(): void;
@@ -81,9 +75,13 @@ export class WorldEditor {
   // re-entrant generation requests.
   #generating: boolean = false;
 
-  // Per-layer visibility (local editor preference, persisted to localStorage —
-  // never saved into the world file).
-  #layerVisibility: WorldLayerVisibility = loadLayerVisibility();
+  // Storage port: editor/active world lookup, editor-world save, and the
+  // layer-visibility preference.
+  #persistence: WorldEditorPersistence;
+
+  // Per-layer visibility (local editor preference, persisted through the
+  // storage port — never saved into the world file).
+  #layerVisibility: WorldLayerVisibility;
   // True when the graph changed after items were generated, so the rendered
   // buildings/trees are outdated until the user hits Regenerate items.
 
@@ -107,9 +105,18 @@ export class WorldEditor {
   #generationProgress: GenerationProgressElement | null = null;
   #osmImporter!: WorldEditorOsmImporter;
 
-  constructor(canvas: HTMLCanvasElement, miniMapCanvas: HTMLCanvasElement) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    miniMapCanvas: HTMLCanvasElement,
+    persistence: WorldEditorPersistence = new StoreWorldEditorPersistence(),
+  ) {
     this.#canvas = canvas;
     this.#ctx = canvas.getContext('2d')!;
+    this.#persistence = persistence;
+    this.#layerVisibility = {
+      ...DEFAULT_LAYER_VISIBILITY,
+      ...(persistence.loadLayerVisibility() ?? {}),
+    };
 
     this.#miniMapCanvas = miniMapCanvas;
     wireMiniMapWheelZoom(this.#miniMapCanvas, () => this.#miniMap);
@@ -140,15 +147,13 @@ export class WorldEditor {
     // Decide which world the editor opens, and reflect that choice as the active
     // store selection *before* the toolbar selectors render so the "Selected"
     // display and world-picker radio stay in sync on every (re-)entry.
-    const storedWorld = safeJsonParse<World>(
-      localStorage.getItem('editorWorld'),
-    );
+    const storedWorld = this.#persistence.getEditorWorld() as World | null;
     let initialWorld: World | null;
     if (storedWorld) {
-      StoreManager.getInstance()?.setActiveWorldId('editor');
+      this.#persistence.selectEditorWorld();
       initialWorld = storedWorld;
     } else {
-      initialWorld = StoreManager.getActiveWorld() as World | null;
+      initialWorld = this.#persistence.getActiveWorld() as World | null;
     }
 
     this.#addEventListeners();
@@ -287,7 +292,7 @@ export class WorldEditor {
     this.#worldLayersToolbar.setVisibility(this.#layerVisibility);
     this.#worldLayersToolbar.setChangeListener((visibility) => {
       this.#layerVisibility = visibility;
-      saveLayerVisibility(visibility);
+      this.#persistence.saveLayerVisibility(visibility);
     });
     this.#worldLayersToolbar.setAutoRegenListener((on) => {
       this.#autoRegen = on;
@@ -438,10 +443,9 @@ export class WorldEditor {
 
     const worldString = JSON.stringify(this.#world);
 
-    // Save to localStorage via the store (updates the in-memory editor world so
-    // it appears in the selector list, with size-limit handling).
-    const saved =
-      StoreManager.getInstance()?.setEditorWorld(this.#world) ?? false;
+    // Save through the storage port (the store updates its in-memory editor
+    // world so it appears in the selector list, with size-limit handling).
+    const saved = this.#persistence.setEditorWorld(this.#world);
     if (!saved) {
       alert(
         'Warning: World could not be saved to local storage (too large). Saving to file only.',

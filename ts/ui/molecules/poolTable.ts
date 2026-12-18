@@ -1,7 +1,7 @@
 import type { Car } from '../../car/car.js';
 import type { CarInfo } from '../../car/car.js';
 import { CarLoader } from '../../car/loader/carLoader.js';
-import { safeJsonParse } from '../../store/serialization.js';
+import { safeJsonParse } from '../../math/serialization.js';
 import {
   formatMetersFromWorldPixels,
   formatKmhFromPxPerFrame,

@@ -3,10 +3,7 @@ import { DEFAULT_CAR_CONFIG, DEFAULT_HIDDEN_LAYERS } from '../../car/config.js';
 import type { CarInfo } from '../../car/car.js';
 import { StoreManager } from '../../store/storeManager.js';
 import { CarLoader } from '../../car/loader/carLoader.js';
-import {
-  safeJsonParse,
-  stripFileExtension,
-} from '../../store/serialization.js';
+import { safeJsonParse, stripFileExtension } from '../../math/serialization.js';
 import { inferHiddenLayers } from '../../simulator/training/genetics/poolManager.js';
 import { wireNumInputRows } from '../molecules/numInputRow.js';
 import type { KeyboardManager } from '../../input/keyboardManager.js';

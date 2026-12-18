@@ -1,7 +1,7 @@
 import '../ui/atoms/appIcon.js';
 import '../ui/atoms/tooltip.js';
 import { StoreManager } from '../store/storeManager.js';
-import { WorldEditor } from './editors/worldEditor.js';
+import { WorldEditor } from './page/worldEditorPage.js';
 
 declare const myCanvas: HTMLCanvasElement;
 declare const miniMapCanvas: HTMLCanvasElement;
@@ -43,7 +43,6 @@ import '../world/editors/corridorEditor.js';
 import '../world/trafficManager.js';
 import '../world/world.js';
 import '../world/loader/worldLoader.js';
-import './editors/worldEditor.js';
 import '../viewport/scaleIndicator.js';
 import '../viewport/viewport.js';
 import '../mini-map/miniMap.js';

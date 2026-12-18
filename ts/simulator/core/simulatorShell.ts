@@ -9,7 +9,7 @@ import type { LayoutToolbarElement } from '../../ui/molecules/layoutToolbar.js';
 import type { AnimationLoopToolbarElement } from '../../ui/molecules/animationLoopToolbar.js';
 import type { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
 import type { SimulatorPageHost } from '../views/simulatorPageHost.js';
-import { safeJsonParse } from '../../store/serialization.js';
+import { safeJsonParse } from '../../math/serialization.js';
 import { resizeSimulatorLayout } from '../rendering/layoutManager.js';
 import type { NeuralNetwork } from '../../neural-network/network.js';
 import { HeatmapGrid } from '../../math/heatmapGrid.js';

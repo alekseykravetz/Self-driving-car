@@ -386,9 +386,15 @@ vi.mock('../../../../ts/panels/keyboardManager.js', () => ({
   },
 }));
 
+// Track constructed viewports so tests can change the live zoom/offset the
+// editor copies into the world on save.
+const viewportTracker = vi.hoisted(() => ({
+  instances: [] as { zoom: number; offset: { x: number; y: number } }[],
+}));
+
 vi.mock('../../../../ts/viewport/viewport.js', () => ({
   Viewport: function () {
-    return {
+    const instance = {
       canvas: { getContext: vi.fn() } as unknown as HTMLCanvasElement,
       zoom: 1,
       offset: { x: 0, y: 0 },
@@ -410,6 +416,8 @@ vi.mock('../../../../ts/viewport/viewport.js', () => ({
       })),
       getRenderRadius: vi.fn(() => 1000),
     };
+    viewportTracker.instances.push(instance);
+    return instance;
   },
 }));
 
@@ -501,9 +509,15 @@ vi.mock('../../../../ts/world/markings/yield.js', () => ({
 
 // ── Module under test ─────────────────────────────────────
 
-import { WorldEditor } from '../../../../ts/world/editors/worldEditor.js';
+import { WorldEditor } from '../../../../ts/world/page/worldEditorPage.js';
 import { DEFAULT_LAYER_VISIBILITY } from '../../../../ts/world/types.js';
-import type { EditorType } from '../../../../ts/world/types.js';
+import type {
+  EditorType,
+  WorldEditorPersistence,
+  WorldLayerVisibility,
+} from '../../../../ts/world/types.js';
+import { World } from '../../../../ts/world/world.js';
+import { Graph } from '../../../../ts/math/graph/graph.js';
 import { Osm } from '../../../../ts/math/osm-importer/osm.js';
 import { Point } from '../../../../ts/math/primitives/point.js';
 import { Segment } from '../../../../ts/math/primitives/segment.js';
@@ -550,6 +564,75 @@ function makeCanvas(): HTMLCanvasElement {
 
 function createEditor(): WorldEditor {
   return new WorldEditor(makeCanvas(), makeCanvas());
+}
+
+/** A serialized world (as it comes out of storage) whose graph has `n` points. */
+function serializedWorld(n: number): object {
+  const points = Array.from({ length: n }, (_, i) => new Point(i * 10, 0));
+  return JSON.parse(JSON.stringify(new World(new Graph(points, []))));
+}
+
+interface SavedWorldSnapshot {
+  pointCount: number;
+  zoom: number;
+  offset: { x: number; y: number };
+}
+
+interface FakePersistence extends WorldEditorPersistence {
+  /** What the editor handed to `setEditorWorld`, captured at call time. */
+  saved: SavedWorldSnapshot[];
+  savedVisibility: WorldLayerVisibility[];
+  calls: string[];
+}
+
+/** In-memory persistence port; `calls` records the order of port usage. */
+function makePersistence(
+  opts: {
+    editorWorld?: object | null;
+    activeWorld?: object | null;
+    layers?: Partial<WorldLayerVisibility> | null;
+    saveResult?: boolean;
+  } = {},
+): FakePersistence {
+  const fake: FakePersistence = {
+    saved: [],
+    savedVisibility: [],
+    calls: [],
+    getEditorWorld: () => {
+      fake.calls.push('getEditorWorld');
+      return opts.editorWorld ?? null;
+    },
+    getActiveWorld: () => {
+      fake.calls.push('getActiveWorld');
+      return opts.activeWorld ?? null;
+    },
+    selectEditorWorld: () => {
+      fake.calls.push('selectEditorWorld');
+    },
+    setEditorWorld: (world: object) => {
+      fake.calls.push('setEditorWorld');
+      const w = world as World;
+      fake.saved.push({
+        pointCount: w.graph.points.length,
+        zoom: w.zoom,
+        offset: { x: w.offset.x, y: w.offset.y },
+      });
+      return opts.saveResult ?? true;
+    },
+    loadLayerVisibility: () => {
+      fake.calls.push('loadLayerVisibility');
+      return opts.layers ?? null;
+    },
+    saveLayerVisibility: (visibility: WorldLayerVisibility) => {
+      fake.calls.push('saveLayerVisibility');
+      fake.savedVisibility.push(visibility);
+    },
+  };
+  return fake;
+}
+
+function createEditorWith(persistence: WorldEditorPersistence): WorldEditor {
+  return new WorldEditor(makeCanvas(), makeCanvas(), persistence);
 }
 
 beforeEach(() => {
@@ -819,6 +902,238 @@ describe('WorldEditor', () => {
     it('draw does not throw', () => {
       const editor = createEditor();
       expect(() => editor.draw()).not.toThrow();
+    });
+  });
+
+  describe('injected persistence — initial world', () => {
+    it('opens the editor world in preference to the active store world', () => {
+      const persistence = makePersistence({
+        editorWorld: serializedWorld(3),
+        activeWorld: serializedWorld(1),
+      });
+      const editor = createEditorWith(persistence);
+
+      editor.save();
+      expect(persistence.saved[0].pointCount).toBe(3);
+      // The active world is never consulted when an editor world exists.
+      expect(persistence.calls).not.toContain('getActiveWorld');
+    });
+
+    it('selects the editor world before the selectors are configured', () => {
+      const persistence = makePersistence({ editorWorld: serializedWorld(2) });
+      toolbarMocks.worldToolbar.configureSelectors = vi.fn(() => {
+        persistence.calls.push('configureSelectors');
+      });
+
+      createEditorWith(persistence);
+
+      const select = persistence.calls.indexOf('selectEditorWorld');
+      const configure = persistence.calls.indexOf('configureSelectors');
+      expect(select).toBeGreaterThanOrEqual(0);
+      expect(configure).toBeGreaterThan(select);
+    });
+
+    it('falls back to the active store world when no editor world exists', () => {
+      const persistence = makePersistence({
+        editorWorld: null,
+        activeWorld: serializedWorld(4),
+      });
+      const editor = createEditorWith(persistence);
+
+      editor.save();
+      expect(persistence.saved[0].pointCount).toBe(4);
+      expect(persistence.calls).not.toContain('selectEditorWorld');
+    });
+
+    it('starts with an empty world when storage has neither', () => {
+      const persistence = makePersistence();
+      const editor = createEditorWith(persistence);
+
+      editor.save();
+      expect(persistence.saved[0].pointCount).toBe(0);
+    });
+  });
+
+  describe('injected persistence — layer visibility', () => {
+    it('merges a partial stored preference over the defaults', () => {
+      const persistence = makePersistence({
+        layers: { buildings: false, itemBases: true },
+      });
+      createEditorWith(persistence);
+
+      expect(
+        toolbarMocks.worldLayersToolbar.setVisibility,
+      ).toHaveBeenCalledWith({
+        ...DEFAULT_LAYER_VISIBILITY,
+        buildings: false,
+        itemBases: true,
+      });
+    });
+
+    it('uses the defaults when nothing is stored', () => {
+      createEditorWith(makePersistence({ layers: null }));
+
+      expect(
+        toolbarMocks.worldLayersToolbar.setVisibility,
+      ).toHaveBeenCalledWith(DEFAULT_LAYER_VISIBILITY);
+    });
+
+    it('persists later changes through the port, not localStorage', () => {
+      const persistence = makePersistence();
+      createEditorWith(persistence);
+      vi.mocked(localStorage.setItem).mockClear();
+
+      const next: WorldLayerVisibility = {
+        ...DEFAULT_LAYER_VISIBILITY,
+        roads: false,
+        trees: false,
+      };
+      captured.changeListener!(next);
+
+      expect(persistence.savedVisibility).toEqual([next]);
+      expect(localStorage.setItem).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('injected persistence — save', () => {
+    it('copies the live viewport zoom/offset into the world before saving', () => {
+      const persistence = makePersistence();
+      const editor = createEditorWith(persistence);
+      const viewport = viewportTracker.instances.at(-1)!;
+      viewport.zoom = 3;
+      viewport.offset = { x: 5, y: 7 };
+
+      editor.save();
+
+      expect(persistence.saved).toEqual([
+        { pointCount: 0, zoom: 3, offset: { x: 5, y: 7 } },
+      ]);
+    });
+
+    it('refreshes the world list and downloads the file on success', () => {
+      const editor = createEditorWith(makePersistence({ saveResult: true }));
+
+      editor.save();
+
+      expect(alert).not.toHaveBeenCalled();
+      expect(toolbarMocks.worldToolbar.refreshWorldList).toHaveBeenCalledTimes(
+        1,
+      );
+      const link = mockDoc.createElement.mock.results.at(-1)!.value as {
+        click: ReturnType<typeof vi.fn>;
+        setAttribute: ReturnType<typeof vi.fn>;
+      };
+      expect(link.click).toHaveBeenCalledTimes(1);
+      expect(link.setAttribute).toHaveBeenCalledWith(
+        'download',
+        expect.stringMatching(/^world_\d{4}-\d{2}-\d{2}\.world$/),
+      );
+    });
+
+    it('still alerts, refreshes, and downloads when storage rejects the world', () => {
+      const editor = createEditorWith(makePersistence({ saveResult: false }));
+
+      editor.save();
+
+      const link = mockDoc.createElement.mock.results.at(-1)!.value as {
+        click: ReturnType<typeof vi.fn>;
+      };
+      const alertOrder = vi.mocked(alert).mock.invocationCallOrder[0];
+      const refreshOrder = (
+        toolbarMocks.worldToolbar.refreshWorldList as ReturnType<typeof vi.fn>
+      ).mock.invocationCallOrder[0];
+      const clickOrder = link.click.mock.invocationCallOrder[0];
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(alertOrder).toBeLessThan(refreshOrder);
+      expect(refreshOrder).toBeLessThan(clickOrder);
+    });
+  });
+
+  describe('OSM import view ports', () => {
+    const progress = {
+      start: vi.fn(),
+      update: vi.fn(),
+      finish: vi.fn(),
+    };
+
+    beforeEach(() => {
+      querySelectors.set('generation-progress', progress);
+      (domElements.get('osmDataContainer') as Record<string, unknown>).value =
+        '{"elements":[]}';
+    });
+
+    afterEach(() => {
+      querySelectors.delete('generation-progress');
+      (domElements.get('osmDataContainer') as Record<string, unknown>).value =
+        '';
+    });
+
+    const busyCalls = (): boolean[] =>
+      (
+        toolbarMocks.worldLayersToolbar.setBusy as ReturnType<typeof vi.fn>
+      ).mock.calls.map((c) => c[0] as boolean);
+
+    it('drives start → update → finish and toggles busy on success', async () => {
+      const editor = createEditorWith(makePersistence());
+      vi.clearAllMocks();
+
+      await editor.parseOsmData();
+
+      expect(progress.start).toHaveBeenCalledTimes(1);
+      expect(progress.start).toHaveBeenCalledWith('Importing OSM data…');
+      expect(progress.update).toHaveBeenCalled();
+      expect(progress.finish).toHaveBeenCalledTimes(1);
+      expect(progress.start.mock.invocationCallOrder[0]).toBeLessThan(
+        progress.update.mock.invocationCallOrder[0],
+      );
+      expect(progress.update.mock.invocationCallOrder.at(-1)!).toBeLessThan(
+        progress.finish.mock.invocationCallOrder[0],
+      );
+      expect(busyCalls()).toEqual([true, false]);
+      expect(alert).not.toHaveBeenCalled();
+    });
+
+    it('finishes the overlay and clears busy when the import fails', async () => {
+      const editor = createEditorWith(makePersistence());
+      vi.clearAllMocks();
+      vi.mocked(Osm.parseRoadsChunked).mockImplementationOnce(() => {
+        throw new Error('boom');
+      });
+
+      await editor.parseOsmData();
+
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(progress.start).toHaveBeenCalledTimes(1);
+      expect(progress.finish).toHaveBeenCalledTimes(1);
+      expect(busyCalls()).toEqual([true, false]);
+    });
+
+    it('finishes the overlay and clears busy on malformed JSON', async () => {
+      (domElements.get('osmDataContainer') as Record<string, unknown>).value =
+        '{not json';
+      const editor = createEditorWith(makePersistence());
+      vi.clearAllMocks();
+
+      await editor.parseOsmData();
+
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(progress.finish).toHaveBeenCalledTimes(1);
+      expect(busyCalls()).toEqual([true, false]);
+    });
+
+    it('releases the generation guard so a later import can run', async () => {
+      const editor = createEditorWith(makePersistence());
+      vi.mocked(Osm.parseRoadsChunked).mockImplementationOnce(() => {
+        throw new Error('boom');
+      });
+      await editor.parseOsmData();
+      vi.clearAllMocks();
+
+      await editor.parseOsmData();
+
+      expect(progress.start).toHaveBeenCalledTimes(1);
+      expect(progress.finish).toHaveBeenCalledTimes(1);
+      expect(alert).not.toHaveBeenCalled();
     });
   });
 });

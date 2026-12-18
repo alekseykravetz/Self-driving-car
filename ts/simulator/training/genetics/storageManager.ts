@@ -1,6 +1,6 @@
 import type { CarInfo } from '../../../car/car.js';
 import type { Car } from '../../../car/car.js';
-import { safeJsonParse } from '../../../store/serialization.js';
+import { safeJsonParse } from '../../../math/serialization.js';
 import { DEFAULT_CAR_CONFIG } from '../../../car/config.js';
 
 export function loadPoolFromStorage(fallbackConfig?: CarInfo): CarInfo[] {

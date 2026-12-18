@@ -155,4 +155,34 @@ export default defineConfig([
       ],
     },
   },
+  {
+    // World-editor tools are Layer-2 domain code: they must not reach "up"
+    // into the viewport, mini-map, store, UI, or the concrete keyboard
+    // manager. They depend on the structural ports in ts/world/types.ts and
+    // ts/input/types.ts instead; the page host (ts/world/page/) does the
+    // wiring. Neutral input contracts (input/types.js) and PointerGestures
+    // stay allowed.
+    files: ['ts/world/editors/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/viewport/**',
+                '**/mini-map/**',
+                '**/store/**',
+                '**/ui/**',
+                '**/input/keyboardManager.js',
+                '**/input/viewShortcuts.js',
+              ],
+              message:
+                'World-editor tools (ts/world/editors/**) must not import the viewport, mini-map, store, UI, or concrete keyboard-manager modules. Use the ports in ts/world/types.ts (EditorViewport, WorldEditorPersistence) and ts/input/types.ts (KeyboardBindingManager, ShortcutBinding); wire concrete objects in ts/world/page/.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);

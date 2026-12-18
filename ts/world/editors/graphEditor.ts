@@ -1,10 +1,9 @@
-import { Viewport } from '../../viewport/viewport.js';
 import { Graph } from '../../math/graph/graph.js';
 import { Point } from '../../math/primitives/point.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { formatMetersFromWorldPixels } from '../../math/worldUnits.js';
 import { ROAD_TYPE_LABELS } from '../../math/roadTypes.js';
-import type { BrushState } from '../../ui/organisms/worldEditorPanel.js';
+import type { BrushState, EditorViewport } from '../types.js';
 import {
   getNearestPoint,
   subtract,
@@ -16,10 +15,10 @@ import {
 } from '../../math/utils.js';
 import { drawPoint } from '../../rendering/pointRenderer.js';
 import { drawSegment } from '../../rendering/segmentRenderer.js';
-import {
-  KeyboardManager,
+import type {
+  KeyboardBindingManager,
   ShortcutBinding,
-} from '../../input/keyboardManager.js';
+} from '../../input/types.js';
 import { PointerGestures } from '../../input/pointerGestures.js';
 import {
   createEditorGestures,
@@ -32,7 +31,7 @@ const POINT_HIT_RADIUS_PX = 10;
 const TOUCH_POINT_HIT_RADIUS_PX = 24;
 
 export class GraphEditor {
-  #viewport: Viewport;
+  #viewport: EditorViewport;
   #canvas: HTMLCanvasElement;
   #graph: Graph;
   #ctx: CanvasRenderingContext2D;
@@ -45,7 +44,7 @@ export class GraphEditor {
   #isSeparated: boolean = false;
   #brushState: BrushState | null = null;
   #onToggleChange: ((key: string, active: boolean) => void) | null = null;
-  #keyboardManager: KeyboardManager | null = null;
+  #keyboardManager: KeyboardBindingManager | null = null;
 
   // Temporary points for finding shortest path operation
   #startPoint: Point | null = null;
@@ -60,7 +59,7 @@ export class GraphEditor {
 
   #bindings: ShortcutBinding[];
 
-  constructor(viewport: Viewport, graph: Graph) {
+  constructor(viewport: EditorViewport, graph: Graph) {
     this.#viewport = viewport;
     this.#canvas = viewport.canvas;
     this.#graph = graph;
@@ -109,10 +108,10 @@ export class GraphEditor {
   }
 
   /**
-   * Connect the {@link KeyboardManager} so this editor's shortcuts are
+   * Connect the keyboard manager so this editor's shortcuts are
    * registered while the editor is enabled.
    */
-  public bindKeyboard(km: KeyboardManager): void {
+  public bindKeyboard(km: KeyboardBindingManager): void {
     this.#keyboardManager = km;
   }
 

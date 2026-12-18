@@ -7,7 +7,7 @@
 import type { CarInfo } from '../../car/car.js';
 import { StoreManager } from '../../store/storeManager.js';
 import { STORE_PANEL_TEMPLATE } from './storePanelTemplate.js';
-import { stripFileExtension } from '../../store/serialization.js';
+import { stripFileExtension } from '../../math/serialization.js';
 
 // File-scope helpers.
 

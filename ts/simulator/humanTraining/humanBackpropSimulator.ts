@@ -40,7 +40,7 @@ import {
 } from '../training/modes/simpleModeBehavior.js';
 import { generateInitialTraffic } from '../training/modes/trafficFactory.js';
 import { downloadCarFiles } from '../training/genetics/storageManager.js';
-import { safeJsonParse } from '../../store/serialization.js';
+import { safeJsonParse } from '../../math/serialization.js';
 import { pxPerFrameToKmh } from '../../math/worldUnits.js';
 import type { IWorld } from '../../world/types.js';
 import type { HumanTrainingPanelElement } from '../../ui/organisms/humanTrainingPanel.js';

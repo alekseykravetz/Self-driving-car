@@ -9,7 +9,7 @@ import type {
   UnifiedWorldEntry,
   UnifiedCarEntry,
 } from './types.js';
-import { safeJsonParse } from './serialization.js';
+import { safeJsonParse } from '../math/serialization.js';
 import { parseWorldFileContent } from '../world/loader/worldLoader.js';
 import { CarLoader } from '../car/loader/carLoader.js';
 
