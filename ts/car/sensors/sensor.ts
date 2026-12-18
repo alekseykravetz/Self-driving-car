@@ -8,7 +8,10 @@ import type { TrafficControlState } from '../../math/trafficControlGrid.js';
 import { lerp } from '../../math/utils.js';
 import { nearestEdgeOffset } from '../../math/collision.js';
 import type { SensorReading } from './sensorReading.js';
-import { SensorRenderer } from '../../rendering/sensorRenderer.js';
+import {
+  SensorRenderer,
+  type SensorDrawData,
+} from '../../rendering/sensorRenderer.js';
 
 export type { SensorReading } from './sensorReading.js';
 
@@ -150,7 +153,21 @@ export class Sensor {
     });
   }
 
+  /**
+   * Plain snapshot for rendering. Returns a new outer object each call; the
+   * ray/reading arrays are shared (the renderer only reads them), and
+   * `update()` replaces them rather than mutating in place.
+   */
+  toDrawData(): SensorDrawData {
+    return {
+      stateAware: this.stateAware,
+      rays: this.rays,
+      readings: this.readings,
+      sensorReadings: this.sensorReadings,
+    };
+  }
+
   draw(ctx: CanvasRenderingContext2D): void {
-    SensorRenderer.draw(ctx, this);
+    SensorRenderer.draw(ctx, this.toDrawData());
   }
 }

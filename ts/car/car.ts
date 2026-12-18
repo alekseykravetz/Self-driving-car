@@ -392,7 +392,7 @@ export class Car {
       damaged: this.damaged,
       color: this.color,
       name: this.name,
-      sensor: this.sensor,
+      sensor: this.sensor?.toDrawData(),
       x: this.x,
       y: this.y,
       angle: this.angle,

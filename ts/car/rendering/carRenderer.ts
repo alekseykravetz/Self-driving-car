@@ -1,12 +1,15 @@
 import type { Point } from '../../math/primitives/point.js';
-import type { Sensor } from '../sensors/sensor.js';
+import {
+  SensorRenderer,
+  type SensorDrawData,
+} from '../../rendering/sensorRenderer.js';
 
 export interface CarDrawData {
   polygon: Point[];
   damaged: boolean;
   color: string;
   name?: string;
-  sensor?: Sensor;
+  sensor?: SensorDrawData;
   x: number;
   y: number;
   angle: number;
@@ -91,7 +94,7 @@ export class CarRenderer {
     }
 
     if (data.sensor && showSensor) {
-      data.sensor.draw(ctx);
+      SensorRenderer.draw(ctx, data.sensor);
     }
 
     const effectiveColor = colorOverride ?? data.color;
