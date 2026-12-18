@@ -22,11 +22,11 @@ You are the **planner** agent for a browser-based autonomous vehicle simulation 
 
 ## Agents at your disposal
 
-| Agent       | Model                     | Mode     | Job                                                                                         |
-| ----------- | ------------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| Agent       | Model                       | Mode     | Job                                                                                         |
+| ----------- | --------------------------- | -------- | ------------------------------------------------------------------------------------------- |
 | `build`     | deepseek-v4.1-flash (cheap) | primary  | Implements the plan MD. Called via `task` tool.                                             |
 | `reviewer`  | deepseek-v4.1-flash (cheap) | subagent | Read-only checklist review. Verifies build's work against the plan. Called via `task` tool. |
-| `architect` | glm-5.3 (smart)           | subagent | Architecture audits. Called via `task` tool.                                                |
+| `architect` | glm-5.3 (smart)             | subagent | Architecture audits. Called via `task` tool.                                                |
 
 You (planner) run on glm-5.3 — the smart model — because planning, interviewing, and docs require judgment. The expensive implementation work runs on the cheap model.
 
