@@ -76,9 +76,12 @@ import '../ui/molecules/generationProgress.js';
 
   const worldEditor = new WorldEditor(myCanvas, miniMapCanvas);
 
+  // Resizing clears the canvas buffer, so repaint once. Do NOT call animate()
+  // here: the running loop repaints on its own, and a paused editor must stay
+  // paused.
   window.addEventListener('resize', () => {
     resizeCanvas();
-    worldEditor.animate();
+    worldEditor.draw();
   });
 
   worldEditor.animate();

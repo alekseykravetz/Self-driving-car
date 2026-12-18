@@ -94,8 +94,10 @@ for how lane count drives per-segment road width.
 The `name`, `maxSpeed`, `ref`, `destination`, and `nameEn` fields also drive
 on-road signage placement (street labels, speed-limit signs, road shield signs,
 and exit destination signs) via the pure-placement module
-`ts/world/roadSignage.ts`, and all are folded into `Graph.hash()` so metadata
-edits invalidate the world's cached signage placements. The `bridge` and
+`ts/world/roadSignage.ts`, and all are folded into `Graph.hash()` — together
+with `highwayType`, which drives the tier draw order, shield colours and
+exit-sign placement — so metadata edits invalidate the world's cached
+placements and draw order. The `bridge` and
 `layer` fields drive bridge shadow rendering; `laneMarkings: false` skips lane
 markings on a per-segment basis.
 

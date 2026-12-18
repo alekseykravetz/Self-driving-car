@@ -168,6 +168,76 @@ describe('BrainAutoSave', () => {
     });
   });
 
+  describe('refused write (quota exceeded / storage blocked)', () => {
+    function setupFailing() {
+      const state = { fail: true, writes: 0 };
+      const events: string[] = [];
+      const saver = new BrainAutoSave({
+        getCarInfo: () => info('car'),
+        storage: {
+          setItem: () => {
+            if (state.fail) throw new Error('QuotaExceededError');
+            state.writes++;
+          },
+        },
+        onSaved: () => events.push('saved'),
+        onSaveFailed: (error) =>
+          events.push(`failed:${(error as Error).message}`),
+      });
+      return { saver, state, events };
+    }
+
+    it('saveNow reports the failure instead of throwing', () => {
+      const { saver, events } = setupFailing();
+
+      expect(saver.saveNow()).toBe(false);
+      expect(events).toEqual(['failed:QuotaExceededError']);
+    });
+
+    it('tick never throws into the frame loop and keeps its cadence', () => {
+      const { saver, events } = setupFailing();
+
+      expect(() => {
+        for (let i = 0; i < 120; i++) saver.tick();
+      }).not.toThrow();
+      expect(events).toEqual([
+        'failed:QuotaExceededError',
+        'failed:QuotaExceededError',
+      ]);
+    });
+
+    it('saves again once storage accepts writes', () => {
+      const { saver, state, events } = setupFailing();
+      saver.saveNow();
+
+      state.fail = false;
+      expect(saver.saveNow()).toBe(true);
+      expect(state.writes).toBe(1);
+      expect(events).toEqual(['failed:QuotaExceededError', 'saved']);
+    });
+
+    it('does not need an onSaveFailed callback', () => {
+      const saver = new BrainAutoSave({
+        getCarInfo: () => info('car'),
+        storage: {
+          setItem: () => {
+            throw new Error('blocked');
+          },
+        },
+        onSaved: () => {},
+      });
+
+      expect(saver.saveNow()).toBe(false);
+    });
+  });
+
+  describe('saveNow result', () => {
+    it('is true after a write and false when there is no car', () => {
+      expect(setup().saver.saveNow()).toBe(true);
+      expect(setup(null).saver.saveNow()).toBe(false);
+    });
+  });
+
   describe('immediate save and cadence', () => {
     it('an immediate save does not restart the periodic count', () => {
       const { saver, writes, tick } = setup();

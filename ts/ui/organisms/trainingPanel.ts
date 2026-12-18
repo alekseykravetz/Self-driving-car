@@ -20,6 +20,7 @@ import {
   formatKmhFromPxPerFrame,
 } from '../../math/worldUnits.js';
 import { CarConfigPanel } from '../molecules/carConfigPanel.js';
+import { readNumInput } from '../molecules/numInputRow.js';
 import { PoolTable } from '../molecules/poolTable.js';
 
 export interface TrainingManagerOptions {
@@ -130,16 +131,6 @@ export class TrainingPanelElement extends HTMLElement {
   }
 
   // ── Helpers ──────────────────────────────────────────
-
-  #readNumericInput(
-    input: HTMLInputElement | null,
-    defaultVal: number,
-    isInt: boolean = false,
-  ): number {
-    if (!input) return defaultVal;
-    const parsed = isInt ? parseInt(input.value) : parseFloat(input.value);
-    return parsed || defaultVal;
-  }
 
   #getSortedAICars(): Car[] {
     return getSortedAICars(this.cars, this.#evaluateFitness);
@@ -259,10 +250,10 @@ export class TrainingPanelElement extends HTMLElement {
     idleRange: number;
   } {
     return {
-      carCount: this.#readNumericInput(this.#carCountInput, 100, true),
-      poolSize: this.#readNumericInput(this.#poolCountInput, 5, true),
-      mutationRate: this.#readNumericInput(this.#thresholdInput, 0.1),
-      idleRange: this.#readNumericInput(this.#idleRangeInput, 1000, true),
+      carCount: readNumInput(this.#carCountInput, 100, true),
+      poolSize: readNumInput(this.#poolCountInput, 5, true),
+      mutationRate: readNumInput(this.#thresholdInput, 0.1),
+      idleRange: readNumInput(this.#idleRangeInput, 1000, true),
     };
   }
 
@@ -350,7 +341,12 @@ export class TrainingPanelElement extends HTMLElement {
     const topCars = sortedCars.slice(0, poolSize);
 
     const pool: CarInfo[] = topCars.map((c: Car) => c.toInfo());
-    savePoolToStorage(pool);
+    if (pool.length > 0 && !savePoolToStorage(pool)) {
+      alert(
+        'Could not save the pool: browser storage is full or unavailable. ' +
+          'Select the cars in the pool table and save again to download them as .car files.',
+      );
+    }
 
     // Download .car files only for selected pool cars
     const selectedPoolIndices = this.#poolTable.selectedIndices;
@@ -441,7 +437,10 @@ export class TrainingPanelElement extends HTMLElement {
     // Per-frame: select just the top `poolSize` cars instead of sorting the
     // entire population (thousands) every frame.
     this.bestPool = getTopAICars(this.cars, this.#evaluateFitness, poolSize);
-    this.bestCar = this.bestPool.length > 0 ? this.bestPool[0] : null;
+    // With no AI cars (car count 0) fall back to the first car — the KEYS car,
+    // as `#createCarsWithPool` does — so the simulator still updates, tracks
+    // and draws the keyboard-driven car instead of bailing on a null best car.
+    this.bestCar = this.bestPool[0] ?? this.cars[0] ?? null;
 
     // Throttle the DOM-heavy UI refresh (pool table innerHTML rebuild + a
     // localStorage read in the status dots). At ~4 refreshes/sec the panel

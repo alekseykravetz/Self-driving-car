@@ -68,8 +68,13 @@ export class HumanBackpropSimulator extends SimulatorShell {
   #brainAutoSave = new BrainAutoSave({
     getCarInfo: () => this.#car?.toInfo() ?? null,
     storage: localStorage,
-    onSaved: () => this.#panel.setSaveState(true),
+    onSaved: () => {
+      this.#brainSaveFailed = false;
+      this.#panel.setSaveState(true);
+    },
+    onSaveFailed: (error) => this.#onBrainSaveFailed(error),
   });
+  #brainSaveFailed = false;
 
   #brainInspectorCounter = 0;
   #BRAIN_INSPECTOR_INTERVAL = 10;
@@ -604,6 +609,16 @@ export class HumanBackpropSimulator extends SimulatorShell {
     this.#accuracyTracker.resetWindow();
   }
 
+  /** Storage refused the brain write: show it, and log once per failure run. */
+  #onBrainSaveFailed(error: unknown): void {
+    this.#panel.setSaveState(false);
+    this.#panel.setStatus('Brain: NOT saved — browser storage is full');
+    if (!this.#brainSaveFailed) {
+      console.warn('Could not save the trained brain to localStorage:', error);
+    }
+    this.#brainSaveFailed = true;
+  }
+
   #wirePanel(): void {
     const panel = this.#panel;
     panel.onLearningRateChange = (v) => {
@@ -613,8 +628,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
       this.#applyInlineConfig();
     };
     panel.onSave = () => {
-      this.#brainAutoSave.saveNow();
-      this.#panel.setStatus('Brain: saved');
+      if (this.#brainAutoSave.saveNow()) this.#panel.setStatus('Brain: saved');
     };
     panel.onClear = () => {
       localStorage.removeItem(HUMAN_TRAINED_CAR_KEY);

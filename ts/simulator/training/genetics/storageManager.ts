@@ -46,13 +46,24 @@ export function loadPoolFromStorage(fallbackConfig?: CarInfo): CarInfo[] {
   return [];
 }
 
-export function savePoolToStorage(pool: CarInfo[]): void {
-  if (pool.length > 0) {
-    localStorage.setItem('bestPool', JSON.stringify(pool));
-    console.info(`Saved top ${pool.length} car(s) to localStorage.`);
-  } else {
+/**
+ * Persist the best pool. Returns true when it was written; false when there
+ * was nothing to save or the browser refused the write (quota exceeded or
+ * storage blocked) — a failed write must not throw into the caller.
+ */
+export function savePoolToStorage(pool: CarInfo[]): boolean {
+  if (pool.length === 0) {
     console.warn('Could not save: no cars with brains found.');
+    return false;
   }
+  try {
+    localStorage.setItem('bestPool', JSON.stringify(pool));
+  } catch (error) {
+    console.warn('Could not save the pool to localStorage:', error);
+    return false;
+  }
+  console.info(`Saved top ${pool.length} car(s) to localStorage.`);
+  return true;
 }
 
 export function discardStoredPool(): void {

@@ -622,8 +622,15 @@ export class WorldEditor {
     });
   }
 
-  /* Animation loop using requestAnimationFrame. */
+  /**
+   * Animation loop using requestAnimationFrame. Safe to call while already
+   * running: the pending frame is cancelled first, so there is never more than
+   * one loop (cancelling the frame that is currently firing is a no-op).
+   */
   animate(): void {
+    if (this.#animationFrameId !== -1) {
+      cancelAnimationFrame(this.#animationFrameId);
+    }
     this.draw();
     this.#animationFrameId = requestAnimationFrame(this.animate.bind(this));
   }

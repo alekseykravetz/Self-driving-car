@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { Point } from '../../../../ts/math/primitives/point.js';
 import { Segment } from '../../../../ts/math/primitives/segment.js';
 import { Graph } from '../../../../ts/math/graph/graph.js';
@@ -283,6 +283,106 @@ describe('Graph', () => {
       expect(g.points).toHaveLength(0);
       expect(g.segments).toHaveLength(0);
     });
+  });
+});
+
+describe('Graph.hash — every field that cached output depends on', () => {
+  function hashWith(meta: ConstructorParameters<typeof Segment>[4]): string {
+    const p1 = new Point(0, 0);
+    const p2 = new Point(100, 0);
+    return new Graph(
+      [p1, p2],
+      [new Segment(p1, p2, false, false, meta)],
+    ).hash();
+  }
+
+  it('changes when the road type changes (tier order, shields, exit signs)', () => {
+    expect(hashWith({ highwayType: 'residential' })).not.toBe(
+      hashWith({ highwayType: 'primary' }),
+    );
+    expect(hashWith({})).not.toBe(hashWith({ highwayType: 'residential' }));
+  });
+
+  it('changes when lanes or layer change', () => {
+    expect(hashWith({ lanes: 2 })).not.toBe(hashWith({ lanes: 3 }));
+    expect(hashWith({ layer: 0 })).not.toBe(hashWith({ layer: 1 }));
+    expect(hashWith({ layer: 0 })).not.toBe(hashWith({ layer: -1 }));
+  });
+
+  // Regression: `layer` used to be shifted into the flags word, where a
+  // negative value sign-extended over the flags above it.
+  it.each([-1, -2, 0, 1, 5])(
+    'still sees every flag toggle on a segment with layer %i',
+    (layer) => {
+      const base = hashWith({ layer });
+      const toggles = [
+        { bridge: true },
+        { laneMarkings: false },
+        { roundabout: true },
+        { parkingLeft: true },
+        { parkingRight: true },
+      ];
+      const hashes = toggles.map((t) => hashWith({ layer, ...t }));
+      for (const h of hashes) expect(h).not.toBe(base);
+      expect(new Set(hashes).size).toBe(toggles.length);
+    },
+  );
+
+  it('does not confuse a wide road with a flag', () => {
+    // 16 lanes used to collide with the bridge bit.
+    expect(hashWith({ lanes: 16 })).not.toBe(
+      hashWith({ lanes: 0, bridge: true }),
+    );
+  });
+});
+
+describe('Graph.load endpoint resolution', () => {
+  it('links segments to the loaded point instances', () => {
+    const loaded = Graph.load(makeSimpleGraph());
+    for (const seg of loaded.segments) {
+      expect(loaded.points).toContain(seg.p1);
+      expect(loaded.points).toContain(seg.p2);
+    }
+    expect(loaded.segments[0].p2).toBe(loaded.segments[1].p1);
+    expect(loaded.hash()).toBe(makeSimpleGraph().hash());
+  });
+
+  it('resolves duplicate coordinates to the first matching point', () => {
+    const a = new Point(0, 0);
+    const b = new Point(100, 0);
+    const info = new Graph([a, b, new Point(0, 0)], [new Segment(a, b)]);
+    const loaded = Graph.load(info);
+    expect(loaded.segments[0].p1).toBe(loaded.points[0]);
+    expect(loaded.segments[0].p1).not.toBe(loaded.points[2]);
+  });
+
+  it('survives a JSON round trip with fractional and negative coordinates', () => {
+    const a = new Point(-12.5, 0.1 + 0.2);
+    const b = new Point(1e7, -3.25);
+    const info = JSON.parse(
+      JSON.stringify(new Graph([a, b], [new Segment(a, b, true)])),
+    ) as Graph;
+    const loaded = Graph.load(info);
+    expect(loaded.segments[0].p1).toBe(loaded.points[0]);
+    expect(loaded.segments[0].p2).toBe(loaded.points[1]);
+    expect(loaded.segments[0].oneWay).toBe(true);
+  });
+
+  // Complexity guard: endpoint lookup must not be a pairwise Point.equals
+  // scan (it was O(segments × points) and froze large worlds on load).
+  it('does not compare points pairwise', () => {
+    const n = 200;
+    const points = Array.from({ length: n }, (_, i) => new Point(i * 10, 0));
+    const segments = points.slice(1).map((p, i) => new Segment(points[i], p));
+    const info = new Graph(points, segments);
+
+    const equals = vi.spyOn(Point.prototype, 'equals');
+    const loaded = Graph.load(info);
+    const calls = equals.mock.calls.length;
+    equals.mockRestore();
+
+    expect(loaded.segments).toHaveLength(n - 1);
+    expect(calls).toBe(0);
   });
 });
 

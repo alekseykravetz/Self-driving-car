@@ -50,6 +50,24 @@ export function numInputRowHtml(o: NumInputRowOptions): string {
 }
 
 /**
+ * Read a numeric `<input>`. Returns `fallback` when the element is missing or
+ * its text is not a number. A typed 0 is a real value where the input allows
+ * it (`min` ≤ 0, e.g. "0 AI cars") and falls back everywhere else, so an
+ * emptied or zeroed field with a positive minimum still gets its default.
+ */
+export function readNumInput(
+  input: Pick<HTMLInputElement, 'value' | 'min'> | null,
+  fallback: number,
+  isInt: boolean = false,
+): number {
+  if (!input) return fallback;
+  const parsed = isInt ? parseInt(input.value, 10) : parseFloat(input.value);
+  if (Number.isNaN(parsed)) return fallback;
+  if (parsed === 0 && !(parseFloat(input.min) <= 0)) return fallback;
+  return parsed;
+}
+
+/**
  * Attach click handlers to every `.num-btn` inside `root` so they step their
  * target `<input type="number">` by its `step`, clamped to `min`/`max`, and
  * dispatch a `change` event. Disabled inputs are ignored.
