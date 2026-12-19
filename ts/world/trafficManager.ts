@@ -34,22 +34,26 @@ export class TrafficManager {
   // imports).
   #controlCentersKey: string | null = null;
   #crossroadsCache: Point[] | null = null;
-  #crossroadsKey: string | null = null;
+  #crossroadsKey: number | null = null;
 
-  constructor(graph: Graph, markings: Marking[] = []) {
+  /**
+   * @param graphRevision the owner's current graph revision (see
+   *   `World.graphRevision`): the key the crossroad cache starts from.
+   */
+  constructor(graph: Graph, markings: Marking[] = [], graphRevision = 0) {
     // NOTE: the graph is also serialized as part of the world on save, so this
     // reference is redundant on disk (kept for the live control-center logic).
     this.graph = graph;
     this.markings = markings;
     this.frameCount = 0;
 
-    this.#refreshControlCenters(this.graph.hash());
+    this.#refreshControlCenters(graphRevision);
   }
 
   // Crossroads, an intersection of two or more roads. Finds graph points where more than 2 segments meet
-  #getCrossroads(graphHash: string): Point[] {
-    // Depends only on graph topology; cache by the graph's change signature.
-    if (this.#crossroadsCache && this.#crossroadsKey === graphHash) {
+  #getCrossroads(graphRevision: number): Point[] {
+    // Depends only on graph topology; cached per graph revision.
+    if (this.#crossroadsCache && this.#crossroadsKey === graphRevision) {
       return this.#crossroadsCache;
     }
 
@@ -75,7 +79,7 @@ export class TrafficManager {
     }
 
     this.#crossroadsCache = subset;
-    this.#crossroadsKey = graphHash;
+    this.#crossroadsKey = graphRevision;
     return subset;
   }
 
@@ -84,7 +88,7 @@ export class TrafficManager {
    * topology plus the count and positions of Light markings. When unchanged,
    * the cached control centers are reused instead of rebuilt.
    */
-  #controlCentersSignature(graphHash: string): string {
+  #controlCentersSignature(graphRevision: number): string {
     let lightHash = 2166136261;
     let lightCount = 0;
     for (const m of this.markings) {
@@ -96,24 +100,24 @@ export class TrafficManager {
         lightHash = Math.imul(lightHash, 16777619);
       }
     }
-    return `${graphHash}|${lightCount}|${lightHash}`;
+    return `${graphRevision}|${lightCount}|${lightHash}`;
   }
 
   /** Rebuilds control centers only when their inputs have changed. */
-  #refreshControlCenters(graphHash: string): void {
-    const key = this.#controlCentersSignature(graphHash);
+  #refreshControlCenters(graphRevision: number): void {
+    const key = this.#controlCentersSignature(graphRevision);
     if (key === this.#controlCentersKey && this.controlCenters) return;
-    this.#initializeControlCenters(graphHash);
+    this.#initializeControlCenters(graphRevision);
     this.#controlCentersKey = key;
   }
 
-  #initializeControlCenters(graphHash: string): void {
+  #initializeControlCenters(graphRevision: number): void {
     this.controlCenters = []; // Reset
     // Filter only Light instances from all markings
     const lights = this.markings.filter((m): m is Light => m instanceof Light);
     if (!lights.length) return; // No lights to manage
 
-    const crossroadPoints = this.#getCrossroads(graphHash);
+    const crossroadPoints = this.#getCrossroads(graphRevision);
     if (crossroadPoints.length === 0) {
       // No intersections to control; nothing to do.
       return;
@@ -174,12 +178,13 @@ export class TrafficManager {
   /**
    * Cache maintenance: rebuilds the crossroad / control-center layout when the
    * graph or the set/positions of lights changed, and is a cheap signature
-   * compare otherwise. Called from the draw path with the frame's graph hash
-   * (`Graph.hash()` is O(n), so it is never computed here). Does NOT advance
-   * the light clock or touch any light's state — that is `step()`.
+   * compare otherwise. Called from the draw path with the owner's graph
+   * revision (`World.graphRevision` — a number that changes when the graph
+   * does; no `Graph.hash()` is computed here). Does NOT advance the light
+   * clock or touch any light's state — that is `step()`.
    */
-  syncControlCenters(graphHash: string): void {
-    this.#refreshControlCenters(graphHash);
+  syncControlCenters(graphRevision: number): void {
+    this.#refreshControlCenters(graphRevision);
   }
 
   /**

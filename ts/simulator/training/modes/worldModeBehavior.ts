@@ -78,9 +78,6 @@ export class WorldTrainingStrategy {
   #parent: TrainingSimulator;
   #borderGrid: SpatialHashGrid = new SpatialHashGrid(150);
   #trafficGrid: TrafficControlGrid = new TrafficControlGrid(150);
-  // The training world graph is static, so its O(n) hash is computed once at
-  // load and reused every frame instead of recomputing it in each draw.
-  #worldGraphHash: string | null = null;
 
   constructor(parent: TrainingSimulator) {
     this.#parent = parent;
@@ -100,7 +97,7 @@ export class WorldTrainingStrategy {
         this.#parent.updateRoadBorders();
         this.#rebuildGrid();
         this.#parent.snapCameraToStart();
-        this.#parent.animationLoopToolbar.setPaused(false);
+        this.#parent.setPaused(false);
         this.#parent.resetHeatmap();
       },
     });
@@ -113,7 +110,6 @@ export class WorldTrainingStrategy {
 
   initializeSimulator(worldInfo: World | null): void {
     this.#parent.world = loadWorldOrEmpty(worldInfo);
-    this.#worldGraphHash = this.#parent.world.graph.hash();
 
     this.#parent.viewport = new Viewport(
       this.#parent.gameCanvas,
@@ -236,7 +232,6 @@ export class WorldTrainingStrategy {
       layers: this.#parent.worldLayers,
       screenBounds: this.#parent.viewport.getVisibleBounds(),
       renderRadius: this.#parent.viewport.getRenderRadius(),
-      graphHash: this.#worldGraphHash ?? undefined,
     });
     this.#parent.viewport.drawScaleIndicator(this.#parent.gameCtx);
 

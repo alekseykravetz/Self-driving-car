@@ -787,10 +787,10 @@ synchronous.
 ### Draw-order cache invalidation
 
 `World.#getDrawOrderedEnvelopes` caches the tier-sorted envelope list. It is
-keyed by `Graph.hash()` **and** `this.envelopes.length`: async generation
-repopulates the envelopes array without changing the graph hash, so a hash-only
-key would keep serving the pre-generation (empty) set and leave imported roads
-unfilled until the next hash change.
+keyed by the world's graph revision **and** `this.envelopes.length`: async
+generation repopulates the envelopes array without a graph change, so a
+revision-only key would keep serving the pre-generation (empty) set and leave
+imported roads unfilled until the next graph change.
 
 ---
 

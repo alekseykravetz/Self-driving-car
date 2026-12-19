@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   safeJsonParse,
   stripFileExtension,
+  toXY,
 } from '../../../ts/math/serialization.js';
+import { Point } from '../../../ts/math/primitives/point.js';
 
 describe('safeJsonParse', () => {
   it('valid JSON -> parsed object', () => {
@@ -40,5 +42,21 @@ describe('stripFileExtension', () => {
 
   it('handles hidden files', () => {
     expect(stripFileExtension('.hidden')).toBe('.hidden');
+  });
+});
+
+describe('toXY', () => {
+  it('keeps the position and drops everything else a point carries', () => {
+    const point = new Point(1.5, -2, 7);
+    point.intersection = true;
+    const xy = toXY(point);
+    expect(Object.keys(xy)).toEqual(['x', 'y']);
+    expect(xy).toEqual({ x: 1.5, y: -2 });
+    expect(xy).not.toBe(point);
+  });
+
+  it('copies a plain saved point', () => {
+    const plain = { x: 3, y: 4, z: 0, id: 99 };
+    expect(toXY(plain)).toEqual({ x: 3, y: 4 });
   });
 });

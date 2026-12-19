@@ -10,6 +10,7 @@ import '../ts/ui/molecules/shortcutsToolbar.js';
 import '../ts/ui/molecules/editorToolbar.js';
 import '../ts/ui/molecules/layoutToolbar.js';
 import '../ts/ui/molecules/animationLoopToolbar.js';
+import type { AnimationLoopToolbarElement } from '../ts/ui/molecules/animationLoopToolbar.js';
 import '../ts/ui/molecules/worldLayersToolbar.js';
 import '../ts/ui/molecules/worldSetup.js';
 import type { WorldSetupElement } from '../ts/ui/molecules/worldSetup.js';
@@ -196,12 +197,23 @@ export const LayoutToolbar: StoryObj = {
 // ═══════════════════════════════════════════════════════════════════
 export const AnimationLoopToolbar: StoryObj = {
   name: 'Animation Loop Toolbar',
-  render: () =>
-    stage(
-      make('animation-loop-toolbar'),
-      'Owns the shared play/pause toggle, the elapsed-time readout, a live FPS counter and the render-interval throttle.',
+  render: () => {
+    const el = make('animation-loop-toolbar') as AnimationLoopToolbarElement;
+    // The toolbar is a view: this stands in for the simulator shell, which
+    // owns the loop state and answers the toolbar's clicks.
+    let paused = false;
+    el.setPauseToggleListener(() => {
+      paused = !paused;
+      el.setPaused(paused);
+    });
+    el.setResetTimeListener(() => el.setElapsedFrames(0));
+    el.setElapsedFrames(60 * 83);
+    return stage(
+      el,
+      'A view of the frame-loop state the simulator shell owns: play/pause, the render-interval throttle, the elapsed-time readout and a live FPS counter. It reports clicks through <code>set…Listener</code> callbacks and shows what <code>setPaused()</code> / <code>setRenderInterval()</code> / <code>setElapsedFrames()</code> give it.',
       'canvas',
-    ),
+    );
+  },
 };
 
 // ═══════════════════════════════════════════════════════════════════

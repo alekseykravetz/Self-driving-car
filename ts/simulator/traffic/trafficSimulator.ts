@@ -3,7 +3,8 @@ import type { SimulatorPageHost } from '../views/simulatorPageHost.js';
 import { SpatialHashGrid } from '../../math/spatialGrid.js';
 import type { GridSegment } from '../../math/spatialGrid.js';
 import { TrafficControlGrid } from '../../math/trafficControlGrid.js';
-import type { TrafficPanelElement } from '../../ui/organisms/trafficPanel.js';
+import { TrafficPanelElement } from '../../ui/organisms/trafficPanel.js';
+import { optionalElement, requireElement } from '../../ui/atoms/dom.js';
 import { KeyboardManager } from '../../input/keyboardManager.js';
 import type { ShortcutBinding } from '../../input/keyboardManager.js';
 import { zoomViewBindings } from '../../input/viewShortcuts.js';
@@ -11,7 +12,7 @@ import {
   greenWaveBinding,
   visualizerDensityBinding,
 } from '../../input/simulatorShortcuts.js';
-import type { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
+import { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
 import type { World } from '../../world/world.js';
 import type { CarInfo } from '../../car/car.js';
 import { Car } from '../../car/car.js';
@@ -99,9 +100,7 @@ export class TrafficSimulator extends SimulatorShell {
   ) {
     super(gameCanvas, networkCanvas, miniMapCanvas, cameraCanvas, host);
 
-    this.#statsPanel = document.querySelector(
-      'traffic-panel',
-    ) as TrafficPanelElement;
+    this.#statsPanel = requireElement('traffic-panel', TrafficPanelElement);
 
     this.#initToolbar();
     this.#initStatsPanel();
@@ -147,9 +146,10 @@ export class TrafficSimulator extends SimulatorShell {
 
     // Shortcuts toolbar: spawn-heading flip ('r'), green wave ('g'), and
     // viewport zoom modifier. All key routing is handled by KeyboardManager.
-    const toolbar = document.querySelector(
+    const toolbar = optionalElement(
       'shortcuts-toolbar',
-    ) as ShortcutsToolbarElement | null;
+      ShortcutsToolbarElement,
+    );
     if (toolbar) {
       this.#keyboardManager = new KeyboardManager(toolbar);
       const reverseHeadingBinding: ShortcutBinding = {

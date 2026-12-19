@@ -1,3 +1,4 @@
+import type { MarkingInfo } from './marking.js';
 import { Marking } from './marking.js';
 import { Point } from '../../math/primitives/point.js';
 import { Crossing } from './crossing.js';
@@ -8,7 +9,12 @@ import { Stop } from './stop.js';
 import { Yield } from './yield.js';
 import { Target } from './target.js';
 
-export function loadMarking(info: Marking): Marking | null {
+/**
+ * Rebuilds a marking from its saved form (`Marking.toJSON()`), or from a live
+ * marking. Reads `type`, `center`, `directionVector`, `width`, `height` and
+ * `anchor` — older files also carry derived geometry, which is ignored.
+ */
+export function loadMarking(info: Marking | MarkingInfo): Marking | null {
   const point = new Point(info.center.x, info.center.y);
   const direction = new Point(info.directionVector.x, info.directionVector.y);
 

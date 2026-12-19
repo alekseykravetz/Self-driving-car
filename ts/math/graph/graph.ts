@@ -1,7 +1,51 @@
 import { MinHeap } from '../minHeap.js';
 import { Point } from '../primitives/point.js';
-import { Segment } from '../primitives/segment.js';
+import type {
+  SegmentInfo,
+  SegmentMetadataKey,
+  SegmentMetadataKind,
+} from '../primitives/segment.js';
+import {
+  Segment,
+  SEGMENT_METADATA_KEYS,
+  SEGMENT_METADATA_KINDS,
+} from '../primitives/segment.js';
+import type { XY } from '../serialization.js';
+import { toXY } from '../serialization.js';
 import { getNearestSegment } from '../utils.js';
+
+/** A saved graph: exactly what `Graph.toJSON()` writes. */
+export interface GraphInfo {
+  points: XY[];
+  segments: SegmentInfo[];
+}
+
+type MetadataKeyOfKind<Kind extends SegmentMetadataKind> = {
+  [K in SegmentMetadataKey]: (typeof SEGMENT_METADATA_KINDS)[K] extends Kind
+    ? K
+    : never;
+}[SegmentMetadataKey];
+
+function metadataKeysOfKind<Kind extends SegmentMetadataKind>(
+  kind: Kind,
+): MetadataKeyOfKind<Kind>[] {
+  return SEGMENT_METADATA_KEYS.filter(
+    (key) => SEGMENT_METADATA_KINDS[key] === kind,
+  ) as MetadataKeyOfKind<Kind>[];
+}
+
+// `Graph.hash()` folds every metadata field, by kind. Split once here so the
+// per-segment loop does no classification.
+const STRING_METADATA_KEYS = metadataKeysOfKind('string');
+const NUMBER_METADATA_KEYS = metadataKeysOfKind('number');
+const BOOLEAN_METADATA_KEYS = metadataKeysOfKind('boolean');
+/** Hash term of an unset numeric field; no real `value * 10` reaches it. */
+const HASH_NUMBER_UNSET = 0x7fffffff;
+/** Hash term of an unset string field; a set one mixes its length (>= 0). */
+const HASH_STRING_UNSET = -1;
+// 32-bit FNV-1a parameters.
+const FNV_OFFSET_BASIS = 2166136261 | 0;
+const FNV_PRIME = 16777619;
 
 /** A directed edge of the per-call routing index built by `getShortestPath`. */
 interface RouteEdge {
@@ -24,8 +68,10 @@ export class Graph {
     this.segments = segments;
   }
 
-  static load(info: Graph): Graph {
-    const points = info.points.map((i) => new Point(i.x, i.y));
+  static load(info: Graph | GraphInfo): Graph {
+    const savedPoints: readonly XY[] = info.points;
+    const savedSegments: readonly (Segment | SegmentInfo)[] = info.segments;
+    const points = savedPoints.map((i) => new Point(i.x, i.y));
     // Resolve segment endpoints through an exact-coordinate index instead of a
     // linear `points.find(p => p.equals(...))` per endpoint, which was
     // O(segments × points) and froze large worlds for seconds on load.
@@ -36,101 +82,95 @@ export class Graph {
       const key = `${p.x},${p.y}`;
       if (!pointByCoord.has(key)) pointByCoord.set(key, p);
     }
-    const pointAt = (p: { x: number; y: number }): Point =>
-      pointByCoord.get(`${p.x},${p.y}`)!;
-    const segments = info.segments.map(
-      (i) => new Segment(pointAt(i.p1), pointAt(i.p2), i.oneWay, i.separated),
+    const pointAt = (p: XY): Point => pointByCoord.get(`${p.x},${p.y}`)!;
+    // The saved segment is also its own metadata object: the constructor
+    // copies every `SEGMENT_METADATA_KEYS` field from it and nothing else.
+    const segments = savedSegments.map(
+      (i) =>
+        new Segment(pointAt(i.p1), pointAt(i.p2), i.oneWay, i.separated, i),
     );
-    info.segments.forEach((s, idx) => {
-      segments[idx].highwayType = s.highwayType;
-      segments[idx].name = s.name;
-      segments[idx].lanes = s.lanes;
-      segments[idx].surface = s.surface;
-      segments[idx].maxSpeed = s.maxSpeed;
-      segments[idx].ref = s.ref;
-      segments[idx].destination = s.destination;
-      segments[idx].destinationRef = s.destinationRef;
-      segments[idx].bridge = s.bridge;
-      segments[idx].layer = s.layer;
-      segments[idx].laneMarkings = s.laneMarkings;
-      segments[idx].roundabout = s.roundabout;
-      segments[idx].nameEn = s.nameEn;
-      segments[idx].nameHe = s.nameHe;
-      segments[idx].nameAr = s.nameAr;
-      segments[idx].nameRu = s.nameRu;
-      segments[idx].maxspeedType = s.maxspeedType;
-      segments[idx].parkingLeft = s.parkingLeft;
-      segments[idx].parkingRight = s.parkingRight;
-    });
     return new Graph(points, segments);
   }
 
   /**
+   * The saved form: point positions and `Segment.toJSON()` per segment —
+   * exactly what `load()` reads back, nothing derived.
+   */
+  toJSON(): GraphInfo {
+    return {
+      points: this.points.map(toXY),
+      segments: this.segments.map((s) => s.toJSON()),
+    };
+  }
+
+  /**
    * Cheap change-detection signature. Folds point coordinates, segment
-   * endpoints/flags, lane count, layer, and the OSM metadata that derived
-   * output depends on (`highwayType`, `name`, `maxSpeed`, …) into a 32-bit
-   * hash (FNV-1a style), so metadata edits also invalidate derived caches
-   * (e.g. road signage placement). Runs every frame in the editor, so it
-   * deliberately avoids `JSON.stringify` — on large worlds that allocated a
-   * multi-megabyte string per frame and dominated the frame budget.
+   * endpoints/flags and EVERY metadata field (`SEGMENT_METADATA_KINDS`) into a
+   * 32-bit hash (FNV-1a style), so a metadata edit also invalidates derived
+   * caches (road signage placement, tier draw order, …) — a field added to
+   * the list is hashed without touching this method. Runs every frame in the
+   * editor, so it deliberately avoids `JSON.stringify` — on large worlds that
+   * allocated a multi-megabyte string per frame and dominated the frame
+   * budget.
+   *
+   * The value is an in-session cache key only; it is never saved.
    */
   hash(): string {
-    let h = 2166136261;
-    const mix = (n: number): void => {
-      h ^= n | 0;
-      h = Math.imul(h, 16777619);
-    };
-    mix(this.points.length);
+    // `h = Math.imul(h ^ n, FNV_PRIME)` mixes one term (`^` truncates `n` to
+    // int32). Written out at each site rather than through a `mix()` closure
+    // over `h`: on a 20k-segment world the closure form measured ~7 ms per
+    // call against ~4.5 ms for this one.
+    let h = FNV_OFFSET_BASIS;
+    h = Math.imul(h ^ this.points.length, FNV_PRIME);
     for (const p of this.points) {
-      mix(p.x * 1000);
-      mix(p.y * 1000);
+      h = Math.imul(h ^ (p.x * 1000), FNV_PRIME);
+      h = Math.imul(h ^ (p.y * 1000), FNV_PRIME);
     }
-    mix(this.segments.length);
+    h = Math.imul(h ^ this.segments.length, FNV_PRIME);
     for (const s of this.segments) {
-      mix(s.p1.x * 1000);
-      mix(s.p1.y * 1000);
-      mix(s.p2.x * 1000);
-      mix(s.p2.y * 1000);
-      // Boolean flags only. `lanes` and `layer` are mixed as their own terms:
-      // packed into this word, a negative `layer` (tunnels) sign-extended over
-      // every higher bit and hid the laneMarkings/roundabout/parking flags.
-      const hFlags =
-        (s.oneWay ? 1 : 0) |
-        (s.separated ? 2 : 0) |
-        (s.bridge ? 4 : 0) |
-        (s.laneMarkings === false ? 8 : 0) |
-        (s.roundabout ? 16 : 0) |
-        (s.parkingLeft ? 32 : 0) |
-        (s.parkingRight ? 64 : 0);
-      mix(hFlags);
-      mix(s.lanes ?? 2);
-      mix(s.layer ?? 0);
-      // Metadata: maxSpeed scaled to preserve one decimal; name folded per
-      // char with a trailing 0 separating named/unnamed and delimiting names.
-      mix(((s.maxSpeed ?? 0) * 10) | 0);
-      if (s.name) {
-        for (let i = 0; i < s.name.length; i++) mix(s.name.charCodeAt(i));
-      }
-      mix(0);
-      // New OSM metadata: per-char folding of string fields (only when
-      // defined) so metadata edits invalidate derived signage caches.
-      // `highwayType` drives the tier draw order, shield colours and exit-sign
-      // placement, all of which are cached by this hash.
-      for (const fld of [
-        s.highwayType,
-        s.ref,
-        s.destination,
-        s.destinationRef,
-        s.nameEn,
-        s.nameHe,
-        s.nameAr,
-        s.nameRu,
-        s.maxspeedType,
-      ]) {
-        if (fld) {
-          for (let i = 0; i < fld.length; i++) mix(fld.charCodeAt(i));
+      h = Math.imul(h ^ (s.p1.x * 1000), FNV_PRIME);
+      h = Math.imul(h ^ (s.p1.y * 1000), FNV_PRIME);
+      h = Math.imul(h ^ (s.p2.x * 1000), FNV_PRIME);
+      h = Math.imul(h ^ (s.p2.y * 1000), FNV_PRIME);
+      // Booleans only: `oneWay`, `separated`, then two bits per boolean
+      // metadata field (unset / false / true). Numeric fields are mixed as
+      // their own terms below — packed into this word, a negative `layer`
+      // (tunnels) sign-extended over every flag above it.
+      let flags = (s.oneWay ? 1 : 0) | (s.separated ? 2 : 0);
+      let shift = 2;
+      for (let k = 0; k < BOOLEAN_METADATA_KEYS.length; k++) {
+        if (shift > 30) {
+          // The word is full: start another one.
+          h = Math.imul(h ^ flags, FNV_PRIME);
+          flags = 0;
+          shift = 0;
         }
-        mix(0);
+        const value = s[BOOLEAN_METADATA_KEYS[k]];
+        if (value !== undefined) flags |= (value ? 2 : 1) << shift;
+        shift += 2;
+      }
+      h = Math.imul(h ^ flags, FNV_PRIME);
+      // Numbers: one term each, scaled to keep one decimal.
+      for (let k = 0; k < NUMBER_METADATA_KEYS.length; k++) {
+        const value = s[NUMBER_METADATA_KEYS[k]];
+        h = Math.imul(
+          h ^ (value === undefined ? HASH_NUMBER_UNSET : value * 10),
+          FNV_PRIME,
+        );
+      }
+      // Strings: folded per char behind their length, which both delimits
+      // neighbouring fields and tells an unset field from an empty one.
+      for (let k = 0; k < STRING_METADATA_KEYS.length; k++) {
+        const value = s[STRING_METADATA_KEYS[k]];
+        // A hand-edited file can hold a non-string here; hash it as unset.
+        if (typeof value !== 'string') {
+          h = Math.imul(h ^ HASH_STRING_UNSET, FNV_PRIME);
+          continue;
+        }
+        h = Math.imul(h ^ value.length, FNV_PRIME);
+        for (let i = 0; i < value.length; i++) {
+          h = Math.imul(h ^ value.charCodeAt(i), FNV_PRIME);
+        }
       }
     }
     return (h >>> 0).toString(36);

@@ -1,4 +1,5 @@
-import type { PreviewSimulatorElement } from '../ui/organisms/previewSimulator.js';
+import { PreviewSimulatorElement } from '../ui/organisms/previewSimulator.js';
+import { optionalElement } from '../ui/atoms/dom.js';
 
 /**
  * Landing scroll-transition controller.
@@ -63,8 +64,7 @@ export function initLandingPreview(): void {
   const scene = document.querySelector<HTMLElement>('.preview-scene');
   const splash = document.querySelector<HTMLElement>('.preview-splash');
   const label = document.querySelector<HTMLElement>('.preview-splash-label');
-  const sim =
-    document.querySelector<PreviewSimulatorElement>('preview-simulator');
+  const sim = optionalElement('preview-simulator', PreviewSimulatorElement);
   if (!header || !track || !scene || !splash || !sim) return;
 
   let running = false;

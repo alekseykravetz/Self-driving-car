@@ -1,4 +1,5 @@
-import type { WorldSetupElement } from '../../ui/molecules/worldSetup.js';
+import { WorldSetupElement } from '../../ui/molecules/worldSetup.js';
+import { requireById, requireElement } from '../../ui/atoms/dom.js';
 import type { UnifiedWorldEntry } from '../../store/types.js';
 import type { BorderMode } from '../types.js';
 import type { TrackingMode } from '../types.js';
@@ -12,11 +13,9 @@ export class RacePanel {
   element!: HTMLElement;
 
   constructor() {
-    this.toolbarPanel = document.querySelector(
-      'world-setup',
-    ) as WorldSetupElement;
-    this.statistics = document.getElementById('statistics')!;
-    this.counter = document.getElementById('counter')!;
+    this.toolbarPanel = requireElement('world-setup', WorldSetupElement);
+    this.statistics = requireById('statistics', HTMLElement);
+    this.counter = requireById('counter', HTMLElement);
   }
 
   configureToolbar(config: {

@@ -1,0 +1,36 @@
+/* ── Page error banner ─────────────────────────────────────────────
+   Shown by ts/ui/atoms/pageError.ts when a page fails to boot or its
+   frame loop stops on an error, so a failure is never a silent blank
+   canvas. One element, appended to <body>. */
+
+.page-error {
+  position: fixed;
+  left: 50%;
+  top: var(--space-4);
+  transform: translateX(-50%);
+  z-index: 10000;
+  max-width: min(640px, 90vw);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-bg-dark);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-accent-red);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-modal);
+  font-family: var(--font-ui);
+  font-size: var(--text-lg);
+  line-height: 1.4;
+  text-align: left;
+}
+
+.page-error-title {
+  color: var(--color-accent-red);
+  font-weight: bold;
+}
+
+.page-error-detail {
+  margin-top: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}

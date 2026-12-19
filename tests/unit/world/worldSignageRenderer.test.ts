@@ -47,49 +47,49 @@ describe('WorldSignageRenderer — zoom guards', () => {
 
   it('drawRoadNames draws nothing below MIN_SIGNAGE_ZOOM', () => {
     const graph = makeNamedGraph();
-    renderer.drawRoadNames(mock.ctx, graph, MIN_SIGNAGE_ZOOM - 0.01);
+    renderer.drawRoadNames(mock.ctx, graph, 0, MIN_SIGNAGE_ZOOM - 0.01);
     expect(mock.calls).toHaveLength(0);
   });
 
   it('drawRoadNames draws nothing when zoom is undefined', () => {
     const graph = makeNamedGraph();
-    renderer.drawRoadNames(mock.ctx, graph, undefined);
+    renderer.drawRoadNames(mock.ctx, graph, 0, undefined);
     expect(mock.calls).toHaveLength(0);
   });
 
   it('drawRoadNames draws when zoom is at or above MIN_SIGNAGE_ZOOM', () => {
     const graph = makeNamedGraph();
-    renderer.drawRoadNames(mock.ctx, graph, MIN_SIGNAGE_ZOOM);
+    renderer.drawRoadNames(mock.ctx, graph, 0, MIN_SIGNAGE_ZOOM);
     expect(mock.calls.some((c) => c.method === 'fillText')).toBe(true);
   });
 
   it('drawSpeedLimits draws nothing below MIN_SIGNAGE_ZOOM', () => {
     const graph = makeNamedGraph();
-    renderer.drawSpeedLimits(mock.ctx, graph, MIN_SIGNAGE_ZOOM - 0.01);
+    renderer.drawSpeedLimits(mock.ctx, graph, 0, MIN_SIGNAGE_ZOOM - 0.01);
     expect(mock.calls).toHaveLength(0);
   });
 
   it('drawSpeedLimits draws when zoom is above MIN_SIGNAGE_ZOOM', () => {
     const graph = makeNamedGraph();
-    renderer.drawSpeedLimits(mock.ctx, graph, 1);
+    renderer.drawSpeedLimits(mock.ctx, graph, 0, 1);
     expect(mock.calls.some((c) => c.method === 'arc')).toBe(true);
   });
 
   it('drawRoadShields draws nothing below MIN_SIGNAGE_ZOOM', () => {
     const graph = makeNamedGraph();
-    renderer.drawRoadShields(mock.ctx, graph, MIN_SIGNAGE_ZOOM - 0.01);
+    renderer.drawRoadShields(mock.ctx, graph, 0, MIN_SIGNAGE_ZOOM - 0.01);
     expect(mock.calls).toHaveLength(0);
   });
 
   it('drawExitSigns draws nothing below MIN_SIGNAGE_ZOOM', () => {
     const graph = makeNamedGraph();
-    renderer.drawExitSigns(mock.ctx, graph, MIN_SIGNAGE_ZOOM - 0.01);
+    renderer.drawExitSigns(mock.ctx, graph, 0, MIN_SIGNAGE_ZOOM - 0.01);
     expect(mock.calls).toHaveLength(0);
   });
 
   it('drawOneWayArrows has no zoom guard (draws regardless of zoom)', () => {
     const graph = makeOneWayGraph();
-    renderer.drawOneWayArrows(mock.ctx, graph);
+    renderer.drawOneWayArrows(mock.ctx, graph, 0);
     expect(mock.calls.some((c) => c.method === 'stroke')).toBe(true);
   });
 });
@@ -104,14 +104,14 @@ describe('WorldSignageRenderer — cache hash invalidation', () => {
     vi.restoreAllMocks();
   });
 
-  it('reuses cached signage placements when the graph hash is unchanged', () => {
+  it('reuses cached signage placements when the graph revision is unchanged', () => {
     const graph = makeNamedGraph();
     const labelSpy = vi.spyOn(roadSignage, 'computeStreetLabelPlacements');
     const signSpy = vi.spyOn(roadSignage, 'computeSpeedSignPlacements');
 
-    renderer.drawRoadNames(mock.ctx, graph, 1);
-    renderer.drawSpeedLimits(mock.ctx, graph, 1);
-    renderer.drawRoadNames(mock.ctx, graph, 1);
+    renderer.drawRoadNames(mock.ctx, graph, 0, 1);
+    renderer.drawSpeedLimits(mock.ctx, graph, 0, 1);
+    renderer.drawRoadNames(mock.ctx, graph, 0, 1);
 
     // Placements computed once, then served from cache on repeat draws.
     expect(labelSpy).toHaveBeenCalledTimes(1);
@@ -122,21 +122,21 @@ describe('WorldSignageRenderer — cache hash invalidation', () => {
     const graph = makeNamedGraph();
     const signSpy = vi.spyOn(roadSignage, 'computeSpeedSignPlacements');
 
-    renderer.drawSpeedLimits(mock.ctx, graph, 1);
+    renderer.drawSpeedLimits(mock.ctx, graph, 0, 1);
     expect(signSpy).toHaveBeenCalledTimes(1);
 
-    // Mutate metadata so Graph.hash() changes, invalidating the cache.
+    // Mutate metadata; the owner reports it as a new graph revision.
     graph.segments[0].maxSpeed = 30;
-    renderer.drawSpeedLimits(mock.ctx, graph, 1);
+    renderer.drawSpeedLimits(mock.ctx, graph, 1, 1);
     expect(signSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('reuses cached one-way arrows when the graph hash is unchanged', () => {
+  it('reuses cached one-way arrows when the graph revision is unchanged', () => {
     const graph = makeOneWayGraph();
     const arrowSpy = vi.spyOn(oneWayArrows, 'computeOneWayArrowPlacements');
 
-    renderer.drawOneWayArrows(mock.ctx, graph);
-    renderer.drawOneWayArrows(mock.ctx, graph);
+    renderer.drawOneWayArrows(mock.ctx, graph, 0);
+    renderer.drawOneWayArrows(mock.ctx, graph, 0);
 
     expect(arrowSpy).toHaveBeenCalledTimes(1);
   });
@@ -145,31 +145,31 @@ describe('WorldSignageRenderer — cache hash invalidation', () => {
     const graph = makeOneWayGraph();
     const arrowSpy = vi.spyOn(oneWayArrows, 'computeOneWayArrowPlacements');
 
-    renderer.drawOneWayArrows(mock.ctx, graph);
+    renderer.drawOneWayArrows(mock.ctx, graph, 0);
     expect(arrowSpy).toHaveBeenCalledTimes(1);
 
-    // Move an endpoint so the graph geometry (and hash) changes.
+    // Move an endpoint; the owner reports it as a new graph revision.
     graph.points[1].x = 2500;
-    renderer.drawOneWayArrows(mock.ctx, graph);
+    renderer.drawOneWayArrows(mock.ctx, graph, 1);
     expect(arrowSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('reuses cached road shields when the graph hash is unchanged', () => {
+  it('reuses cached road shields when the graph revision is unchanged', () => {
     const graph = makeNamedGraph();
     const shieldSpy = vi.spyOn(roadSignage, 'computeRoadShieldPlacements');
 
-    renderer.drawRoadShields(mock.ctx, graph, 1);
-    renderer.drawRoadShields(mock.ctx, graph, 1);
+    renderer.drawRoadShields(mock.ctx, graph, 0, 1);
+    renderer.drawRoadShields(mock.ctx, graph, 0, 1);
 
     expect(shieldSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('reuses cached exit signs when the graph hash is unchanged', () => {
+  it('reuses cached exit signs when the graph revision is unchanged', () => {
     const graph = makeNamedGraph();
     const exitSpy = vi.spyOn(roadSignage, 'computeExitSignPlacements');
 
-    renderer.drawExitSigns(mock.ctx, graph, 1);
-    renderer.drawExitSigns(mock.ctx, graph, 1);
+    renderer.drawExitSigns(mock.ctx, graph, 0, 1);
+    renderer.drawExitSigns(mock.ctx, graph, 0, 1);
 
     expect(exitSpy).toHaveBeenCalledTimes(1);
   });

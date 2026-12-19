@@ -14,6 +14,8 @@ import { resizeSimulatorLayout } from '../rendering/layoutManager.js';
 import type { NeuralNetwork } from '../../neural-network/network.js';
 import { HeatmapGrid } from '../../math/heatmapGrid.js';
 import { HeatmapRenderer } from '../../rendering/heatmapRenderer.js';
+import { FrameLoop, LoopState } from '../../rendering/frameLoop.js';
+import { showPageError } from '../../ui/atoms/pageError.js';
 import type { Car } from '../../car/car.js';
 
 /**
@@ -24,19 +26,22 @@ import type { Car } from '../../car/car.js';
  *   - the four canvases + their 2D contexts (top-down game, 3D camera,
  *     neural-network visualizer, mini-map)
  *   - the Viewport, MiniMap and Camera references
- *   - the shared `<world-setup>` / `<layout-toolbar>` /
- *     `<animation-loop-toolbar>` element refs
+ *   - the shared `<world-setup>` / `<layout-toolbar>` element refs
  *   - the multi-panel responsive layout/resize wiring
- *   - the render-throttled `requestAnimationFrame` loop
+ *   - the frame loop (`FrameLoop`) and its pacing state (`LoopState`: paused,
+ *     render interval, elapsed frames). The `<animation-loop-toolbar>` only
+ *     shows that state and reports clicks; the shell runs without it.
  *
  * Subclasses provide the domain behaviour by implementing `update()` and
- * `draw(time)` (and optionally `isPaused()` / `onPausedRender()`), then call
+ * `draw(time)` (and optionally `onPausedRender()`), then call
  * `this.animate(0)` once at the end of their constructor to start the loop.
+ * A blocking modal calls `setModalOpen(true)` / `setModalOpen(false)`: while it
+ * is open neither `update()` nor `draw()` runs.
  *
  * Physics/state always steps every animation frame via `update()`; the heavier
- * `draw()` pass is throttled to once per `renderInterval` frames (read live from
- * the animation-loop-toolbar panel) so very large populations keep stepping even
- * when rendering dominates the frame budget.
+ * `draw()` pass is throttled to once per `loopState.renderInterval` frames so
+ * very large populations keep stepping even when rendering dominates the frame
+ * budget. A throw from either stops the loop and shows a page error.
  */
 
 /** Load the persisted simulator layer visibility, merged over the defaults. */
@@ -69,17 +74,32 @@ export abstract class SimulatorShell {
   // Shared UI panels (custom elements present on every simulator page).
   toolbarPanel: WorldSetupElement;
   layoutToolbar: LayoutToolbarElement;
-  animationLoopToolbar: AnimationLoopToolbarElement;
+  // View of `loopState`; a page may omit it.
+  #loopToolbar: AnimationLoopToolbarElement | null;
 
   // Per-layer visibility for the top-down 2D view and the 3D camera view.
   // Backed by the optional <world-layers-toolbar> and persisted to localStorage.
   worldLayers: WorldLayerVisibility = loadSimLayerVisibility();
   protected worldLayersToolbar: WorldLayersToolbarElement | null = null;
 
+  // Pacing state of the loop: user pause, render interval, elapsed frames.
+  // Owned here; the animation-loop toolbar reflects it.
+  readonly loopState: LoopState = new LoopState();
+
   // Render throttle: physics runs every animation frame, the (heavier) render
-  // pass only runs once per `renderInterval` frames (read live from the
-  // animation-loop-toolbar panel).
-  protected framesSinceRender: number = 0;
+  // pass only runs once per `loopState.renderInterval` frames.
+  #framesSinceRender: number = 0;
+
+  // The frame loop. `update()` is its step, so it never runs while the loop is
+  // suspended; an exception in a frame stops the loop and is shown on the page.
+  protected readonly loop: FrameLoop = new FrameLoop({
+    step: () => this.#stepFrame(),
+    render: (time) => this.#renderFrame(time),
+    onError: (error) =>
+      showPageError('The simulation stopped on an error', error),
+  });
+  // True while the page's blocking modal holds the loop suspended.
+  #modalOpen: boolean = false;
 
   // Spatial congestion heatmap. Off by default; toggled via the 🌡️ button on
   // the <world-layers-toolbar> "Overlays" group. Recording and rendering are
@@ -92,9 +112,6 @@ export abstract class SimulatorShell {
     this.heatmapGrid,
   );
   protected heatmapVisible: boolean = false;
-
-  // Loop control
-  protected animationFrameId: number = -1;
 
   constructor(
     gameCanvas: HTMLCanvasElement,
@@ -114,7 +131,8 @@ export abstract class SimulatorShell {
     // Shared toolbar elements (injected via host to avoid direct DOM queries).
     this.toolbarPanel = host.toolbarPanel;
     this.layoutToolbar = host.layoutToolbar;
-    this.animationLoopToolbar = host.animationLoopToolbar;
+    this.#loopToolbar = host.animationLoopToolbar ?? null;
+    this.#wireLoopToolbar();
     this.worldLayersToolbar = host.worldLayersToolbar;
     if (this.worldLayersToolbar) {
       this.worldLayersToolbar.hideItems(); // no regeneration in simulators
@@ -152,6 +170,27 @@ export abstract class SimulatorShell {
    */
   showHeatmapLayerOnly(): void {
     this.worldLayersToolbar?.hideLayers();
+  }
+
+  /**
+   * Connect the animation-loop toolbar as a view of `loopState`: its buttons
+   * report here, and it is brought in line with the current state. No-op when
+   * the page has no toolbar.
+   */
+  #wireLoopToolbar(): void {
+    const toolbar = this.#loopToolbar;
+    if (!toolbar) return;
+    toolbar.setPauseToggleListener(() => this.togglePause());
+    toolbar.setRenderIntervalListener((interval) => {
+      this.loopState.renderInterval = interval;
+    });
+    toolbar.setResetTimeListener(() => {
+      this.loopState.elapsedFrames = 0;
+      toolbar.setElapsedFrames(0);
+    });
+    toolbar.setPaused(this.loopState.paused);
+    toolbar.setRenderInterval(this.loopState.renderInterval);
+    toolbar.setElapsedFrames(this.loopState.elapsedFrames);
   }
 
   /**
@@ -280,9 +319,37 @@ export abstract class SimulatorShell {
   /** Per-render draw pass. Throttled to once per `renderInterval` frames. */
   protected abstract draw(time: number): void;
 
-  /** Whether the simulation step is currently paused. Driven by the toolbar. */
+  /** Whether the simulation step is currently paused by the user. */
   protected isPaused(): boolean {
-    return this.animationLoopToolbar.paused;
+    return this.loopState.paused;
+  }
+
+  /**
+   * Pause or resume the simulation step. The loop keeps running and the
+   * canvas keeps redrawing; the toolbar button follows.
+   */
+  setPaused(paused: boolean): void {
+    this.loopState.paused = paused;
+    this.#loopToolbar?.setPaused(paused);
+  }
+
+  /** Flip the user pause (toolbar button, canvas click). */
+  togglePause(): void {
+    this.setPaused(!this.loopState.paused);
+  }
+
+  /**
+   * Hold the simulation while the page's blocking modal is open, and release
+   * it when the modal closes. While held, `update()`, `draw()` and
+   * `onPausedRender()` do not run; a frame only keeps the canvas layout sized
+   * (so the flex layout does not collapse behind the modal). Idempotent in
+   * both directions, so a modal re-opened while open still needs one close.
+   */
+  protected setModalOpen(open: boolean): void {
+    if (open === this.#modalOpen) return;
+    this.#modalOpen = open;
+    if (open) this.loop.suspend();
+    else this.loop.resume();
   }
 
   /**
@@ -291,33 +358,51 @@ export abstract class SimulatorShell {
    */
   protected onPausedRender(): void {}
 
+  /**
+   * Start the frame loop, running the first frame right away so the page is
+   * painted before the browser's next animation frame. Idempotent: a running
+   * loop is left alone.
+   */
   protected animate(time: number): void {
-    const interval = this.animationLoopToolbar.renderInterval;
-    const render = this.framesSinceRender >= interval - 1;
-    this.framesSinceRender = render ? 0 : this.framesSinceRender + 1;
-
-    if (!this.isPaused()) {
-      this.update();
-    } else if (render) {
-      this.onPausedRender();
-    }
-
-    if (render) {
-      this.draw(time);
-    }
-
-    // Record the frame in the animation loop toolbar for time tracking
-    // Pass true as second parameter if this is a rendered frame
-    this.animationLoopToolbar.recordFrame(render);
-
-    this.animationFrameId = requestAnimationFrame(this.animate.bind(this));
+    this.loop.startNow(time);
   }
 
-  pause(): void {
-    if (this.animationFrameId !== -1) {
-      cancelAnimationFrame(this.animationFrameId);
-      this.animationFrameId = -1;
+  /** Simulation half of a frame. The loop skips it while suspended. */
+  #stepFrame(): void {
+    if (!this.isPaused()) this.update();
+  }
+
+  /** Drawing half of a frame, throttled by the render interval. */
+  #renderFrame(time: number): void {
+    const state = this.loopState;
+    const render = this.#framesSinceRender >= state.renderInterval - 1;
+    this.#framesSinceRender = render ? 0 : this.#framesSinceRender + 1;
+
+    if (render) {
+      if (!this.loop.suspended && this.isPaused()) this.onPausedRender();
+      this.#paint(time);
     }
-    this.draw(0);
+
+    // The elapsed-time clock counts animation frames while not paused.
+    if (!state.paused) {
+      state.elapsedFrames++;
+      this.#loopToolbar?.setElapsedFrames(state.elapsedFrames);
+    }
+    this.#loopToolbar?.recordFrame(render);
+  }
+
+  /** Draw — or, behind a blocking modal, only keep the layout sized. */
+  #paint(time: number): void {
+    if (this.loop.suspended) this.resizeLayout();
+    else this.draw(time);
+  }
+
+  /**
+   * Stop the frame loop and repaint once (the `?paused=1` test hook). Unlike
+   * the user pause, no further frames run.
+   */
+  pause(): void {
+    this.loop.stop();
+    this.#paint(0);
   }
 }

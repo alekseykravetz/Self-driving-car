@@ -183,7 +183,8 @@ Self-driving-car/
 │   │   ├── segmentRenderer.ts
 │   │   ├── polygonRenderer.ts
 │   │   ├── envelopeRenderer.ts
-│   │   └── heatmapRenderer.ts  # Viewport-culled congestion heatmap overlay (blue→red)
+│   │   ├── heatmapRenderer.ts  # Viewport-culled congestion heatmap overlay (blue→red)
+│   │   └── frameLoop.ts        # The one requestAnimationFrame loop (idempotent start, error containment)
 │   │
 │   ├── neural-network/
 │   │   ├── network.ts          # Feedforward network, mutation, crossover

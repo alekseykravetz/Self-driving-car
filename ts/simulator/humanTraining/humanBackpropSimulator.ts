@@ -6,7 +6,7 @@ import {
   driveKeyBindings,
   visualizerDensityBinding,
 } from '../../input/simulatorShortcuts.js';
-import type { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
+import { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
 import { StoreManager } from '../../store/storeManager.js';
 import { loadWorldOrEmpty } from '../../world/loader/loadWorld.js';
 import { Point } from '../../math/primitives/point.js';
@@ -44,8 +44,9 @@ import { downloadCarFiles } from '../training/genetics/storageManager.js';
 import { readJson, remove, writeString } from '../../storage/localStore.js';
 import { pxPerFrameToKmh } from '../../math/worldUnits.js';
 import type { IWorld } from '../../world/types.js';
-import type { HumanTrainingPanelElement } from '../../ui/organisms/humanTrainingPanel.js';
-import type { HumanTrainingConfigModalElement } from '../../ui/organisms/humanTrainingConfigModal.js';
+import { HumanTrainingPanelElement } from '../../ui/organisms/humanTrainingPanel.js';
+import { HumanTrainingConfigModalElement } from '../../ui/organisms/humanTrainingConfigModal.js';
+import { optionalElement, requireElement } from '../../ui/atoms/dom.js';
 import { AccuracyTracker } from './accuracyTracker.js';
 import { BrainAutoSave, HUMAN_TRAINED_CAR_KEY } from './brainAutoSave.js';
 
@@ -87,11 +88,6 @@ export class HumanBackpropSimulator extends SimulatorShell {
   #brainInspectorCounter = 0;
   #BRAIN_INSPECTOR_INTERVAL = 10;
 
-  // Suspend update()/draw() while the config modal is open, so brain training,
-  // canvas/camera redraw, and the periodic brain-inspector innerHTML rebuild
-  // don't run behind it (see TrainingSimulator's #modalOpen for the same fix).
-  #modalOpen = false;
-
   constructor(
     gameCanvas: HTMLCanvasElement,
     networkCanvas: HTMLCanvasElement,
@@ -108,12 +104,14 @@ export class HumanBackpropSimulator extends SimulatorShell {
       new URLSearchParams(window.location.search).get('mode') === 'simple'
         ? 'simple'
         : 'world';
-    this.#panel = document.querySelector(
+    this.#panel = requireElement(
       'human-training-panel',
-    ) as HumanTrainingPanelElement;
-    this.#configModal = document.querySelector(
+      HumanTrainingPanelElement,
+    );
+    this.#configModal = requireElement(
       'human-training-config-modal',
-    ) as HumanTrainingConfigModalElement;
+      HumanTrainingConfigModalElement,
+    );
 
     this.#panel.setMode(this.#mode);
     this.#initMode();
@@ -210,12 +208,15 @@ export class HumanBackpropSimulator extends SimulatorShell {
     } else {
       defaults = this.#defaultCarInfo();
     }
-    this.#modalOpen = true;
+    // Hold update()/draw() while the config modal is open, so brain training,
+    // canvas/camera redraw, and the periodic brain-inspector rebuild don't run
+    // behind it.
+    this.setModalOpen(true);
     this.#configModal.open({
       defaults,
       lockedToSavedBrain: false,
       onStart: (result) => {
-        this.#modalOpen = false;
+        this.setModalOpen(false);
         // "New brain" always starts from random weights; entry reuses the saved
         // brain when its topology matches the chosen config.
         if (context === 'new-brain') {
@@ -226,7 +227,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
         }
       },
       onCancel: () => {
-        this.#modalOpen = false;
+        this.setModalOpen(false);
         this.#onConfigCancel(context);
       },
     });
@@ -283,7 +284,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
     this.#panel.setSaveState(false);
 
     this.#snapCameraToStart();
-    this.animationLoopToolbar.setPaused(false);
+    this.setPaused(false);
   }
 
   #onConfigCancel(context: 'entry' | 'new-brain'): void {
@@ -368,10 +369,6 @@ export class HumanBackpropSimulator extends SimulatorShell {
     if (this.camera) {
       this.camera.simpleMove(this.getStartInfo());
     }
-  }
-
-  protected override isPaused(): boolean {
-    return this.#modalOpen || super.isPaused();
   }
 
   protected update(): void {
@@ -486,10 +483,9 @@ export class HumanBackpropSimulator extends SimulatorShell {
 
   protected draw(time: number): void {
     // Size the canvas layout first so the game canvas has a valid width even
-    // before the car/world are ready or while the config modal is open on an
-    // idle/paused first load (must run before the #modalOpen early-return).
+    // before the car/world are ready. (While the config modal is open the
+    // shell sizes the layout itself and does not call draw().)
     this.resizeLayout();
-    if (this.#modalOpen) return;
 
     if (!this.#car || !this.world || !this.viewport || !this.roadBorders)
       return;
@@ -654,16 +650,17 @@ export class HumanBackpropSimulator extends SimulatorShell {
   #initPauseToggleClicks(): void {
     const toggle = (e: MouseEvent) => {
       if (e.button !== 0) return;
-      this.animationLoopToolbar.togglePause();
+      this.togglePause();
     };
     this.gameCanvas.addEventListener('click', toggle);
     this.cameraCanvas.addEventListener('click', toggle);
   }
 
   #initKeyboardManager(): void {
-    const toolbar = document.querySelector(
+    const toolbar = optionalElement(
       'shortcuts-toolbar',
-    ) as ShortcutsToolbarElement | null;
+      ShortcutsToolbarElement,
+    );
     if (!toolbar) return;
     this.#keyboardManager = new KeyboardManager(toolbar);
     this.#keyboardManager.setBindings([

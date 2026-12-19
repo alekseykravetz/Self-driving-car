@@ -141,7 +141,7 @@ describe('complexity: per-import routines stay near-linear', () => {
     const { ratio } = growth((graph) => {
       // One light, so the crossroad scan (skipped when there are none) runs.
       const light = new Light(new Point(0, 0), new Point(0, 1), 50);
-      new TrafficManager(graph, [light]).syncControlCenters(graph.hash());
+      new TrafficManager(graph, [light]).syncControlCenters(1);
     });
     expect(ratio).toBeLessThanOrEqual(MAX_GROWTH);
   });

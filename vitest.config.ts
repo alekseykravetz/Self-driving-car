@@ -17,10 +17,10 @@ export default defineConfig({
       // Floors, re-measured on 2026-12-19 over ALL of ts/ (57.2 / 46.8 /
       // 55.5 / 57.5). Raise them when coverage rises; never lower them.
       thresholds: {
-        statements: 56,
-        branches: 46,
-        functions: 55,
-        lines: 56,
+        statements: 59,
+        branches: 50,
+        functions: 58,
+        lines: 59,
       },
     },
   },

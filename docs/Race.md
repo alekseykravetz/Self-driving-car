@@ -222,8 +222,9 @@ Cars bounce off corridor walls instead of stopping — this keeps the race going
 
 ## Animation Loop
 
-RaceSimulator inherits the shell's render-throttled `requestAnimationFrame` loop
-(`SimulatorShell.animate(time)`). Physics (car updates, progress tracking,
+RaceSimulator inherits the shell's render-throttled frame loop
+(`SimulatorShell.animate(time)`, which starts the shell's `FrameLoop`). The race
+page declares no `<animation-loop-toolbar>`; the shell runs without one. Physics (car updates, progress tracking,
 viewport offset) happens in `update()`, called every frame. Rendering (world
 draw, camera render, mini-map) happens in `draw(_time)`, called once per
 `renderInterval` frames (default: every frame).

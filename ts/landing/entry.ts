@@ -1,13 +1,14 @@
+// Page-wide atoms: <app-icon> is used in markup everywhere, and the tooltip
+// installs one document-level listener.
 import '../ui/atoms/appIcon.js';
 import '../ui/atoms/tooltip.js';
-import '../car/config.js';
-import '../car/loader/carLoader.js';
-import '../world/loader/worldLoader.js';
-import '../store/types.js';
-import '../store/storeManager.js';
-import '../ui/organisms/storePanelTemplate.js';
+// <store-panel> is declared in index.html and drives itself; no code here
+// calls it, so this import is what registers it. (<preview-simulator> loads
+// through landingPreview.ts, which uses it.)
 import '../ui/organisms/storePanel.js';
-import '../ui/organisms/previewSimulator.js';
+import { bootPage } from '../ui/atoms/bootPage.js';
 import { initLandingPreview } from './landingPreview.js';
 
-initLandingPreview();
+void bootPage(() => {
+  initLandingPreview();
+});

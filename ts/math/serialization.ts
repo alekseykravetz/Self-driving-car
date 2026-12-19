@@ -27,7 +27,21 @@ export function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+/** The saved form of a point: its 2D position and nothing else. */
+export interface XY {
+  x: number;
+  y: number;
+}
+
 /** An object with finite numeric `x` and `y`. */
-export function isXY(value: unknown): value is { x: number; y: number } {
+export function isXY(value: unknown): value is XY {
   return isRecord(value) && isFiniteNumber(value.x) && isFiniteNumber(value.y);
+}
+
+/**
+ * What a save writes for a point. Explicit so that a field added to `Point`
+ * (or its `z` / `intersection` scratch fields) never reaches a saved file.
+ */
+export function toXY(point: XY): XY {
+  return { x: point.x, y: point.y };
 }
