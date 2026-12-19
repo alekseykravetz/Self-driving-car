@@ -854,6 +854,8 @@ Each item is independently shippable and written to be handed to the planner. Or
 
 ### Enforcement to add (do these before the structural work — they make it safe)
 
+**Status (2026-12-19):** items 9–17 are applied on branch `architecture-enforcement`; `npm run check` passes. Notes: item 13 landed as a local ESLint rule over `scripts/layers.mjs` with one tolerated upward import (`ui/organisms/previewSimulator.ts` → `landing/`); item 14's HTML rule restricts HTML-string sinks to `ts/ui/**` (the escaping `html` tag of F1 is still to do); item 15 freezes 102 multi-file selectors and 46 raw font declarations in a baseline; item 16 marks `Graph.getShortestPath` as a known quadratic (`it.fails`); item 17 re-measured coverage over all of `ts/` at 57 / 47 / 56 / 58 %.
+
 | #   | Item                                                                                                     | Size | Finding    |
 | --- | -------------------------------------------------------------------------------------------------------- | ---- | ---------- |
 | 9   | Blocking `tests/e2e/` job: boot smoke for six pages plus the existing functional specs                   | M    | K1, B1     |

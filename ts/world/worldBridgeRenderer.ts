@@ -1,4 +1,4 @@
-import { Envelope } from '../math/primitives/envelope.js';
+import type { Envelope } from '../math/primitives/envelope.js';
 import { scale, perpendicular, lerp2D } from '../math/utils.js';
 import { LANE_WIDTH_PX } from '../math/worldUnits.js';
 import type { VisibleWorldRect } from '../math/primitives/rect.js';

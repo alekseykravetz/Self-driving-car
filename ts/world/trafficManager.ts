@@ -1,6 +1,6 @@
 import { Point } from '../math/primitives/point.js';
-import { Graph } from '../math/graph/graph.js';
-import { Marking } from './markings/marking.js';
+import type { Graph } from '../math/graph/graph.js';
+import type { Marking } from './markings/marking.js';
 import type { LightState } from './markings/light.js';
 import { Light } from './markings/light.js';
 import { getNearestPoint } from '../math/utils.js';

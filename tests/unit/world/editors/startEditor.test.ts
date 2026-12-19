@@ -22,7 +22,7 @@ function createMockWorld() {
   return {
     graph: { segments: [] },
     roadWidth: 100,
-    laneGuides: [],
+    laneGuides: [] as { p1: Point; p2: Point }[],
     markings: [],
   };
 }

@@ -1,7 +1,7 @@
 import { MarkingEditor } from './markingEditor.js';
-import { World } from '../world.js';
+import type { World } from '../world.js';
 import type { EditorViewport } from '../types.js';
-import { Point } from '../../math/primitives/point.js';
+import type { Point } from '../../math/primitives/point.js';
 import { Target } from '../markings/target.js';
 
 export class TargetEditor extends MarkingEditor {
@@ -20,7 +20,7 @@ export class TargetEditor extends MarkingEditor {
    * @param directionVector The orientation vector (along the road).
    * @returns A new Target instance.
    */
-  createMarking(center: Point, directionVector: Point): Target {
+  override createMarking(center: Point, directionVector: Point): Target {
     return new Target(
       center,
       directionVector,

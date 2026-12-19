@@ -1,5 +1,5 @@
-import { Point } from '../math/primitives/point.js';
-import { Segment } from '../math/primitives/segment.js';
+import type { Point } from '../math/primitives/point.js';
+import type { Segment } from '../math/primitives/segment.js';
 
 /** One oriented piece of a street walk (start → end along the walk). */
 export interface WalkPiece {

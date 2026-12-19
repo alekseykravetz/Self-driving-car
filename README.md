@@ -76,6 +76,8 @@ Open [http://localhost:9090](http://localhost:9090) in your browser to see the l
 | `npm run test:changed`       | Run tests for changed files only (alias for test:fast)                                     |
 | `npm run test:dev`           | Watch mode with verbose output for changed files                                           |
 | `npm run test:coverage`      | Run tests with coverage report (output in `coverage/`)                                     |
+| `npm run check`              | Full pre-PR gate: format, lint, type-checks, repo invariants, unit and browser tests       |
+| `npm run test:e2e`           | Fresh build + Playwright boot smoke and flow tests                                         |
 | `npm run test:visual`        | Run Playwright visual regression tests                                                     |
 | `npm run test:visual:update` | Update Playwright visual baselines                                                         |
 | `npm run publish:site`       | Deploy via here.now (`scripts/publish-site.sh`); compiles `ts/` fresh into the staged site |
@@ -428,13 +430,13 @@ Detailed technical documentation is maintained in the `docs/` directory:
 1. Write all logic in TypeScript (`ts/` directory)
 2. Write/update unit tests in `tests/unit/` mirroring the `ts/` structure; use helpers from `tests/helpers/`
 3. Run `npm test` to verify all tests pass (or `npm run test:fast` for changed files)
-4. Run `npm run test:coverage` to check coverage thresholds (58% statements, 55% branches, 68% functions)
+4. Run `npm run test:coverage` to check coverage thresholds (56% statements, 46% branches, 55% functions, measured over all of `ts/`)
 5. Run `npm run fix:all` (format + lint) before committing
 6. For UI changes, add/update visual regression tests in `tests/visual/` and run `npm run test:visual`
 7. Test changes visually in the relevant simulator HTML page
 8. Update documentation in `docs/` for any significant changes
 9. Do not introduce bundlers or runtime dependencies
-10. CI runs on push/PR to `main`/`master`/`develop` with lint, typecheck, unit tests (Node 18/20/22), and visual tests
+10. CI runs on push/PR to `main`/`master`/`develop` with lint, typecheck, repo checks, unit tests (Node 20/22), blocking browser smoke tests, and advisory visual tests
 
 ---
 

@@ -1,4 +1,4 @@
-import { Point } from './primitives/point.js';
+import type { Point } from './primitives/point.js';
 import { angle } from './utils.js';
 
 /**

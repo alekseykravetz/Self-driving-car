@@ -59,7 +59,7 @@ export class ScaleIndicator {
     this.update(canvasWidth, canvasHeight);
   }
 
-  update(viewportWidth?: number, viewportHeight?: number): void {
+  update(_viewportWidth?: number, viewportHeight?: number): void {
     if (viewportHeight !== undefined) {
       this.#canvasHeight = viewportHeight;
     }

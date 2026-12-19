@@ -1,4 +1,4 @@
-import { Polygon } from '../math/primitives/polygon.js';
+import type { Polygon } from '../math/primitives/polygon.js';
 
 export interface PolygonDrawOptions {
   stroke?: string;

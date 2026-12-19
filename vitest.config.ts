@@ -6,35 +6,22 @@ export default defineConfig({
 
   test: {
     include: ['tests/**/*.test.ts'],
-    exclude: ['tests/visual/**', 'node_modules/**'],
+    exclude: ['tests/visual/**', 'tests/e2e/**', 'node_modules/**'],
+    pool: 'forks',
     coverage: {
       provider: 'v8',
+      // Measure every source module, including ones no test imports — without
+      // `include`, untested files are silently left out of the percentage.
+      include: ['ts/**/*.ts'],
       exclude: ['ts/**/*.d.ts'],
+      // Floors, re-measured on 2026-12-19 over ALL of ts/ (57.2 / 46.8 /
+      // 55.5 / 57.5). Raise them when coverage rises; never lower them.
       thresholds: {
-        statements: 58,
-        branches: 55,
-        functions: 68,
-        lines: 58,
+        statements: 56,
+        branches: 46,
+        functions: 55,
+        lines: 56,
       },
-    },
-
-    // Use forks pool with multiple workers
-    pool: 'forks',
-    // Vitest 4: pool options are top-level test options
-    forks: {
-      // Multiple forks for parallel execution
-      singleFork: false,
-      // Don't isolate forks (saves ~10% overhead)
-      isolate: false,
-    },
-    threads: {
-      singleThread: false,
-      isolate: false,
-    },
-
-    // File change detection for --changed flag
-    watch: {
-      exclude: ['node_modules/**', 'js/**', 'coverage/**'],
     },
   },
 });

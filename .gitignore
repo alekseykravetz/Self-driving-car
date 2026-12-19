@@ -12,7 +12,7 @@ playwright-report/
 .playwright-mcp/
 
 # Compiled TS output — source of truth is ts/, rebuilt via `npm run rebuild`.
-# Publishing uses scripts/publish-site.sh which stages js/ from the local build.
+# Publishing (scripts/publish-site.sh) compiles ts/ fresh; it never ships this folder.
 js/
 
 # Storybook

@@ -12,7 +12,7 @@
  * the linear scan (the grid just narrows the set of polygons that can).
  */
 import { Polygon } from '../../math/primitives/polygon.js';
-import { Segment } from '../../math/primitives/segment.js';
+import type { Segment } from '../../math/primitives/segment.js';
 import { average } from '../../math/utils.js';
 import { OwnerGrid } from './ownerGrid.js';
 

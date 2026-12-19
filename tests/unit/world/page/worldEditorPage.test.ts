@@ -614,8 +614,8 @@ function makePersistence(
       const w = world as World;
       fake.saved.push({
         pointCount: w.graph.points.length,
-        zoom: w.zoom,
-        offset: { x: w.offset.x, y: w.offset.y },
+        zoom: w.zoom!,
+        offset: { x: w.offset!.x, y: w.offset!.y },
       });
       return opts.saveResult ?? true;
     },

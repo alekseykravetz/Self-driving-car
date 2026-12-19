@@ -1,8 +1,8 @@
 import { Point } from '../../math/primitives/point.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { Envelope } from '../../math/primitives/envelope.js';
-import { Polygon } from '../../math/primitives/polygon.js';
-import { Graph } from '../../math/graph/graph.js';
+import type { Polygon } from '../../math/primitives/polygon.js';
+import type { Graph } from '../../math/graph/graph.js';
 import {
   translate,
   angle,

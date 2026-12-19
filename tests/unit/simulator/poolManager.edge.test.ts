@@ -5,6 +5,7 @@ import {
   applyPoolToCars,
 } from '../../../ts/simulator/training/genetics/poolManager.js';
 import { NeuralNetwork } from '../../../ts/neural-network/network.js';
+import type { Car } from '../../../ts/car/car.js';
 
 interface MockCar {
   brain?: unknown;
@@ -14,14 +15,16 @@ interface MockCar {
 
 function makeMockCar(
   overrides: Partial<MockCar> & { brain?: unknown; type?: string },
-): MockCar {
+): Car {
   const brain =
     'brain' in overrides ? overrides.brain : new NeuralNetwork([6, 6, 4]);
-  return {
+  const mock: MockCar = {
     brain,
     type: overrides.type ?? 'AI',
     name: overrides.name ?? 'test',
   };
+  // Partial mock: the pool helpers only read `brain` / `type` (and `name`).
+  return mock as unknown as Car;
 }
 
 function makePoolEntry(brain: NeuralNetwork) {

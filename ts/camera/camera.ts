@@ -1,18 +1,18 @@
 /**
  * Represents a camera in a 2D/3D environment, handling projection and rendering.
  */
-import {
+import type {
   ICameraPoint,
   IColoredPolygon,
   ICameraRenderOptions,
 } from './types.js';
 import type { Car } from '../car/car.js';
 import { Point } from '../math/primitives/point.js';
-import { Segment } from '../math/primitives/segment.js';
+import type { Segment } from '../math/primitives/segment.js';
 import { Polygon } from '../math/primitives/polygon.js';
 
 import type { IWorld } from '../world/types.js';
-import { Corridor } from '../world/corridor.js';
+import type { Corridor } from '../world/corridor.js';
 import {
   FLAT_ROOF_FILL,
   FLAT_ROOF_WALL_FILL,

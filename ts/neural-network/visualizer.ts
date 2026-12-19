@@ -21,7 +21,7 @@
  *    an always-on colour legend.
  */
 
-import { NeuralNetwork } from './network.js';
+import type { NeuralNetwork } from './network.js';
 import { lerp } from '../math/utils.js';
 import type {
   ArrowDir,

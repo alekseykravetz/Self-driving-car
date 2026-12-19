@@ -1,4 +1,4 @@
-import { Graph } from '../math/graph/graph.js';
+import type { Graph } from '../math/graph/graph.js';
 import { lerp2D } from '../math/utils.js';
 import { buildConnectedComponents, orderSegmentWalk } from './streetWalk.js';
 

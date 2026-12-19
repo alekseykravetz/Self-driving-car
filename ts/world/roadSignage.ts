@@ -1,12 +1,9 @@
-import { Graph } from '../math/graph/graph.js';
-import { Point } from '../math/primitives/point.js';
-import { Segment } from '../math/primitives/segment.js';
+import type { Graph } from '../math/graph/graph.js';
+import type { Point } from '../math/primitives/point.js';
+import type { Segment } from '../math/primitives/segment.js';
 import { add, subtract, scale, normalize, lerp2D } from '../math/utils.js';
-import {
-  WalkPiece,
-  buildConnectedComponents,
-  orderSegmentWalk,
-} from './streetWalk.js';
+import type { WalkPiece } from './streetWalk.js';
+import { buildConnectedComponents, orderSegmentWalk } from './streetWalk.js';
 import { HIGHWAY_TIER_RANK } from './roadTiers.js';
 import { getSignageLanguage } from './signageLanguage.js';
 

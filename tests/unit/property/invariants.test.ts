@@ -3,6 +3,7 @@ import { setupImageMock } from '../../helpers/setupImageMock.js';
 setupImageMock();
 
 import { Car } from '../../../ts/car/car.js';
+import type { Controls } from '../../../ts/car/controls/controls.js';
 import { Sensor } from '../../../ts/car/sensors/sensor.js';
 import { Graph } from '../../../ts/math/graph/graph.js';
 import { Point } from '../../../ts/math/primitives/point.js';
@@ -70,8 +71,8 @@ describe('Car invariants (property-based)', () => {
       });
       for (let i = 0; i < 20; i++) {
         car.controls.forward = rand() > 0.3;
-        car.controls.left = rand() > 0.6;
-        car.controls.right = rand() > 0.6;
+        (car.controls as Controls).left = rand() > 0.6;
+        (car.controls as Controls).right = rand() > 0.6;
         car.update([], [], []);
         const poly = new Polygon(car.polygon);
         expect(poly.containsPoint(new Point(car.x, car.y))).toBe(true);

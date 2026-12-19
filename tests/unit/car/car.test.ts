@@ -11,6 +11,16 @@ import { NeuralNetwork } from '../../../ts/neural-network/network.js';
 import { makeKnownNetwork } from '../../helpers/makeKnownNetwork.js';
 import { DEFAULT_CAR_CONFIG } from '../../../ts/car/config.js';
 import type { Point } from '../../../ts/math/primitives/point.js';
+import type { Controls } from '../../../ts/car/controls/controls.js';
+
+/**
+ * `Car.controls` is typed as the `CarControls` union (keyboard / phone /
+ * camera). Cars built from a `controlType` always get the keyboard-style
+ * `Controls`, the only member with `left` / `right` / `frozen`.
+ */
+function controlsOf(car: Car): Controls {
+  return car.controls as Controls;
+}
 
 function makeCarInfo(overrides: Partial<CarInfo> = {}): CarInfo {
   return {
@@ -302,25 +312,25 @@ describe('setAutopilot / learningFromHuman', () => {
   it('setAutopilot(true) freezes controls on AI car', () => {
     const car = new Car({ x: 0, y: 0, controlType: 'AI' });
     car.setAutopilot(true);
-    expect(car.controls.frozen).toBe(true);
+    expect(controlsOf(car).frozen).toBe(true);
   });
 
   it('setAutopilot(true) works on DUMMY (Controls instance)', () => {
     const car = new Car(defaultOpts);
     car.setAutopilot(true);
-    expect(car.controls.frozen).toBe(true);
+    expect(controlsOf(car).frozen).toBe(true);
   });
 
   it('setAutopilot(false) clears controls', () => {
     const car = new Car({ x: 0, y: 0, controlType: 'AI' });
     car.controls.forward = true;
-    car.controls.left = true;
+    controlsOf(car).left = true;
     car.setAutopilot(false);
     expect(car.controls.forward).toBe(false);
-    expect(car.controls.left).toBe(false);
-    expect(car.controls.right).toBe(false);
+    expect(controlsOf(car).left).toBe(false);
+    expect(controlsOf(car).right).toBe(false);
     expect(car.controls.reverse).toBe(false);
-    expect(car.controls.frozen).toBe(false);
+    expect(controlsOf(car).frozen).toBe(false);
   });
 
   it('autopilot getter returns correct value', () => {
@@ -475,14 +485,14 @@ describe('Steering', () => {
   it('Zero speed does not change angle', () => {
     const car = new Car(defaultOpts);
     car.controls.forward = false;
-    car.controls.left = true;
+    controlsOf(car).left = true;
     car.update([], [], []);
     expect(car.angle).toBe(0);
   });
 
   it('Forward + left increases angle', () => {
     const car = new Car(defaultOpts);
-    car.controls.left = true;
+    controlsOf(car).left = true;
     car.update([], [], []);
     const angleBefore = car.angle;
     car.update([], [], []);
@@ -491,7 +501,7 @@ describe('Steering', () => {
 
   it('Forward + right decreases angle', () => {
     const car = new Car(defaultOpts);
-    car.controls.right = true;
+    controlsOf(car).right = true;
     car.update([], [], []);
     const angleBefore = car.angle;
     car.update([], [], []);
@@ -638,13 +648,13 @@ describe('Car edge cases', () => {
   it('setAutopilot on then off clears controls and unfreezes', () => {
     const car = new Car({ x: 0, y: 0, controlType: 'AI' });
     car.setAutopilot(true);
-    expect(car.controls.frozen).toBe(true);
+    expect(controlsOf(car).frozen).toBe(true);
     car.setAutopilot(false);
     expect(car.controls.forward).toBe(false);
-    expect(car.controls.left).toBe(false);
-    expect(car.controls.right).toBe(false);
+    expect(controlsOf(car).left).toBe(false);
+    expect(controlsOf(car).right).toBe(false);
     expect(car.controls.reverse).toBe(false);
-    expect(car.controls.frozen).toBe(false);
+    expect(controlsOf(car).frozen).toBe(false);
   });
 
   it('multiple setCallbacks calls only fire latest', () => {

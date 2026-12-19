@@ -1,7 +1,7 @@
 import { MarkingEditor } from './markingEditor.js';
-import { World } from '../world.js';
+import type { World } from '../world.js';
 import type { EditorViewport } from '../types.js';
-import { Point } from '../../math/primitives/point.js';
+import type { Point } from '../../math/primitives/point.js';
 import { Parking } from '../markings/parking.js';
 
 export class ParkingEditor extends MarkingEditor {
@@ -20,7 +20,7 @@ export class ParkingEditor extends MarkingEditor {
    * @param directionVector The orientation vector (usually perpendicular to road direction).
    * @returns A new Parking instance.
    */
-  createMarking(center: Point, directionVector: Point): Parking {
+  override createMarking(center: Point, directionVector: Point): Parking {
     return new Parking(
       center,
       directionVector,

@@ -2,7 +2,7 @@ import { Point } from '../../math/primitives/point.js';
 import { Polygon } from '../../math/primitives/polygon.js';
 import { average, getFake3dPoint } from '../../math/utils.js';
 import { drawPolygon } from '../../rendering/polygonRenderer.js';
-import { BuildingFootprint, BuildingDrawOptions } from '../types.js';
+import type { BuildingFootprint, BuildingDrawOptions } from '../types.js';
 
 /** Fraction of building height used for the wall/ceiling top (roof peak uses full height). */
 const BUILDING_CEILING_HEIGHT_RATIO = 0.6;

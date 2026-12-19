@@ -12,6 +12,7 @@ import { setupImageMock } from '../../../helpers/setupImageMock.js';
 import { mockCanvas2D } from '../../../helpers/mockCanvas2D.js';
 import { CarRenderer } from '../../../../ts/car/rendering/carRenderer.js';
 import type { CarDrawData } from '../../../../ts/car/rendering/carRenderer.js';
+import { Point } from '../../../../ts/math/primitives/point.js';
 
 // Mock Image before any CarRenderer code runs
 setupImageMock();
@@ -20,8 +21,7 @@ setupImageMock();
 if (!globalThis.document) {
   (globalThis as Record<string, unknown>).document = {} as Document;
 }
-const doc = globalThis.document as Record<string, unknown>;
-doc.createElement = ((tag: string) => {
+globalThis.document.createElement = ((tag: string) => {
   if (tag === 'canvas') {
     const mock = mockCanvas2D();
     return {
@@ -36,10 +36,10 @@ doc.createElement = ((tag: string) => {
 function makeDrawData(overrides: Partial<CarDrawData> = {}): CarDrawData {
   return {
     polygon: [
-      { x: 0, y: 0 },
-      { x: 10, y: 0 },
-      { x: 10, y: 10 },
-      { x: 0, y: 10 },
+      new Point(0, 0),
+      new Point(10, 0),
+      new Point(10, 10),
+      new Point(0, 10),
     ],
     damaged: false,
     color: 'red',
@@ -104,12 +104,7 @@ describe('CarRenderer', () => {
   it('draw() renders sensor rays from plain draw data when showSensor is set', () => {
     const sensor = {
       stateAware: false,
-      rays: [
-        [
-          { x: 50, y: 50 },
-          { x: 50, y: -150 },
-        ],
-      ],
+      rays: [[new Point(50, 50), new Point(50, -150)]],
       readings: [{ x: 50, y: -40 }],
       sensorReadings: [null],
     };
@@ -136,12 +131,7 @@ describe('CarRenderer', () => {
   it('draw() skips the sensor unless showSensor is set', () => {
     const sensor = {
       stateAware: false,
-      rays: [
-        [
-          { x: 50, y: 50 },
-          { x: 50, y: -150 },
-        ],
-      ],
+      rays: [[new Point(50, 50), new Point(50, -150)]],
       readings: [{ x: 50, y: -40 }],
       sensorReadings: [null],
     };

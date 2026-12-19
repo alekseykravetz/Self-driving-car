@@ -96,7 +96,7 @@ describe('GraphEditor', () => {
       editor.bindKeyboard(km);
       editor.enable();
       expect(km.pushBindings).toHaveBeenCalledTimes(1);
-      const bindings = km.pushBindings.mock.calls[0][0];
+      const bindings = vi.mocked(km.pushBindings).mock.calls[0][0];
       expect(Array.isArray(bindings)).toBe(true);
       expect(bindings.length).toBeGreaterThan(0);
     });
@@ -178,7 +178,7 @@ describe('GraphEditor', () => {
       const km = createMockKeyboardManager();
       editor.bindKeyboard(km);
       editor.enable();
-      const bindings = km.pushBindings.mock.calls[0][0];
+      const bindings = vi.mocked(km.pushBindings).mock.calls[0][0];
 
       const ids = bindings.map((b: { id: string }) => b.id);
       expect(ids).toContain('keyS');
@@ -197,14 +197,14 @@ describe('GraphEditor', () => {
       expect(momentaries.length).toBe(3);
       expect(toggles.length).toBe(2);
 
-      const sBinding = bindings.find((b: { id: string }) => b.id === 'keyS');
+      const sBinding = bindings.find((b: { id: string }) => b.id === 'keyS')!;
       expect(sBinding.key).toBe('s');
-      expect(sBinding.handler.onKeyDown).toBeTypeOf('function');
+      expect(sBinding.handler!.onKeyDown).toBeTypeOf('function');
 
-      const oBinding = bindings.find((b: { id: string }) => b.id === 'keyO');
+      const oBinding = bindings.find((b: { id: string }) => b.id === 'keyO')!;
       expect(oBinding.key).toBe('o');
-      expect(oBinding.toggle.onActivate).toBeTypeOf('function');
-      expect(oBinding.toggle.onDeactivate).toBeTypeOf('function');
+      expect(oBinding.toggle!.onActivate).toBeTypeOf('function');
+      expect(oBinding.toggle!.onDeactivate).toBeTypeOf('function');
     });
   });
 

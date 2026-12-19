@@ -4,8 +4,8 @@
  * cell — x runs 0..1 across the road, y runs 0..1 along the road (travel
  * direction). Strokes are rendered as thin flat quads via {@link segmentToFlatQuad}.
  */
-import { Point } from '../math/primitives/point.js';
-import { Polygon } from '../math/primitives/polygon.js';
+import type { Point } from '../math/primitives/point.js';
+import type { Polygon } from '../math/primitives/polygon.js';
 import { normalize, perpendicular, add, scale } from '../math/utils.js';
 import { segmentToFlatQuad } from './extrusion.js';
 

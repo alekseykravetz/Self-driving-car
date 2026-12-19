@@ -1,4 +1,4 @@
-import { HeatmapGrid } from '../math/heatmapGrid.js';
+import type { HeatmapGrid } from '../math/heatmapGrid.js';
 import type { VisibleWorldRect } from '../math/primitives/rect.js';
 
 export type { VisibleWorldRect } from '../math/primitives/rect.js';

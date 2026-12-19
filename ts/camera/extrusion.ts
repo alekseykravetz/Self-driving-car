@@ -14,7 +14,7 @@ import {
   normalize,
   perpendicular,
 } from '../math/utils.js';
-import { IColoredPolygon } from './types.js';
+import type { IColoredPolygon } from './types.js';
 
 export function movePointsInward(
   p1: Point,

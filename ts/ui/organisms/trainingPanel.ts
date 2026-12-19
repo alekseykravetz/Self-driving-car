@@ -1,6 +1,6 @@
 import { TRAINING_PANEL_TEMPLATE } from './trainingPanelTemplate.js';
 import type { CarInfo } from '../../car/car.js';
-import { Car } from '../../car/car.js';
+import type { Car } from '../../car/car.js';
 import { StoreManager } from '../../store/storeManager.js';
 import {
   createCarsForTraining,

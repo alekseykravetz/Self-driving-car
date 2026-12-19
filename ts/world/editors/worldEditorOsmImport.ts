@@ -1,9 +1,10 @@
-import { World } from '../world.js';
+import type { World } from '../world.js';
 import type { EditorViewport } from '../types.js';
-import { Point } from '../../math/primitives/point.js';
+import type { Point } from '../../math/primitives/point.js';
 import { Polygon } from '../../math/primitives/polygon.js';
-import { Segment } from '../../math/primitives/segment.js';
-import { Osm, OsmData } from '../../math/osm-importer/osm.js';
+import type { Segment } from '../../math/primitives/segment.js';
+import type { OsmData } from '../../math/osm-importer/osm.js';
+import { Osm } from '../../math/osm-importer/osm.js';
 import { Building } from '../items/building.js';
 import { Light } from '../markings/light.js';
 import { Crossing } from '../markings/crossing.js';

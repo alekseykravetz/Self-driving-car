@@ -1,7 +1,7 @@
 import { MarkingEditor } from './markingEditor.js';
-import { World } from '../world.js';
+import type { World } from '../world.js';
 import type { EditorViewport } from '../types.js';
-import { Point } from '../../math/primitives/point.js';
+import type { Point } from '../../math/primitives/point.js';
 import { Light, type LightState } from '../markings/light.js';
 
 /** Override states cycled on left-click. After 'red', the light releases back to regular cycling. */
@@ -84,7 +84,7 @@ export class LightEditor extends MarkingEditor {
    * @param directionVector The orientation vector (along the road).
    * @returns A new Light instance.
    */
-  createMarking(center: Point, directionVector: Point): Light {
+  override createMarking(center: Point, directionVector: Point): Light {
     return new Light(center, directionVector, this.world.roadWidth / 2);
   }
 }

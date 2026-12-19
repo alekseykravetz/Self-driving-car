@@ -1,4 +1,4 @@
-import { Point } from './point.js';
+import type { Point } from './point.js';
 import {
   distance,
   normalize,

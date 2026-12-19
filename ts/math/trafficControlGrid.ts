@@ -7,7 +7,7 @@
  * frame — while the per-light `state` is read live at query time through the
  * `getState` accessor so the grid stays valid as lights cycle green/yellow/red.
  */
-import { Point } from './primitives/point.js';
+import type { Point } from './primitives/point.js';
 
 /**
  * A traffic-control polygon plus a live state accessor. Stored in the grid;

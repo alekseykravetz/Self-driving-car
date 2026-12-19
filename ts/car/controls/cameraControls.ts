@@ -1,5 +1,5 @@
 import { MarkerDetector, type Marker } from './markerDetector.js';
-import { Point } from '../../math/primitives/point.js';
+import type { Point } from '../../math/primitives/point.js';
 import { average, distance } from '../../math/utils.js';
 
 const VIDEO_DOWNSCALE_FACTOR = 4;

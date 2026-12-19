@@ -3,16 +3,16 @@
  * road-frontage guides derived from a chunked polygon union, then de-overlaps
  * footprints using a spatial grid so large maps stay responsive.
  */
-import { Graph } from '../../math/graph/graph.js';
+import type { Graph } from '../../math/graph/graph.js';
 import { Envelope } from '../../math/primitives/envelope.js';
-import { Polygon } from '../../math/primitives/polygon.js';
+import type { Polygon } from '../../math/primitives/polygon.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { Building } from '../items/building.js';
 import { add, scale } from '../../math/utils.js';
 import { drainGenerator } from './generationProgress.js';
 import { OwnerGrid } from './ownerGrid.js';
 import { polygonAABB, remapGen, unionGen } from './chunkedUnion.js';
-import { getSegmentEnvelopeGeometry } from './worldGenerator.js';
+import { getSegmentEnvelopeGeometry } from './segmentEnvelopeGeometry.js';
 
 interface BuildingGeneratable {
   graph: Graph;

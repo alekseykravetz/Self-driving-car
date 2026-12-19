@@ -1,4 +1,4 @@
-import { Point } from '../../math/primitives/point.js';
+import type { Point } from '../../math/primitives/point.js';
 import { lerp } from '../../math/utils.js';
 import { nearestEdgeOffset } from '../../math/collision.js';
 import type { TrafficControlState } from '../../math/trafficControlGrid.js';

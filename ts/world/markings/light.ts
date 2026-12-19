@@ -1,5 +1,5 @@
 import { Marking } from './marking.js';
-import { Point } from '../../math/primitives/point.js';
+import type { Point } from '../../math/primitives/point.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { perpendicular, scale, add, lerp2D } from '../../math/utils.js';
 import { drawSegment } from '../../rendering/segmentRenderer.js';
@@ -11,7 +11,7 @@ export class Light extends Marking {
   public state: LightState = 'off';
   #overridden: boolean = false;
   border: Segment;
-  readonly type: string = 'light';
+  override readonly type: string = 'light';
 
   get overridden(): boolean {
     return this.#overridden;
@@ -47,7 +47,7 @@ export class Light extends Marking {
    * Draws the traffic light onto the canvas.
    * @param ctx The CanvasRenderingContext2D to draw on.
    */
-  draw(ctx: CanvasRenderingContext2D): void {
+  override draw(ctx: CanvasRenderingContext2D): void {
     // Calculate the perpendicular vector to the road direction
     const perp: Point = perpendicular(this.directionVector);
     // Define the line segment across the road where the lights sit

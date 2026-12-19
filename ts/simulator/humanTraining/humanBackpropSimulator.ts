@@ -10,6 +10,7 @@ import type { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolba
 import { StoreManager } from '../../store/storeManager.js';
 import { Point } from '../../math/primitives/point.js';
 import type { CarInfo } from '../../car/car.js';
+import type { NeuralNetwork } from '../../neural-network/network.js';
 import { Car as CarClass } from '../../car/car.js';
 import { CarBrainAdapter } from '../../car/brain/carBrainAdapter.js';
 import type { Controls } from '../../car/controls/controls.js';
@@ -300,8 +301,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
       return false;
     }
     this.#car!.brain = savedBrain;
-    const nn =
-      savedBrain as import('../../neural-network/network.js').NeuralNetwork;
+    const nn = savedBrain as NeuralNetwork;
     this.#car!.hiddenLayers = nn.levels
       .slice(0, -1)
       .map((l) => l.outputs.length);
@@ -365,7 +365,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
     }
   }
 
-  protected isPaused(): boolean {
+  protected override isPaused(): boolean {
     return this.#modalOpen || super.isPaused();
   }
 
@@ -464,8 +464,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
 
   #updateBrainInspector(): void {
     if (!this.#car?.brain) return;
-    const nn = this.#car
-      .brain as import('../../neural-network/network.js').NeuralNetwork;
+    const nn = this.#car.brain as NeuralNetwork;
     let html = '';
     for (let i = 0; i < nn.levels.length; i++) {
       const level = nn.levels[i];
@@ -582,7 +581,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
     }
   }
 
-  protected onPausedRender(): void {
+  protected override onPausedRender(): void {
     // No-op — keep the last visualizer frame
   }
 

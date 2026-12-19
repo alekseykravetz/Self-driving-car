@@ -97,7 +97,7 @@ describe('CorridorEditor', () => {
       editor.bindKeyboard(km);
       editor.enable();
       expect(km.pushBindings).toHaveBeenCalledTimes(1);
-      const bindings = km.pushBindings.mock.calls[0][0];
+      const bindings = vi.mocked(km.pushBindings).mock.calls[0][0];
       expect(Array.isArray(bindings)).toBe(true);
       expect(bindings.length).toBeGreaterThan(0);
     });
@@ -187,15 +187,15 @@ describe('CorridorEditor', () => {
       const km = createMockKeyboardManager();
       editor.bindKeyboard(km);
       editor.enable();
-      const bindings = km.pushBindings.mock.calls[0][0];
+      const bindings = vi.mocked(km.pushBindings).mock.calls[0][0];
 
       expect(bindings.length).toBe(1);
       const tBinding = bindings[0];
       expect(tBinding.id).toBe('keyT');
       expect(tBinding.key).toBe('t');
       expect(tBinding.kind).toBe('toggle');
-      expect(tBinding.toggle.onActivate).toBeTypeOf('function');
-      expect(tBinding.toggle.onDeactivate).toBeTypeOf('function');
+      expect(tBinding.toggle!.onActivate).toBeTypeOf('function');
+      expect(tBinding.toggle!.onDeactivate).toBeTypeOf('function');
     });
   });
 
@@ -392,9 +392,9 @@ describe('CorridorEditor', () => {
       editor.enable();
 
       // Enable tunnel mode through toggle
-      const bindings = km.pushBindings.mock.calls[0][0];
-      const tBinding = bindings.find((b: { id: string }) => b.id === 'keyT');
-      tBinding.toggle.onActivate();
+      const bindings = vi.mocked(km.pushBindings).mock.calls[0][0];
+      const tBinding = bindings.find((b: { id: string }) => b.id === 'keyT')!;
+      tBinding.toggle!.onActivate();
 
       const mousedown = spy.mock.calls.find(
         (c) => c[0] === 'mousedown',

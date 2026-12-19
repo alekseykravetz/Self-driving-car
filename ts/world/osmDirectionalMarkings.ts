@@ -13,8 +13,8 @@
  */
 
 import { Point } from '../math/primitives/point.js';
-import { Segment } from '../math/primitives/segment.js';
-import { Graph } from '../math/graph/graph.js';
+import type { Segment } from '../math/primitives/segment.js';
+import type { Graph } from '../math/graph/graph.js';
 import { dot, add, scale, subtract } from '../math/utils.js';
 import { laneGuidesForSegment } from './generation/worldGenerator.js';
 import { LANE_WIDTH_PX } from '../math/worldUnits.js';

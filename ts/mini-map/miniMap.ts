@@ -1,4 +1,4 @@
-import { Graph } from '../math/graph/graph.js';
+import type { Graph } from '../math/graph/graph.js';
 import { Point } from '../math/primitives/point.js';
 import { ScaleIndicator } from '../viewport/scaleIndicator.js';
 import { scale } from '../math/utils.js';

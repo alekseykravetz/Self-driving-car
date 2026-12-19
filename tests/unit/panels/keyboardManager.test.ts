@@ -4,10 +4,8 @@ import {
   KeyboardManager,
   ShortcutBinding,
 } from '../../../ts/input/keyboardManager.js';
-import {
-  ShortcutDef,
-  ShortcutsToolbarElement,
-} from '../../../ts/ui/molecules/shortcutsToolbar.js';
+import type { ShortcutDef } from '../../../ts/input/types.js';
+import { ShortcutsToolbarElement } from '../../../ts/ui/molecules/shortcutsToolbar.js';
 
 function createToolbarMock() {
   return {

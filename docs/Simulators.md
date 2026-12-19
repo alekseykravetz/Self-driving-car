@@ -160,7 +160,7 @@ class AnimationLoopToolbarElement extends HTMLElement {
 
 ---
 
-## Training Manager (`ts/simulator/training/trainingPanel.ts`)
+## Training Manager (`ts/ui/organisms/trainingPanel.ts`)
 
 The central training orchestrator — a custom HTML element that owns both the UI panel and all population/training state. Simulators are thin animation shells that configure this element with callbacks and read its public state.
 
@@ -302,7 +302,7 @@ this.trainingManager.initializeCars();
 ### Training-Init Modal
 
 `<training-init-modal>` (`TrainingInitModalElement`,
-`ts/simulator/training/trainingInitModal.ts`) replaces the old confusing
+`ts/ui/organisms/trainingInitModal.ts`) replaces the old confusing
 "New Training auto-behaviour + alerts". It opens:
 
 - **On page entry** (`context: 'entry'`) — Cancel starts training with the
