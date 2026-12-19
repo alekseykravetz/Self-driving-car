@@ -1,4 +1,4 @@
-import { Point } from '../math/primitives/point.js';
+import type { Point } from '../math/primitives/point.js';
 import { drawPolygon } from '../rendering/polygonRenderer.js';
 import type { Building } from './items/building.js';
 import type { Tree } from './items/tree.js';

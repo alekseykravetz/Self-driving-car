@@ -2,11 +2,27 @@ import { describe, it, expect } from 'vitest';
 import { Osm } from '../../../../ts/math/osm-importer/osm.js';
 import type { OsmData } from '../../../../ts/math/osm-importer/osm.js';
 
+type OsmWayTags = Extract<OsmData['elements'][number], { type: 'way' }>['tags'];
+
+/**
+ * Real Overpass ways carry only the tags that were mapped, but the importer's
+ * `OsmWayTags` declares every known tag as required. Fixtures list just the
+ * tags under test.
+ */
+function wayTags(tags: Partial<OsmWayTags>): OsmWayTags {
+  return tags as OsmWayTags;
+}
+
 const simpleOsmData: OsmData = {
   elements: [
     { type: 'node', id: 1, lat: 48.8566, lon: 2.3522 },
     { type: 'node', id: 2, lat: 48.857, lon: 2.3525 },
-    { type: 'way', id: 101, nodes: [1, 2], tags: { highway: 'residential' } },
+    {
+      type: 'way',
+      id: 101,
+      nodes: [1, 2],
+      tags: wayTags({ highway: 'residential' }),
+    },
   ],
 };
 
@@ -51,7 +67,7 @@ describe('Osm', () => {
             type: 'way',
             id: 101,
             nodes: [1, 2],
-            tags: { highway: 'residential', oneway: 'yes' },
+            tags: wayTags({ highway: 'residential', oneway: 'yes' }),
           },
         ],
       };
@@ -68,7 +84,7 @@ describe('Osm', () => {
             type: 'way',
             id: 101,
             nodes: [1, 2],
-            tags: { highway: 'residential', lanes: '1' },
+            tags: wayTags({ highway: 'residential', lanes: '1' }),
           },
         ],
       };
@@ -85,7 +101,7 @@ describe('Osm', () => {
             type: 'way',
             id: 101,
             nodes: [1, 2],
-            tags: { highway: 'residential', junction: 'roundabout' },
+            tags: wayTags({ highway: 'residential', junction: 'roundabout' }),
           },
         ],
       };
@@ -123,7 +139,7 @@ describe('Osm', () => {
               type: 'way',
               id: 101,
               nodes: [1, 999],
-              tags: { highway: 'residential' },
+              tags: wayTags({ highway: 'residential' }),
             },
           ],
         };
@@ -147,13 +163,13 @@ describe('Osm', () => {
             type: 'way',
             id: 101,
             nodes: [1, 2],
-            tags: { highway: 'residential' },
+            tags: wayTags({ highway: 'residential' }),
           },
           {
             type: 'way',
             id: 102,
             nodes: [2, 3],
-            tags: { highway: 'residential' },
+            tags: wayTags({ highway: 'residential' }),
           },
         ],
       };
@@ -167,7 +183,12 @@ describe('Osm', () => {
         elements: [
           { type: 'node', id: 1, lat: 48.8566, lon: 2.3522 },
           { type: 'node', id: 2, lat: 48.857, lon: 2.3525 },
-          { type: 'way', id: 101, nodes: [1, 2], tags: { highway: 'primary' } },
+          {
+            type: 'way',
+            id: 101,
+            nodes: [1, 2],
+            tags: wayTags({ highway: 'primary' }),
+          },
         ],
       };
       const result = Osm.parseRoads(data);
@@ -183,7 +204,7 @@ describe('Osm', () => {
             type: 'way',
             id: 101,
             nodes: [1, 2],
-            tags: { highway: 'residential', name: 'Main St' },
+            tags: wayTags({ highway: 'residential', name: 'Main St' }),
           },
         ],
       };
@@ -200,7 +221,7 @@ describe('Osm', () => {
             type: 'way',
             id: 101,
             nodes: [1, 2],
-            tags: { highway: 'residential', lanes: '3' },
+            tags: wayTags({ highway: 'residential', lanes: '3' }),
           },
         ],
       };
@@ -217,7 +238,7 @@ describe('Osm', () => {
             type: 'way',
             id: 101,
             nodes: [1, 2],
-            tags: { highway: 'motorway' },
+            tags: wayTags({ highway: 'motorway' }),
           },
         ],
       };
@@ -234,7 +255,7 @@ describe('Osm', () => {
             type: 'way',
             id: 101,
             nodes: [1, 2],
-            tags: { highway: 'residential' },
+            tags: wayTags({ highway: 'residential' }),
           },
         ],
       };
@@ -251,7 +272,7 @@ describe('Osm', () => {
             type: 'way',
             id: 101,
             nodes: [1, 2],
-            tags: { highway: 'residential', surface: 'paving_stones' },
+            tags: wayTags({ highway: 'residential', surface: 'paving_stones' }),
           },
         ],
       };
@@ -268,7 +289,7 @@ describe('Osm', () => {
             type: 'way',
             id: 101,
             nodes: [1, 2],
-            tags: { highway: 'residential', maxspeed: '50' },
+            tags: wayTags({ highway: 'residential', maxspeed: '50' }),
           },
         ],
       };
@@ -285,7 +306,11 @@ describe('Osm', () => {
             type: 'way',
             id: 101,
             nodes: [1, 2],
-            tags: { highway: 'residential', oneway: 'yes', lanes: '2' },
+            tags: wayTags({
+              highway: 'residential',
+              oneway: 'yes',
+              lanes: '2',
+            }),
           },
         ],
       };
@@ -303,7 +328,7 @@ describe('Osm', () => {
             type: 'way',
             id: 101,
             nodes: [1, 2],
-            tags: { highway: 'residential', oneway: '-1' },
+            tags: wayTags({ highway: 'residential', oneway: '-1' }),
           },
         ],
       };
@@ -321,7 +346,7 @@ describe('Osm', () => {
       elements: [
         { type: 'node', id: 1, lat: 48.8566, lon: 2.3522 },
         { type: 'node', id: 2, lat: 48.857, lon: 2.3525 },
-        { type: 'way', id: 101, nodes: [1, 2], tags },
+        { type: 'way', id: 101, nodes: [1, 2], tags: wayTags(tags) },
       ],
     });
 
@@ -512,7 +537,7 @@ describe('Osm', () => {
           type: 'way',
           id: 101,
           nodes: [1, 2, 3],
-          tags: { highway: 'residential' },
+          tags: wayTags({ highway: 'residential' }),
         },
       ],
     });
@@ -571,7 +596,7 @@ describe('Osm', () => {
           type: 'way',
           id: 101,
           nodes: [1, 2],
-          tags: { highway: 'residential', ...extraWayTags, ...tags },
+          tags: wayTags({ highway: 'residential', ...extraWayTags, ...tags }),
         },
       ],
     });
@@ -648,7 +673,7 @@ describe('Osm', () => {
           type: 'way',
           id: 200,
           nodes: [1, 2, 3, 4, 1],
-          tags: { building: 'yes', ...tags },
+          tags: wayTags({ building: 'yes', ...tags }),
         },
       ],
     });
@@ -711,7 +736,7 @@ describe('Osm', () => {
             type: 'way',
             id: 200,
             nodes: [1, 2],
-            tags: { building: 'yes' },
+            tags: wayTags({ building: 'yes' }),
           },
         ],
       });
@@ -734,13 +759,13 @@ describe('Osm', () => {
             type: 'way',
             id: 100,
             nodes: [1, 2],
-            tags: { highway: 'residential' },
+            tags: wayTags({ highway: 'residential' }),
           },
           {
             type: 'way',
             id: 200,
             nodes: [1, 2, 3, 4, 1],
-            tags: { building: 'yes' },
+            tags: wayTags({ building: 'yes' }),
           },
         ],
       });
@@ -760,13 +785,13 @@ describe('Osm', () => {
             type: 'way',
             id: 100,
             nodes: [1, 2],
-            tags: { highway: 'residential' },
+            tags: wayTags({ highway: 'residential' }),
           },
           {
             type: 'way',
             id: 200,
             nodes: [1, 2, 3, 4, 1],
-            tags: { building: 'yes' },
+            tags: wayTags({ building: 'yes' }),
           },
         ],
       });

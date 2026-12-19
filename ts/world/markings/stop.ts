@@ -1,6 +1,6 @@
 import { Marking } from './marking.js';
-import { Point } from '../../math/primitives/point.js';
-import { Segment } from '../../math/primitives/segment.js';
+import type { Point } from '../../math/primitives/point.js';
+import type { Segment } from '../../math/primitives/segment.js';
 import { drawSegment } from '../../rendering/segmentRenderer.js';
 import { drawRotationFromDirection } from '../../math/direction.js';
 
@@ -24,7 +24,7 @@ export class Stop extends Marking {
     this.border = this.polygon.segments[2];
   }
 
-  draw(ctx: CanvasRenderingContext2D) {
+  override draw(ctx: CanvasRenderingContext2D) {
     drawSegment(ctx, this.border, { width: 5, color: 'white' });
     ctx.save();
     ctx.translate(this.center.x, this.center.y);

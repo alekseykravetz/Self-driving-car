@@ -21,6 +21,32 @@
 - **`npm start`** runs three concurrent watchers: `tsc --watch`, `serve -p 9090`, and `watch:fix` (formats+lints on file change).
 - **Never edit `js/` directly.** Source of truth is `ts/`.
 - **Always run `npm run fix:all` (format + lint) before committing.**
+- **Run `npm run check` before opening a PR** — the same gate CI runs (format, lint with zero warnings, both type-checks, repo invariants, unit tests, browser tests). Without a downloaded Playwright Chromium, `PW_CHANNEL=chrome npm run check` uses the installed Chrome.
+
+## Enforced rules (machine-checked — a violation fails `npm run check`)
+
+There is no bundler, so nothing else catches these. Fix the code; do not weaken the check.
+
+**Layers.** A module may import only its own layer and lower ones. The single source is `scripts/layers.mjs` (consumed by the `local/layers` ESLint rule and `scripts/check-repo.mjs`); this table mirrors it.
+
+| #   | Layer    | Directories under `ts/`                                                                               |
+| --- | -------- | ----------------------------------------------------------------------------------------------------- |
+| 0   | math     | `math/`                                                                                               |
+| 1   | base     | `rendering/`, `input/`                                                                                |
+| 2   | domain   | `neural-network/`, `audio/`, `car/`, `world/` (except `world/page/`)                                  |
+| 3   | view     | `viewport/`, `mini-map/`, `camera/`                                                                   |
+| 4   | services | `store/`, `simulator/training/genetics/`, `simulator/{spatialGridUtils,trafficControlUtils,types}.ts` |
+| 5   | ui       | `ui/`                                                                                                 |
+| 6   | pages    | `simulator/` (the rest), `landing/`, `race/`, `traffic/`, `world/page/`, every `entry.ts`             |
+
+- A new top-level directory must be added to `CLASSIFY` in `scripts/layers.mjs` (unclassified files fail the repo check). The one tolerated upward import is listed in `ALLOWED_UPWARD` there — never add to it.
+- **Explicit type imports.** `import type` for anything used only as a type (`consistent-type-imports` + `verbatimModuleSyntax`). What is left in the import list is exactly what the browser loads. `import { type X }` alone is banned (it still emits a side-effect import).
+- **No bare specifiers** in `ts/` — nothing resolves them in the browser.
+- **No runtime import cycles** (`check:repo`). Type-only cycles are fine.
+- **Lint guards** (`no-restricted-syntax` / `no-restricted-globals` in `eslint.config.mjs`): no TypeScript `private` keyword; no raw `keydown`/`keyup`/`touch*` listeners outside the documented exception files; no HTML-string DOM writes (`innerHTML`, `insertAdjacentHTML`) outside `ts/ui/**`; no new `localStorage` access point (today's ten files are an allow-list that should only shrink).
+- **Compiler** (`tsconfig.json`): `noImplicitOverride`, `noUnusedParameters` (prefix with `_`), `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noEmitOnError`, `types: []` (no Node types in browser code). Tests are type-checked too, by `tsconfig.test.json`.
+- **Repo invariants** (`scripts/check-repo.mjs`): each page has `<meta charset>` first, the web-font link, and exactly one module entry whose `ts/` source exists; no raw colours outside `styles/tokens.css`; backticked repo paths in `AGENTS.md`/`README.md`/`docs/` must exist. Raw font sizes and selectors defined in more than one stylesheet are frozen in `scripts/check-repo.baseline.json`: a new one fails, and after fixing one run `npm run check:repo -- --update-baseline`.
+- **Complexity** (`tests/unit/benchmark/complexity.test.ts`): the per-import routines must grow near-linearly in operation count (4× the roads → at most ~8× the pairwise calls).
 
 ## UI Architecture — Atomic Design
 
@@ -155,7 +181,7 @@ ts/
 - **`Polygon.union()`** is complex — mutations can break road rendering.
 - **3D uses Painter's algorithm** (sort by distance, draw back-to-front).
 - **Neural network uses binary step activation** (not sigmoid/ReLU) for inference. `NeuralNetwork.trainStep` (human-backprop only) trains a **sigmoid relaxation** of the same network — the logistic shares the step's decision boundary (`σ(z) > 0.5 ⟺ z > 0 ⟺ sum > bias`), giving real graded gradients and multi-layer credit assignment, while inference stays binary-step (compatible with the genetic/AI cars). It runs its own forward pass from the passed `inputs` and does not read the binary `level.outputs` left by `feedForward`. To keep weights in the genetic `[-1, 1]` range while still learning sharp decisions, training uses a **sigmoid gain** (`σ(GAIN·z)`, GAIN=2), **label smoothing** (targets 0.1/0.9 — prevents cross-entropy from driving weights unbounded), and a **strong L2 weight decay** (`WEIGHT_DECAY = 0.02`, keeps weights off the clamp so sustained online SGD doesn't saturate the sigmoid and collapse the brain), then clamps to `[-1, 1]`.
-- **`utils.ts` split** — functions moved to `math/collision.ts` (`polysIntersect`, `nearestEdgeOffset`), `math/worldUnits.ts` (world-unit conversions like `WORLD_PIXELS_PER_METER`, `pxPerFrameToKmh`, `formatElapsedTime`), `math/color.ts` (`getRGBA`, `getRandomColor`), `math/serialization.ts` (`safeJsonParse`, `stripFileExtension` — pure helpers, so they live in the math layer and are importable from every layer without an upward import into `store/`). The legacy barrel `ts/utils.ts` has been removed — all consumers import directly from the source modules. `nearestEdgeOffset` is the shared ray-edge intersection utility used by both `sensorRaycaster.ts` and `sensor.ts` (no duplicate logic).
+- **`utils.ts` split** — functions moved to `math/collision.ts` (`polysIntersect`, `nearestEdgeOffset`), `math/worldUnits.ts` (world-unit conversions like `WORLD_PIXELS_PER_METER`, `pxPerFrameToKmh`, `formatElapsedTime`), `math/color.ts` (`getRGBA`, `getRandomColor`), `math/serialization.ts` (`safeJsonParse`, `stripFileExtension` — pure helpers, so they live in the math layer and are importable from every layer without an upward import into `store/`). The legacy `utils.ts` barrel at the root of `ts/` has been removed — all consumers import directly from the source modules. `nearestEdgeOffset` is the shared ray-edge intersection utility used by both `sensorRaycaster.ts` and `sensor.ts` (no duplicate logic).
 - **Traffic-aware sensors** — `Sensor.update()` and `Car.update()` take an optional `trafficControls` second param; only cars with `sensor.stateAware === true` consume it. Traffic-state encoding: green=1, yellow=0.5, red/off/absent=0. Lights update via `TrafficManager` inside `World.draw()`, so perception reads the previous frame's state (one-frame lag, acceptable). The flag is exposed in the UI via the "State Aware" checkbox in the training init modal (`#tiCarStateAware`) and the live training panel (`#carStateAware`); both default to off (legacy behavior).
 - **Tracking car drives viewport/camera/sensors/NN viz** — toolbar tracking mode resolves a single tracked car each frame. **Keys**: KEYS car wins (`trackingKeys=true` → KEYS `showSensor`, its brain in the network visualizer). **Best**: `TrainingSimulator.getBestTrackingCar(bestCar)` returns `bestPool[toolbarPanel.trackingCarIndex] ?? bestCar` — used as viewport track target, 3D camera subject, network-visualizer brain, and `drawSimulatorCars(..., sensorCar)` so sensor rays follow the picked pool rank (not always #1). Prev/next picker (`#bestTrackingCarPicker`) lives in `<world-setup>` / `ToolbarModeControls`; label refreshed from the pool each stats update.
 - **Traffic-state ray rendering** — `Sensor.draw()` renders a single ray from the car to the nearest obstacle `(sr.x, sr.y)`, colored by `sr.type` (yellow for border, red for car, colored by state for traffic control) with a dot at the endpoint. Traffic-control rays use a larger dot (r=4, white 1.5px border). No continuation ray is drawn past the nearest hit — the brain only sees the closest obstacle. See `docs/Physics.md#sensor-visualization`.
@@ -167,27 +193,32 @@ ts/
 
 ## Key commands
 
-| Command                      | Purpose                                                                                                            |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `npm start`                  | Full dev: tsc watch + server + lint/format                                                                         |
-| `npm run tsc:watch`          | Compile TS on save only                                                                                            |
-| `npm run clean`              | Delete the generated `js/` folder                                                                                  |
-| `npm run rebuild`            | `clean` + `tsc` — full fresh recompile of ts/ → js/ (fixes stale orphaned .js files after renames/deletes)         |
-| `npm run serve`              | Static server on :9090                                                                                             |
-| `npm run lint`               | ESLint auto-fix                                                                                                    |
-| `npm run format`             | Prettier (singleQuote: true)                                                                                       |
-| `npm run format:check`       | Prettier check only (no write)                                                                                     |
-| `npm run fix:all`            | format + lint                                                                                                      |
-| `npm test`                   | Run all unit tests                                                                                                 |
-| `npm run test:fast`          | Run tests for changed files only                                                                                   |
-| `npm run test:changed`       | Run tests for changed files only                                                                                   |
-| `npm run test:dev`           | Watch mode with fast initial run                                                                                   |
-| `npm run test:watch`         | Run tests in watch mode (TDD)                                                                                      |
-| `npm run test:coverage`      | Run tests with coverage report                                                                                     |
-| `npm run test:visual`        | Run Playwright visual regression tests                                                                             |
-| `npm run test:visual:update` | Update Playwright visual baselines                                                                                 |
-| `npm run publish:site`       | Deploy via here.now (scripts/publish-site.sh) — compiles `ts/` fresh into the staged site, never ships local `js/` |
-| `graphify update .`          | Rebuild graphify knowledge graph (also: `/graphify`)                                                               |
+| Command                      | Purpose                                                                                                              |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `npm start`                  | Full dev: tsc watch + server + lint/format                                                                           |
+| `npm run tsc:watch`          | Compile TS on save only                                                                                              |
+| `npm run clean`              | Delete the generated `js/` folder                                                                                    |
+| `npm run rebuild`            | `clean` + `tsc` — full fresh recompile of ts/ → js/ (fixes stale orphaned .js files after renames/deletes)           |
+| `npm run serve`              | Static server on :9090                                                                                               |
+| `npm run lint`               | ESLint auto-fix                                                                                                      |
+| `npm run format`             | Prettier (singleQuote: true)                                                                                         |
+| `npm run format:check`       | Prettier check only (no write)                                                                                       |
+| `npm run check`              | The full gate CI runs: format check, lint (0 warnings), both type-checks, repo invariants, unit tests, browser tests |
+| `npm run lint:check`         | ESLint without fixing; warnings fail                                                                                 |
+| `npm run typecheck`          | `tsc --noEmit` for `ts/` and for the tests (`tsconfig.test.json`)                                                    |
+| `npm run check:repo`         | Import cycles, layer coverage, page wiring, CSS tokens, doc paths (`scripts/check-repo.mjs`)                         |
+| `npm run test:e2e`           | Fresh build, then Playwright boot smoke + flow tests (blocking in CI)                                                |
+| `npm run fix:all`            | format + lint                                                                                                        |
+| `npm test`                   | Run all unit tests                                                                                                   |
+| `npm run test:fast`          | Run tests for changed files only                                                                                     |
+| `npm run test:changed`       | Run tests for changed files only                                                                                     |
+| `npm run test:dev`           | Watch mode with fast initial run                                                                                     |
+| `npm run test:watch`         | Run tests in watch mode (TDD)                                                                                        |
+| `npm run test:coverage`      | Run tests with coverage report                                                                                       |
+| `npm run test:visual`        | Run Playwright visual regression tests                                                                               |
+| `npm run test:visual:update` | Update Playwright visual baselines                                                                                   |
+| `npm run publish:site`       | Deploy via here.now (scripts/publish-site.sh) — compiles `ts/` fresh into the staged site, never ships local `js/`   |
+| `graphify update .`          | Rebuild graphify knowledge graph (also: `/graphify`)                                                                 |
 
 ## Harness layout (`.opencode/`)
 
@@ -213,10 +244,11 @@ The task-planning workflow creates a git branch per task to isolate work:
 
 - **Workflow file:** `.github/workflows/test.yml`
 - **Triggers:** push / pull-request to `main`, `master`, or `develop`
-- **Three jobs:**
-  1. **Lint & Typecheck** — `prettier --check`, `eslint --fix`, `tsc --noEmit` (Node 22, fast fail)
-  2. **Unit Tests** — `vitest run` + coverage across Node 18/20/22 matrix (coverage uploaded as artifact)
-  3. **Visual Tests** — Playwright Chromium (allowed to fail; report + screenshots uploaded)
+- **Four jobs:**
+  1. **Lint & Typecheck** — `format:check`, `lint:check` (non-fixing, zero warnings), `typecheck` (source + tests), `check:repo` (Node 22, fast fail)
+  2. **Unit Tests** — `vitest run` + coverage across a Node 20/22 matrix (coverage uploaded as artifact)
+  3. **Browser Smoke & Flow Tests** — `npm run test:e2e` on Playwright Chromium; **blocking**
+  4. **Visual Tests** — Playwright Chromium screenshots (allowed to fail; report + screenshots uploaded)
 - **Concurrency:** cancels in-progress runs on new pushes to the same branch.
 - **CI status badge:** (add after initial run — URL: `https://github.com/{{owner}}/{{repo}}/actions/workflows/test.yml/badge.svg`)
 
@@ -230,15 +262,16 @@ The task-planning workflow creates a git branch per task to isolate work:
 
 ## Testing
 
-The project has a **multi-phase test suite**: **110 test files, 1651 tests** (~70% statement coverage) across math, neural-network, car, world, simulator, panels, viewport, and store modules. Tests live in three directories:
+The project has a **multi-phase test suite**: **111 test files, 1660 tests** (57% statement coverage, measured over every file in `ts/`) across math, neural-network, car, world, simulator, panels, viewport, and store modules. Tests live in three directories:
 
-| Directory        | Purpose                                                                                                                 |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `tests/unit/`    | Pure-logic and integration unit tests (vitest, no browser APIs)                                                         |
-| `tests/visual/`  | Playwright visual regression tests (Chromium, full-page screenshots)                                                    |
-| `tests/helpers/` | Shared test utilities (`makeKnownNetwork`, `setupImageMock`, `mockCanvas2D`, `makeCar`, `makeWorld`, `makeGraph`, etc.) |
+| Directory        | Purpose                                                                                                                                                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/`    | Pure-logic and integration unit tests (vitest, no browser APIs)                                                                                                                                           |
+| `tests/e2e/`     | Playwright boot smoke (`boot-smoke.spec.ts`: every page loads with no error, no failed request, every custom element defined, a canvas drawn) plus interaction-flow specs. No screenshots; blocking in CI |
+| `tests/visual/`  | Playwright visual regression tests (Chromium, full-page screenshots)                                                                                                                                      |
+| `tests/helpers/` | Shared test utilities (`makeKnownNetwork`, `setupImageMock`, `mockCanvas2D`, `makeCar`, `makeWorld`, `makeGraph`, etc.)                                                                                   |
 
-- **Vitest config** in `vitest.config.ts` includes all `tests/**/*.test.ts` files (excluding `tests/visual/`); tests are excluded from the main `tsconfig.json` compilation.
+- **Vitest config** in `vitest.config.ts` includes all `tests/**/*.test.ts` files (excluding `tests/visual/` and `tests/e2e/`); tests are excluded from the main `tsconfig.json` compilation and type-checked by `tsconfig.test.json` (`npm run typecheck`). Coverage is measured over all of `ts/` (`coverage.include`), so an untested file lowers the number.
 - **ESLint treats test files as Node** — `eslint.config.mjs` has a separate rule block for `tests/**/*.ts` with `globals: { ...globals.node }`.
 - Run `npm test` (vitest) for a full single run.
 - Run `npm run test:fast` or `npm run test:changed` to run only tests for changed files.
@@ -249,7 +282,7 @@ The project has a **multi-phase test suite**: **110 test files, 1651 tests** (~7
 - **Deterministic tests** — seed PRNGs where possible; avoid `Math.random` in test assertions.
 - **Import paths use `.js` extension** — match the production code convention even though files are `.ts`.
 - **Format + lint** — `npm run fix:all` before commit covers all files including tests.
-- **Visual regression** tests live in `tests/visual/` using Playwright (7 spec files: canvas-layout, human-training, landing, race, simulator, traffic, world).
+- **Visual regression** tests live in `tests/visual/` using Playwright (7 spec files: human-training, landing, mobile, race, simulator, traffic, world; the screenshot-free flow specs live in `tests/e2e/`).
 - Run `npm run test:visual` to execute visual tests.
 - Run `npm run test:visual:update` to update baseline screenshots.
 - Baselines are stored in `tests/visual/baselines/` and must be committed.
@@ -269,7 +302,7 @@ The project has a **multi-phase test suite**: **110 test files, 1651 tests** (~7
 - **Phase 2 (Car integration) test modules** now cover:
   - `ts/car/car.ts` — construction, toInfo/toDrawData, load (+brain desync guard), setAutopilot, setCallbacks, respawn, update pipeline (DUMMY + AI), steering, learningRate, edge cases
   - `ts/car/sensors/sensor.ts` — constructor, update (border/no-border/stateAware/trafficControl/other cars), encodeTrafficState
-  - `ts/helpers/setupImageMock.ts` — shared Image mock enabling Car construction in Node
+  - `tests/helpers/setupImageMock.ts` — shared Image mock enabling Car construction in Node
 - **Phase 3 (World + marking) test modules** now cover:
   - `ts/world/corridor.ts` — fromPath (open/close ends, extend), load round-trip
   - `ts/world/trafficManager.ts` — crossroad detection, control centers, light cycling, override/release
@@ -288,7 +321,7 @@ The project has a **multi-phase test suite**: **110 test files, 1651 tests** (~7
   - `CarLoader` class (constructor creates DOM elements) — only pure functions tested
   - `Controls` KEYS type (`document.addEventListener`) — tested that it throws in Node
   - All `draw()` methods across all classes (Canvas-dependent — visual/Playwright tests deferred)
-- **Current coverage:** ~70% overall statements (non-draw logic: ~91% for tested modules; draw methods excluded), ~61% branches, ~77% functions
+- **Current coverage** (all of `ts/`, including files no test imports): 57% statements, 47% branches, 56% functions, 58% lines. The thresholds in `vitest.config.ts` are floors just below these — raise them as coverage rises.
 - The retained `saves/tel-aviv-osm-data.json` file is raw Overpass OSM data, not a
   serialized world; bundled world files live under `store/world/`.
 

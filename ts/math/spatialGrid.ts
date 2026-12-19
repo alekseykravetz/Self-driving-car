@@ -10,7 +10,7 @@
  * segments and cars, the per-car border lookup drops from O(n) to roughly O(1)
  * (proportional to the segments near the car, not the whole map).
  */
-import { Point } from './primitives/point.js';
+import type { Point } from './primitives/point.js';
 
 export type GridSegment = [Point, Point];
 

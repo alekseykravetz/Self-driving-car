@@ -10,20 +10,17 @@
  * chosen subset of stages.
  */
 
-import { Graph } from '../../math/graph/graph.js';
+import type { Graph } from '../../math/graph/graph.js';
 import { Envelope } from '../../math/primitives/envelope.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { Point } from '../../math/primitives/point.js';
-import { Building } from '../items/building.js';
-import {
-  Tree,
-  type TreePrototype,
-  buildTreePrototypes,
-} from '../items/tree.js';
-import { Marking } from '../markings/marking.js';
+import type { Building } from '../items/building.js';
+import type { Tree } from '../items/tree.js';
+import { type TreePrototype, buildTreePrototypes } from '../items/tree.js';
+import type { Marking } from '../markings/marking.js';
 import { Corridor } from '../corridor.js';
 import { add, scale, normalize } from '../../math/utils.js';
-import { LANE_WIDTH_PX, PARKING_LANE_WIDTH_PX } from '../../math/worldUnits.js';
+import { LANE_WIDTH_PX } from '../../math/worldUnits.js';
 import {
   type GenerationProgress,
   type GenerationProgressCallback,
@@ -37,6 +34,7 @@ import {
   wgGenerateBuildingsGen,
 } from './buildingGenerator.js';
 import { wgGenerateTrees, wgGenerateTreesGen } from './treeGenerator.js';
+import { getSegmentEnvelopeGeometry } from './segmentEnvelopeGeometry.js';
 
 export interface WorldGeneratable {
   graph: Graph;
@@ -63,32 +61,6 @@ export interface WorldGeneratable {
 }
 
 /** Compute road width for a segment based on its lane count. */
-function getSegmentRoadWidth(segment: Segment): number {
-  return (segment.lanes ?? 2) * LANE_WIDTH_PX;
-}
-
-/**
- * Collision/asphalt envelope geometry for a segment, accounting for parking
- * lanes. Parking on a side adds one `PARKING_LANE_WIDTH_PX` to that side. Since
- * the envelope band is symmetric, one-sided parking is represented by widening
- * the band AND shifting it toward the parking side (`lateralOffset`), so the
- * driving lanes stay put and the collision border sits past the parking lane.
- *   - both sides  → width += 2P, offset 0
- *   - right only  → width += P,  offset +P/2 (perpendicular = right of p1→p2)
- *   - left only   → width += P,  offset −P/2
- */
-export function getSegmentEnvelopeGeometry(segment: Segment): {
-  width: number;
-  offset: number;
-} {
-  const driving = getSegmentRoadWidth(segment);
-  const right = segment.parkingRight ? 1 : 0;
-  const left = segment.parkingLeft ? 1 : 0;
-  const width = driving + (right + left) * PARKING_LANE_WIDTH_PX;
-  const offset = ((right - left) * PARKING_LANE_WIDTH_PX) / 2;
-  return { width, offset };
-}
-
 /** Per-lane guidance lines for marking placement.
  *
  * Generates one guide per lane at the center of each lane. This replaces the

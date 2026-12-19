@@ -1,5 +1,5 @@
 import { Marking } from './marking.js';
-import { Point } from '../../math/primitives/point.js';
+import type { Point } from '../../math/primitives/point.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { perpendicular, scale, add } from '../../math/utils.js';
 import { drawSegment } from '../../rendering/segmentRenderer.js';
@@ -23,7 +23,7 @@ export class Crossing extends Marking {
     this.borders = [this.polygon.segments[0], this.polygon.segments[2]];
   }
 
-  draw(ctx: CanvasRenderingContext2D) {
+  override draw(ctx: CanvasRenderingContext2D) {
     const perp = perpendicular(this.directionVector);
     const line = new Segment(
       add(this.center, scale(perp, this.width / 2)),

@@ -74,14 +74,12 @@ describe('Envelope', () => {
   describe('static load', () => {
     it('reconstructs an envelope from serialized data', () => {
       const original = new Envelope(skeleton, 20, 1);
-      const loaded = Envelope.load(
-        {
-          skeleton: { p1: skeleton.p1, p2: skeleton.p2 },
-          polygon: original.polygon,
-        },
-        20,
-        1,
-      );
+      // Serialized (JSON-shaped) envelope: plain data without class members.
+      const serialized = {
+        skeleton: { p1: skeleton.p1, p2: skeleton.p2 },
+        polygon: original.polygon,
+      } as unknown as Envelope;
+      const loaded = Envelope.load(serialized, 20, 1);
       expect(loaded.polygon.points.length).toBe(original.polygon.points.length);
     });
   });

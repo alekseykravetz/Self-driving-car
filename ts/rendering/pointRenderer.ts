@@ -1,4 +1,4 @@
-import { Point } from '../math/primitives/point.js';
+import type { Point } from '../math/primitives/point.js';
 
 export interface PointDrawOptions {
   size?: number;

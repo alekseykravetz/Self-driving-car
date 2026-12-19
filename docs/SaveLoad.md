@@ -469,9 +469,9 @@ manually through the file picker.
 
 Preloaded assets bundled with the application. See [Store.md](Store.md) for full documentation.
 
-| File                                  | Type  | Description                         |
-| ------------------------------------- | ----- | ----------------------------------- |
-| `store/world/path_finding.world`      | World | Default pathfinding map (pure JSON) |
-| `store/car/right_hand_rule_racer.car` | Car   | Default racer car (pure JSON)       |
+| File                                  | Type  | Description                       |
+| ------------------------------------- | ----- | --------------------------------- |
+| `store/world/circle.world`            | World | Bundled circuit world (pure JSON) |
+| `store/car/right_hand_rule_racer.car` | Car   | Default racer car (pure JSON)     |
 
 Pages no longer use `<script src="/saves/...">` tags. Instead, `StoreManager.init()` loads assets from the store and provides them synchronously to all app pages.

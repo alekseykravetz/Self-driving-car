@@ -1,5 +1,5 @@
-import { Envelope } from '../math/primitives/envelope.js';
-import { Segment } from '../math/primitives/segment.js';
+import type { Envelope } from '../math/primitives/envelope.js';
+import type { Segment } from '../math/primitives/segment.js';
 
 /**
  * Draw-order rank per OSM highway type. Lower ranks draw first (underneath);

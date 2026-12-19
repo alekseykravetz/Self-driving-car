@@ -1,5 +1,5 @@
 import { Marking } from './marking.js';
-import { Point } from '../../math/primitives/point.js';
+import type { Point } from '../../math/primitives/point.js';
 import { drawRotationFromDirection } from '../../math/direction.js';
 
 const START_SPRITE_WIDTH = 30;

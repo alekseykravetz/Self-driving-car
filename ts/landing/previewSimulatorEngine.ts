@@ -287,7 +287,7 @@ export class PreviewSimulatorEngine {
   }
 
   /** O(n^2) neighbour scan — trivial at ~20 cars. */
-  #collectCarObstacles(car: Car, index: number): Point[][] {
+  #collectCarObstacles(_car: Car, index: number): Point[][] {
     const result: Point[][] = [];
     for (let j = 0; j < this.#cars.length; j++) {
       if (j === index) continue;

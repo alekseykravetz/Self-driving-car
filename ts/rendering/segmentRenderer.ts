@@ -1,4 +1,4 @@
-import { Segment } from '../math/primitives/segment.js';
+import type { Segment } from '../math/primitives/segment.js';
 
 export interface SegmentDrawOptions {
   width?: number;

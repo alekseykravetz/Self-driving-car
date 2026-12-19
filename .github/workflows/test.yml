@@ -23,8 +23,12 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - run: npm run format:check
-      - run: npm run lint
-      - run: npx tsc --noEmit
+      # Non-fixing lint: warnings fail, and nothing is rewritten on the runner.
+      - run: npm run lint:check
+      # Source (tsconfig.json) and tests (tsconfig.test.json).
+      - run: npm run typecheck
+      # Import cycles, layer table, page wiring, CSS tokens, doc paths.
+      - run: npm run check:repo
 
   unit-tests:
     name: Unit Tests
@@ -49,6 +53,35 @@ jobs:
         with:
           name: coverage-${{ matrix.node-version }}
           path: coverage/
+          retention-days: 14
+
+  e2e-tests:
+    name: Browser Smoke & Flow Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright browsers
+        run: npx playwright install chromium
+      # Builds ts/ → js/ fresh, then boots every page in a real browser.
+      - name: Run e2e tests
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-e2e
+          path: playwright-report/e2e/
           retention-days: 14
 
   visual-tests:

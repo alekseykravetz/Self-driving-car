@@ -6,7 +6,7 @@ import type { BorderMode } from '../../types.js';
 import type { Car } from '../../../car/car.js';
 import type { SensorTrafficControl } from '../../../car/sensors/sensor.js';
 import type { Segment } from '../../../math/primitives/segment.js';
-import { Point } from '../../../math/primitives/point.js';
+import type { Point } from '../../../math/primitives/point.js';
 import { World } from '../../../world/world.js';
 import { Graph } from '../../../math/graph/graph.js';
 import { Viewport } from '../../../viewport/viewport.js';

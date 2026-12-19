@@ -1,5 +1,5 @@
-import { Polygon } from '../math/primitives/polygon.js';
-import { Car } from '../car/car.js';
+import type { Polygon } from '../math/primitives/polygon.js';
+import type { Car } from '../car/car.js';
 
 export interface ICameraPoint {
   x: number;

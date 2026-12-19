@@ -1,12 +1,11 @@
 import { Graph } from '../math/graph/graph.js';
-import { Envelope } from '../math/primitives/envelope.js';
-import { Segment } from '../math/primitives/segment.js';
+import type { Envelope } from '../math/primitives/envelope.js';
+import type { Segment } from '../math/primitives/segment.js';
 import { Point } from '../math/primitives/point.js';
 import { Building } from './items/building.js';
+import type { TreePrototype, TreeInstance } from './items/tree.js';
 import {
   Tree,
-  TreePrototype,
-  TreeInstance,
   buildTreePrototypes,
   DEFAULT_TREE_SEED,
   DEFAULT_TREE_PROTOTYPE_COUNT,
@@ -18,14 +17,13 @@ import { Corridor } from './corridor.js';
 import { TrafficManager } from './trafficManager.js';
 import { WorldGenerator } from './generation/worldGenerator.js';
 import type { GenerationProgressCallback } from './generation/generationProgress.js';
-import {
+import type {
   IWorld,
   WorldDrawOptions,
   WorldDecoration,
   WorldLayerVisibility,
-  DEFAULT_LAYER_VISIBILITY,
-  type BuildingSource,
 } from './types.js';
+import { DEFAULT_LAYER_VISIBILITY, type BuildingSource } from './types.js';
 import { lerp, mulberry32, dot, subtract, normalize } from '../math/utils.js';
 import { drawEnvelope } from '../rendering/envelopeRenderer.js';
 import { drawSegment } from '../rendering/segmentRenderer.js';

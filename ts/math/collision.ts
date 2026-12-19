@@ -1,4 +1,4 @@
-import { Point } from './primitives/point.js';
+import type { Point } from './primitives/point.js';
 import { getIntersectionOffset } from './utils.js';
 
 export function nearestEdgeOffset(ray: Point[], poly: Point[]): number | null {

@@ -1,5 +1,5 @@
-import { Graph } from '../../math/graph/graph.js';
-import { Point } from '../../math/primitives/point.js';
+import type { Graph } from '../../math/graph/graph.js';
+import type { Point } from '../../math/primitives/point.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { formatMetersFromWorldPixels } from '../../math/worldUnits.js';
 import { ROAD_TYPE_LABELS } from '../../math/roadTypes.js';
@@ -19,7 +19,7 @@ import type {
   KeyboardBindingManager,
   ShortcutBinding,
 } from '../../input/types.js';
-import { PointerGestures } from '../../input/pointerGestures.js';
+import type { PointerGestures } from '../../input/pointerGestures.js';
 import {
   createEditorGestures,
   isTouchSynthEvent,

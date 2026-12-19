@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SimulatorShell } from '../../../../ts/simulator/core/simulatorShell.js';
-import type { LayoutMode } from '../../../../ts/simulator/panels/layoutToolbar.js';
+import type { LayoutMode } from '../../../../ts/simulator/types.js';
+import type { AnimationLoopToolbarElement } from '../../../../ts/ui/molecules/animationLoopToolbar.js';
+import type { LayoutToolbarElement } from '../../../../ts/ui/molecules/layoutToolbar.js';
+import type { WorldLayersToolbarElement } from '../../../../ts/ui/molecules/worldLayersToolbar.js';
+import type { WorldSetupElement } from '../../../../ts/ui/molecules/worldSetup.js';
 import type { WorldLayerVisibility } from '../../../../ts/world/types.js';
 import { DEFAULT_LAYER_VISIBILITY } from '../../../../ts/world/types.js';
 // ── Helpers ───────────────────────────────────────────────
@@ -79,7 +83,7 @@ function makeMockCanvas(): HTMLCanvasElement {
 }
 
 function makeMockToolbars() {
-  const animationLoopToolbar = {
+  const animationLoopToolbarMock = {
     paused: false,
     _renderInterval: 1,
     get renderInterval(): number {
@@ -91,7 +95,9 @@ function makeMockToolbars() {
     recordFrame: vi.fn(),
     addEventListener: vi.fn(),
     querySelector: vi.fn(),
-  } as unknown as import('../../../../ts/simulator/panels/animationLoopToolbar.js').AnimationLoopToolbarElement;
+  };
+  const animationLoopToolbar =
+    animationLoopToolbarMock as unknown as AnimationLoopToolbarElement;
 
   const layoutToolbar = {
     showCameraView: true,
@@ -102,13 +108,13 @@ function makeMockToolbars() {
     addEventListener: vi.fn(),
     querySelector: vi.fn(),
     querySelectorAll: vi.fn(() => []),
-  } as unknown as import('../../../../ts/simulator/panels/layoutToolbar.js').LayoutToolbarElement;
+  } as unknown as LayoutToolbarElement;
 
   const toolbarPanel = {
     setViewportModeListener: vi.fn(),
     addEventListener: vi.fn(),
     querySelector: vi.fn(),
-  } as unknown as import('../../../../ts/ui/molecules/worldSetup.js').WorldSetupElement;
+  } as unknown as WorldSetupElement;
 
   return { animationLoopToolbar, layoutToolbar, toolbarPanel };
 }
@@ -122,7 +128,7 @@ function makeWorldLayersToolbarMock() {
     addEventListener: vi.fn(),
     querySelector: vi.fn(),
     querySelectorAll: vi.fn(() => []),
-  } as unknown as import('../../../../ts/panels/worldLayersToolbar.js').WorldLayersToolbarElement;
+  } as unknown as WorldLayersToolbarElement;
 }
 
 // ── Concrete test subclass ────────────────────────────────
@@ -134,25 +140,30 @@ class TestShell extends SimulatorShell {
   isPausedValue = false;
   onPausedRenderCalled = false;
 
-  update(): void {
+  override update(): void {
     this.updateCalled = true;
   }
 
-  draw(time: number): void {
+  override draw(time: number): void {
     this.drawCalled = true;
     this.lastDrawTime = time;
   }
 
-  isPaused(): boolean {
+  override isPaused(): boolean {
     return this.isPausedValue;
   }
 
-  onPausedRender(): void {
+  override onPausedRender(): void {
     this.onPausedRenderCalled = true;
   }
 
   runAnimate(time: number): void {
     this.animate(time);
+  }
+
+  /** Public view of the protected `networkCtx`, for spying. */
+  get exposedNetworkCtx(): CanvasRenderingContext2D {
+    return this.networkCtx;
   }
 }
 
@@ -336,7 +347,10 @@ describe('SimulatorShell', () => {
 
     it('throttles draw() when renderInterval > 1', () => {
       const { shell, toolbars } = createShell();
-      toolbars.animationLoopToolbar['_renderInterval'] = 3;
+      // `_renderInterval` is the mock's backing field (not on the real element).
+      (
+        toolbars.animationLoopToolbar as unknown as { _renderInterval: number }
+      )._renderInterval = 3;
 
       // Frame 0: framesSinceRender=0, render=0>=2=false, no draw
       shell.runAnimate(0);
@@ -400,7 +414,7 @@ describe('SimulatorShell', () => {
   describe('drawNetworkVisualizer()', () => {
     it('clears network canvas and draws when visualizer is enabled', () => {
       const { shell } = createShell();
-      const clearSpy = vi.spyOn(shell.networkCtx, 'clearRect');
+      const clearSpy = vi.spyOn(shell.exposedNetworkCtx, 'clearRect');
 
       shell.drawNetworkVisualizer(42, {
         levels: [{ inputs: [1], outputs: [0], weights: [[0.5]], biases: [0] }],
@@ -413,9 +427,11 @@ describe('SimulatorShell', () => {
 
     it('does nothing when showVisualizer is false', () => {
       const { shell, toolbars } = createShell();
-      toolbars.layoutToolbar['showVisualizer'] = false;
+      // The real element only has a getter; the mock's field is writable.
+      const layoutToolbar: { showVisualizer: boolean } = toolbars.layoutToolbar;
+      layoutToolbar.showVisualizer = false;
 
-      const clearSpy = vi.spyOn(shell.networkCtx, 'clearRect');
+      const clearSpy = vi.spyOn(shell.exposedNetworkCtx, 'clearRect');
       shell.drawNetworkVisualizer(42, {});
 
       expect(clearSpy).not.toHaveBeenCalled();
@@ -424,7 +440,7 @@ describe('SimulatorShell', () => {
 
     it('clears canvas but does not draw when brain is falsy', () => {
       const { shell } = createShell();
-      const clearSpy = vi.spyOn(shell.networkCtx, 'clearRect');
+      const clearSpy = vi.spyOn(shell.exposedNetworkCtx, 'clearRect');
 
       shell.drawNetworkVisualizer(42, null);
 

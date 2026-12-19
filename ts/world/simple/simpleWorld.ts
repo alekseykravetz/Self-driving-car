@@ -3,10 +3,10 @@ import { Point } from '../../math/primitives/point.js';
 import { Segment } from '../../math/primitives/segment.js';
 import { Envelope } from '../../math/primitives/envelope.js';
 import { Graph } from '../../math/graph/graph.js';
-import { Corridor } from '../corridor.js';
-import { Building } from '../items/building.js';
-import { Tree } from '../items/tree.js';
-import { Marking } from '../markings/marking.js';
+import type { Corridor } from '../corridor.js';
+import type { Building } from '../items/building.js';
+import type { Tree } from '../items/tree.js';
+import type { Marking } from '../markings/marking.js';
 import { Start } from '../markings/start.js';
 import { lerp } from '../../math/utils.js';
 

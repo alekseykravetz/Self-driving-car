@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["ts", "tests/unit", "tests/helpers", "vitest.config.ts"],
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "verbatimModuleSyntax": false,
+    "noUnusedParameters": false
+  }
+}

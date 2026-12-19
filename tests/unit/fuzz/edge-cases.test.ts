@@ -34,6 +34,7 @@ function makeState(overrides: Partial<CarState> = {}): CarState {
     height: 63,
     damaged: false,
     fitness: 0,
+    physicsModel: 'arcade',
     polygon: [
       { x: -12.5, y: -31.5 } as Point,
       { x: 12.5, y: -31.5 } as Point,
@@ -254,7 +255,9 @@ describe('Graph fuzz tests', () => {
   });
 
   it('loading empty graph data does not crash', () => {
-    expect(() => Graph.load({ points: [], segments: [] })).not.toThrow();
+    // Serialized (JSON-shaped) graph: plain data without class members.
+    const empty = { points: [], segments: [] } as unknown as Graph;
+    expect(() => Graph.load(empty)).not.toThrow();
   });
 
   it('graph with self-loop segment (p1 == p2) is rejected by tryAddSegment', () => {

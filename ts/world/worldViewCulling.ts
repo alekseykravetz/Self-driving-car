@@ -1,5 +1,5 @@
-import { Point } from '../math/primitives/point.js';
-import { Segment } from '../math/primitives/segment.js';
+import type { Point } from '../math/primitives/point.js';
+import type { Segment } from '../math/primitives/segment.js';
 import type { VisibleWorldRect } from '../math/primitives/rect.js';
 
 /** World-space padding (px) added around the visible rect when culling roads,

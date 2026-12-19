@@ -1,4 +1,4 @@
-import { World } from '../world.js';
+import type { World } from '../world.js';
 import type { EditorViewport } from '../types.js';
 import { Point } from '../../math/primitives/point.js';
 import { Segment } from '../../math/primitives/segment.js';
@@ -10,7 +10,7 @@ import type {
   KeyboardBindingManager,
   ShortcutBinding,
 } from '../../input/types.js';
-import { PointerGestures } from '../../input/pointerGestures.js';
+import type { PointerGestures } from '../../input/pointerGestures.js';
 import { createEditorGestures } from './editorPointerInput.js';
 
 /**

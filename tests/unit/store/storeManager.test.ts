@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { Mock } from 'vitest';
 import {
   smGenId,
   smWorldMarkers,
@@ -9,6 +10,21 @@ import {
   StoreManager,
 } from '../../../ts/store/storeManager.js';
 import type { CarInfo } from '../../../ts/car/car.js';
+
+/**
+ * `StoreManager` is a singleton with a private constructor; these tests need a
+ * fresh, isolated instance each time, so reach the constructor through a typed
+ * accessor.
+ */
+function newStoreManager(): StoreManager {
+  const Ctor = StoreManager as unknown as new () => StoreManager;
+  return new Ctor();
+}
+
+/** Minimal stand-in for a saved car: the store only stores and returns it. */
+function stubCarInfo(): CarInfo {
+  return { brain: [], controls: [] } as unknown as CarInfo;
+}
 
 // Shared localStorage mock for tests that need it
 const store: Record<string, string> = {};
@@ -173,41 +189,35 @@ describe('StoreManager class', () => {
   });
 
   it('getActiveWorldId returns null when unset', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     expect(mgr.getActiveWorldId()).toBeNull();
   });
 
   it('getActiveWorldId returns normalized id', () => {
     store['store:activeWorld'] = 'circle.world';
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     expect(mgr.getActiveWorldId()).toBe('store:circle.world');
   });
 
   it('setActiveWorldId stores to localStorage', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     mgr.setActiveWorldId('store:test');
     expect(store['store:activeWorld']).toBe('store:test');
   });
 
   it('getActiveCarIds returns empty array when unset', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     expect(mgr.getActiveCarIds()).toEqual([]);
   });
 
   it('toggleActiveCarId adds new id', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     mgr.toggleActiveCarId('store:car1');
     expect(mgr.getActiveCarIds()).toContain('store:car1');
   });
 
   it('toggleActiveCarId removes existing id', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     mgr.toggleActiveCarId('store:car1');
     mgr.toggleActiveCarId('store:car1');
     expect(mgr.getActiveCarIds()).toEqual([]);
@@ -216,8 +226,7 @@ describe('StoreManager class', () => {
   it('getLocalStorageStates returns tracked keys', () => {
     store['bestPool'] = JSON.stringify([1, 2, 3]);
     store['editorWorld'] = '{}';
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     const states = mgr.getLocalStorageStates();
     expect(states.length).toBe(2);
     const bestPoolEntry = states.find((s) => s.key === 'bestPool');
@@ -230,8 +239,7 @@ describe('StoreManager class', () => {
   });
 
   it('getAllWorlds returns ordered sources', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     mgr.addLoadedWorld('test', { markings: ['start'] });
     const worlds = mgr.getAllWorlds();
     const loadedEntries = worlds.filter((w) => w.source === 'loaded');
@@ -240,8 +248,7 @@ describe('StoreManager class', () => {
   });
 
   it('getAllWorlds includes editor world when set', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     mgr.setEditorWorld({ markings: ['target'] });
     const worlds = mgr.getAllWorlds();
     const editorEntry = worlds.find((w) => w.source === 'editor');
@@ -250,38 +257,32 @@ describe('StoreManager class', () => {
   });
 
   it('getWorlds returns empty when no store assets loaded', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     expect(mgr.getWorlds()).toEqual([]);
   });
 
   it('getCars returns empty when no store assets loaded', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     expect(mgr.getCars()).toEqual([]);
   });
 
   it('getLoadedWorlds returns empty initially', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     expect(mgr.getLoadedWorlds()).toEqual([]);
   });
 
   it('getLoadedCars returns empty initially', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     expect(mgr.getLoadedCars()).toEqual([]);
   });
 
   it('getEditorWorld returns null when not set', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     expect(mgr.getEditorWorld()).toBeNull();
   });
 
   it('setEditorWorld stores data and returns true', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     const data = { foo: 'bar' };
     const result = mgr.setEditorWorld(data);
     expect(result).toBe(true);
@@ -291,8 +292,7 @@ describe('StoreManager class', () => {
   });
 
   it('getActiveWorld returns the currently active world data', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     mgr.addLoadedWorld('test', { markings: ['start'] });
     // The loaded world gets an id like 'loaded:xxxxx'
     const worlds = mgr.getAllWorlds();
@@ -303,8 +303,7 @@ describe('StoreManager class', () => {
   });
 
   it('getActiveWorldName returns the active world display name', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     mgr.addLoadedWorld('test-name', { markings: ['start'] });
     const worlds = mgr.getAllWorlds();
     const loadedWorld = worlds.find((w) => w.source === 'loaded')!;
@@ -313,29 +312,25 @@ describe('StoreManager class', () => {
   });
 
   it('getActiveWorld returns null when no active world', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     expect(mgr.getActiveWorld()).toBeNull();
   });
 
   it('getActiveWorldName returns null when no active world', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     expect(mgr.getActiveWorldName()).toBeNull();
   });
 
   it('setActiveCarIds persists ids to localStorage', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     mgr.setActiveCarIds(['store:car1', 'loaded:car2']);
     expect(mgr.getActiveCarIds()).toEqual(['store:car1', 'loaded:car2']);
   });
 
   it('getActiveCars returns active car data objects', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
-    const carData = { brain: [], controls: [] };
-    mgr.addLoadedCar('test-car', carData as CarInfo);
+    const mgr = newStoreManager();
+    const carData = stubCarInfo();
+    mgr.addLoadedCar('test-car', carData);
     const cars = mgr.getAllCars();
     const loadedCar = cars.find((c) => c.source === 'loaded')!;
     mgr.setActiveCarIds([loadedCar.id]);
@@ -345,10 +340,9 @@ describe('StoreManager class', () => {
   });
 
   it('getActiveCar returns first active car', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
-    const carData = { brain: [], controls: [] };
-    mgr.addLoadedCar('test-car', carData as CarInfo);
+    const mgr = newStoreManager();
+    const carData = stubCarInfo();
+    mgr.addLoadedCar('test-car', carData);
     const cars = mgr.getAllCars();
     const loadedCar = cars.find((c) => c.source === 'loaded')!;
     mgr.setActiveCarIds([loadedCar.id]);
@@ -356,16 +350,14 @@ describe('StoreManager class', () => {
   });
 
   it('getActiveCar returns null when no active car', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     expect(mgr.getActiveCar()).toBeNull();
   });
 
   it('getActiveCarNames returns display names in order', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
-    mgr.addLoadedCar('car-a', { brain: [], controls: [] } as CarInfo);
-    mgr.addLoadedCar('car-b', { brain: [], controls: [] } as CarInfo);
+    const mgr = newStoreManager();
+    mgr.addLoadedCar('car-a', stubCarInfo());
+    mgr.addLoadedCar('car-b', stubCarInfo());
     const cars = mgr.getAllCars();
     const loadedCars = cars.filter((c) => c.source === 'loaded');
     mgr.setActiveCarIds([loadedCars[0].id, loadedCars[1].id]);
@@ -376,10 +368,9 @@ describe('StoreManager class', () => {
   });
 
   it('getAllCars returns loaded and store cars', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
-    const carData = { brain: [], controls: [] };
-    mgr.addLoadedCar('test-car', carData as CarInfo);
+    const mgr = newStoreManager();
+    const carData = stubCarInfo();
+    mgr.addLoadedCar('test-car', carData);
     const allCars = mgr.getAllCars();
     const loadedEntry = allCars.find((c) => c.source === 'loaded')!;
     expect(loadedEntry.name).toBe('test-car');
@@ -387,15 +378,13 @@ describe('StoreManager class', () => {
   });
 
   it('getAllCars returns empty when no cars', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     expect(mgr.getAllCars()).toEqual([]);
   });
 
   it('addLoadedCar adds and returns UnifiedCarEntry', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
-    const carData = { brain: [], controls: [] } as CarInfo;
+    const mgr = newStoreManager();
+    const carData = stubCarInfo();
     const entry = mgr.addLoadedCar('my-car', carData);
     expect(entry.name).toBe('my-car');
     expect(entry.source).toBe('loaded');
@@ -407,8 +396,7 @@ describe('StoreManager class', () => {
   });
 
   it('setEditorWorld returns false on localStorage quota error', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     const origSetItem = globalThis.localStorage.setItem;
     globalThis.localStorage.setItem = vi.fn(() => {
       const err = new Error('QuotaExceeded');
@@ -426,16 +414,14 @@ describe('StoreManager class', () => {
   });
 
   it('deleteLocalStorageKey removes tracked key from localStorage', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     store['bestPool'] = JSON.stringify([1, 2, 3]);
     mgr.deleteLocalStorageKey('bestPool');
     expect('bestPool' in store).toBe(false);
   });
 
   it('deleteLocalStorageKey ignores untracked keys', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     store['someRandomKey'] = 'value';
     mgr.deleteLocalStorageKey('someRandomKey');
     // Should still exist because it's not tracked
@@ -498,14 +484,14 @@ describe('StoreManager static methods', () => {
 });
 
 describe('StoreManager.exportLocalStorageKey', () => {
-  let clickSpy: ReturnType<typeof vi.fn>;
+  let clickSpy: Mock<() => void>;
   let createdAnchor: { href: string; download: string; click: () => void };
   let createObjectURL: ReturnType<typeof vi.fn>;
   let revokeObjectURL: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     for (const k in store) delete store[k];
-    clickSpy = vi.fn();
+    clickSpy = vi.fn<() => void>();
     createdAnchor = { href: '', download: '', click: clickSpy };
     createObjectURL = vi.fn(() => 'blob:mock-url');
     revokeObjectURL = vi.fn();
@@ -536,8 +522,7 @@ describe('StoreManager.exportLocalStorageKey', () => {
 
   it('triggers a download with the key-named file for an existing key', () => {
     store['bestPool'] = JSON.stringify([1, 2, 3]);
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     mgr.exportLocalStorageKey('bestPool');
 
     expect(createObjectURL).toHaveBeenCalledTimes(1);
@@ -548,8 +533,7 @@ describe('StoreManager.exportLocalStorageKey', () => {
   });
 
   it('does nothing when the key is absent from localStorage', () => {
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     mgr.exportLocalStorageKey('missingKey');
 
     expect(createObjectURL).not.toHaveBeenCalled();
@@ -565,8 +549,7 @@ describe('StoreManager.getLocalStorageStates edge cases', () => {
 
   it('reports size and null count for non-array keys', () => {
     store['editorWorld'] = '{"a":1}';
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     const states = mgr.getLocalStorageStates();
     const entry = states.find((s) => s.key === 'editorWorld');
     expect(entry).toBeDefined();
@@ -576,8 +559,7 @@ describe('StoreManager.getLocalStorageStates edge cases', () => {
 
   it('ignores untracked keys entirely', () => {
     store['notTracked'] = 'x';
-    // @ts-expect-error - TypeScript prevents calling private constructor
-    const mgr = new StoreManager();
+    const mgr = newStoreManager();
     const states = mgr.getLocalStorageStates();
     expect(states.some((s) => s.key === 'notTracked')).toBe(false);
   });

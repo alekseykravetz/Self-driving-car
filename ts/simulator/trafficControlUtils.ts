@@ -1,9 +1,7 @@
 import type { IWorld } from '../world/types.js';
 import { Light, type LightState } from '../world/markings/light.js';
-import {
-  TrafficControlGrid,
-  type TrafficControlEntry,
-} from '../math/trafficControlGrid.js';
+import type { TrafficControlGrid } from '../math/trafficControlGrid.js';
+import type { TrafficControlEntry } from '../math/trafficControlGrid.js';
 import type { SensorTrafficControl } from '../car/sensors/sensor.js';
 import type { Car } from '../car/car.js';
 import { BODY_MARGIN_RATIO } from '../car/config.js';

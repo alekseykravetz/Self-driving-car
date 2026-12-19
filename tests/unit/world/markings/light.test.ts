@@ -66,7 +66,8 @@ describe('Light', () => {
     const light = makeLight();
     const originalBorder = light.border;
     light.center = new Point(200, 200);
-    light.rebuildGeometry();
+    // `rebuildGeometry` is protected; reach it through a typed accessor.
+    (light as unknown as { rebuildGeometry(): void }).rebuildGeometry();
     expect(light.border).not.toBe(originalBorder);
     expect(light.border).toBe(light.polygon.segments[0]);
   });

@@ -1,5 +1,5 @@
 import { Point } from './primitives/point.js';
-import { Segment } from './primitives/segment.js';
+import type { Segment } from './primitives/segment.js';
 
 export function getNearestPoint(
   location: Point,

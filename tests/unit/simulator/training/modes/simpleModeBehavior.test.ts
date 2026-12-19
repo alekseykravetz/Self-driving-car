@@ -11,14 +11,17 @@ import {
 } from '../../../../../ts/simulator/training/modes/simpleModeBehavior.js';
 import { Car } from '../../../../../ts/car/car.js';
 import { Point } from '../../../../../ts/math/primitives/point.js';
+import type { SimpleWorld } from '../../../../../ts/world/simple/simpleWorld.js';
 
-function createMockSimpleWorld(laneCount = 3, roadWidth = 180) {
+/** Partial mock: traffic generation only reads the lane helpers. */
+function createMockSimpleWorld(laneCount = 3, roadWidth = 180): SimpleWorld {
   const laneWidth = roadWidth / laneCount;
-  return {
+  const world: Pick<SimpleWorld, 'getLaneCount' | 'getLaneCenter'> = {
     getLaneCount: () => laneCount,
     getLaneCenter: (lane: number) =>
       -roadWidth / 2 + laneWidth / 2 + lane * laneWidth,
   };
+  return world as unknown as SimpleWorld;
 }
 
 const START_INFO = { x: 0, y: 100, angle: 0 };
@@ -178,7 +181,6 @@ function mockCar(opts: Partial<MockCar> & { y: number }): MockCar {
     damaged: false,
     polygon: [new Point(opts.y, opts.y)],
     updateArgs: [],
-    y: opts.y,
     ...opts,
     update(...args: unknown[]) {
       car.updateArgs.push(args);

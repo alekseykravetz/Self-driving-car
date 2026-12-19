@@ -1,4 +1,4 @@
-import { Point } from '../../math/primitives/point.js';
+import type { Point } from '../../math/primitives/point.js';
 import { Polygon } from '../../math/primitives/polygon.js';
 import {
   lerp,
@@ -8,7 +8,7 @@ import {
   getFake3dPoint,
 } from '../../math/utils.js';
 import { drawPolygon } from '../../rendering/polygonRenderer.js';
-import { TreeDrawOptions } from '../types.js';
+import type { TreeDrawOptions } from '../types.js';
 
 /**
  * A tree decoration item. Instead of baking a full canopy polygon per tree, a

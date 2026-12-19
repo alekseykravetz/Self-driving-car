@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { CarBrainAdapter } from '../../../ts/car/brain/carBrainAdapter.js';
 import { NeuralNetwork } from '../../../ts/neural-network/network.js';
+import type { IntersectionPoint } from '../../../ts/car/physics/sensorRaycaster.js';
+import type { SensorReading } from '../../../ts/car/sensors/sensorReading.js';
+import { Point } from '../../../ts/math/primitives/point.js';
+
+/** A ray hit at the origin with the given normalized `offset`. */
+function reading(offset: number): IntersectionPoint {
+  return Object.assign(new Point(0, 0), { offset });
+}
 
 describe('CarBrainAdapter', () => {
   describe('inputLayerSize', () => {
@@ -17,11 +25,7 @@ describe('CarBrainAdapter', () => {
 
   describe('buildInput', () => {
     it('legacy mode: readings map to 1-offset', () => {
-      const readings = [
-        { offset: 0.2, x: 0, y: 0 },
-        null,
-        { offset: 0.8, x: 0, y: 0 },
-      ];
+      const readings = [reading(0.2), null, reading(0.8)];
       const result = CarBrainAdapter.buildInput(readings, 1, 3.24);
       expect(result[0]).toBeCloseTo(0.8, 5);
       expect(result[1]).toBe(0);
@@ -30,8 +34,8 @@ describe('CarBrainAdapter', () => {
     });
 
     it('stateAware mode: interleaves state', () => {
-      const readings = [{ offset: 0.2, x: 0, y: 0 }, null];
-      const sensorReadings = [
+      const readings = [reading(0.2), null];
+      const sensorReadings: SensorReading[] = [
         { distance: 0.2, state: 0.5, type: 'car', x: 0, y: 0 },
         { distance: 0.8, state: 1, type: 'border', x: 0, y: 0 },
       ];

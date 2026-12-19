@@ -313,7 +313,7 @@ export class TrainingSimulator extends SimulatorShell {
     });
   }
 
-  protected isPaused(): boolean {
+  protected override isPaused(): boolean {
     return this.#modalOpen || super.isPaused();
   }
 
@@ -331,7 +331,7 @@ export class TrainingSimulator extends SimulatorShell {
     this.#strategy.draw(time);
   }
 
-  protected onPausedRender(): void {
+  protected override onPausedRender(): void {
     if (this.#modalOpen) return;
     this.trainingManager.updateBestCarAndPool();
   }

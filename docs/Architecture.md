@@ -570,11 +570,15 @@ The repository retains one raw OSM import fixture in this folder:
 
 ## Type System
 
-### Global Interfaces (`ts/types.ts`)
+### Global Interfaces (`ts/global.d.ts`)
 
 ```typescript
-declare let carInfo: CarInfo | undefined; // From .car file inline scripts
-declare let world: World | undefined; // From .world file inline scripts
+declare global {
+  interface Window {
+    /** Debug/test handle to the active simulator (used by the `?paused=1` hook). */
+    __sim?: unknown;
+  }
+}
 ```
 
 ### IWorld Interface (`ts/world/types.ts`)

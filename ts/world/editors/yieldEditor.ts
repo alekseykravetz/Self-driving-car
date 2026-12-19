@@ -1,7 +1,7 @@
 import { MarkingEditor } from './markingEditor.js';
-import { World } from '../world.js';
+import type { World } from '../world.js';
 import type { EditorViewport } from '../types.js';
-import { Point } from '../../math/primitives/point.js';
+import type { Point } from '../../math/primitives/point.js';
 import { Yield } from '../markings/yield.js';
 
 export class YieldEditor extends MarkingEditor {
@@ -20,7 +20,7 @@ export class YieldEditor extends MarkingEditor {
    * @param directionVector The orientation vector (along the road).
    * @returns A new Yield instance.
    */
-  createMarking(center: Point, directionVector: Point): Yield {
+  override createMarking(center: Point, directionVector: Point): Yield {
     return new Yield(
       center,
       directionVector,
