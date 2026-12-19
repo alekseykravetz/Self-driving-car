@@ -16,6 +16,7 @@
 @import './atoms/_toolbar-btn.css';
 @import './atoms/_icon.css';
 @import './atoms/_tooltip.css';
+@import './atoms/_page-error.css';
 
 /* ── Molecules ──────────────────────────────────────────────────── */
 @import './molecules/_stat-row.css';

@@ -27,6 +27,7 @@ import type {
 } from './types.js';
 import { DEFAULT_LAYER_VISIBILITY, type BuildingSource } from './types.js';
 import { lerp, mulberry32, dot, subtract, normalize } from '../math/utils.js';
+import { toXY } from '../math/serialization.js';
 import { drawEnvelope } from '../rendering/envelopeRenderer.js';
 import { drawSegment } from '../rendering/segmentRenderer.js';
 import { WorldSignageRenderer } from './worldSignageRenderer.js';
@@ -149,24 +150,27 @@ export class World implements IWorld {
   zoom?: number;
   offset?: Point;
 
-  // Road signage placement cache, invalidated by Graph.hash() changes.
+  // Road signage placement caches, keyed by `graphRevision`.
   #signageRenderer = new WorldSignageRenderer();
   #roadMarkingsRenderer = new WorldRoadMarkingsRenderer();
   #bridgeRenderer = new WorldBridgeRenderer();
   #itemsRenderer = new WorldItemsRenderer();
   #drawOrderCache: {
-    hash: string;
+    revision: number;
     count: number;
     envelopes: Envelope[];
-    // Envelope AABBs, parallel to `envelopes`, computed once per hash change so
+    // Envelope AABBs, parallel to `envelopes`, computed once per revision so
     // per-frame viewport culling is an O(1) box test instead of re-walking
     // every (rounded, many-point) envelope polygon each frame.
     bounds: Aabb[];
   } | null = null;
-  // The graph hash computed once at the top of the current draw() frame. Lets
-  // internal helpers (bridge shadows/details) reuse it instead of triggering a
-  // fresh O(n) Graph.hash() via the default parameter.
-  #frameGraphHash: string | null = null;
+  // The key every graph-derived cache uses (tier-sorted envelopes, signage
+  // placements, crossroads / control centers). It changes only when someone
+  // says the graph changed (`markGraphChanged()`), or the world editor's
+  // detector sees it (`syncGraphRevision()`) — never by hashing per frame.
+  #graphRevision = 0;
+  // Last hash seen by `syncGraphRevision()`; null until its first call.
+  #detectedGraphHash: string | null = null;
 
   constructor(
     graph: Graph,
@@ -196,6 +200,39 @@ export class World implements IWorld {
     this.trafficManager = new TrafficManager(this.graph, this.markings);
 
     this.generate();
+  }
+
+  /**
+   * Version of the road graph as the caches see it. Every cache derived from
+   * the graph is keyed by this number, so a draw costs no `Graph.hash()`.
+   */
+  get graphRevision(): number {
+    return this.#graphRevision;
+  }
+
+  /**
+   * Tell the world its graph was changed in place (a point or segment added,
+   * moved or removed, or segment metadata edited). Invalidates every
+   * graph-derived cache on the next draw. A simulator never needs it — it
+   * loads a world and only reads the graph.
+   */
+  markGraphChanged(): void {
+    this.#graphRevision++;
+  }
+
+  /**
+   * Change detector for a host whose tools edit the graph freely (the world
+   * editor): hashes the graph — O(n) — and bumps `graphRevision` when the hash
+   * differs from the previous call. Returns the hash. Call it once per frame,
+   * before `draw()`; no other host should call it.
+   */
+  syncGraphRevision(): string {
+    const hash = this.graph.hash();
+    if (hash !== this.#detectedGraphHash) {
+      this.#detectedGraphHash = hash;
+      this.#graphRevision++;
+    }
+    return hash;
   }
 
   static load(input: World | WorldFileInfo): World {
@@ -290,32 +327,40 @@ export class World implements IWorld {
     }
 
     WorldGenerator.reanchorMarkings(world);
-    world.trafficManager = new TrafficManager(world.graph, world.markings);
+    world.trafficManager = new TrafficManager(
+      world.graph,
+      world.markings,
+      world.graphRevision,
+    );
 
     return world;
   }
 
   /**
-   * Serializes to the lean v2 world schema: must-have data (graph, params,
+   * Serializes to the lean world schema: must-have data (graph, params,
    * markings, corridors, viewport) plus a compact `decoration` block (tree seed
    * + prototype count + lightweight tree instances, and footprint-only
    * buildings). Derived road geometry (envelopes, road borders, lane guides,
    * separator borders) is intentionally dropped and rebuilt on load.
+   *
+   * Every part is written by its own explicit serializer and holds plain data
+   * only — no live object reaches `JSON.stringify`, so a field added to a
+   * class does not change the file format by accident.
    */
   toJSON(): object {
     return {
       version: WORLD_SCHEMA_VERSION,
-      graph: this.graph,
+      graph: this.graph.toJSON(),
       roadWidth: this.roadWidth,
       roadRoundness: this.roadRoundness,
       buildingWidth: this.buildingWidth,
       buildingMinLength: this.buildingMinLength,
       spacing: this.spacing,
       treeSize: this.treeSize,
-      markings: this.markings,
-      corridors: this.corridors,
+      markings: this.markings.map((m) => m.toJSON()),
+      corridors: this.corridors.map((c) => c.toJSON()),
       zoom: this.zoom,
-      offset: this.offset,
+      offset: this.offset && toXY(this.offset),
       buildingSource: this.buildingSource,
       decoration: {
         treeSeed: this.treeSeed,
@@ -404,7 +449,6 @@ export class World implements IWorld {
       carAlpha = 0.2,
       showCarNames = false,
       layers: layerOverrides,
-      graphHash: providedGraphHash,
       screenBounds,
     } = options;
 
@@ -413,20 +457,13 @@ export class World implements IWorld {
       ...layerOverrides,
     };
 
-    // Graph.hash() is O(n); compute it once per frame and share it with every
-    // consumer (traffic manager, draw-order cache, signage caches) instead of
-    // recomputing it in each — that was ~5 redundant passes per frame. When the
-    // caller already computed it (editor change-detection), reuse that.
-    const graphHash = providedGraphHash ?? this.graph.hash();
-    this.#frameGraphHash = graphHash;
-    this.#signageRenderer.setFrameHash(graphHash);
-
-    // Keep the traffic manager's hash-keyed caches (crossroads, control
-    // centers) current. Light states advance in `update()`, not here.
-    this.trafficManager.syncControlCenters(graphHash);
+    // Keep the traffic manager's revision-keyed caches (crossroads, control
+    // centers) current. Light states advance in `update()`, not here. No
+    // `Graph.hash()` is computed anywhere in a draw.
+    this.trafficManager.syncControlCenters(this.#graphRevision);
 
     if (layers.roads) {
-      this.#drawRoadLayer(ctx, graphHash, screenBounds);
+      this.#drawRoadLayer(ctx, screenBounds);
     }
 
     // Draw road markings (yield, stop, start, crosswalks, lights)
@@ -467,12 +504,12 @@ export class World implements IWorld {
    *  one-way arrows, and all road signage. */
   #drawRoadLayer(
     ctx: CanvasRenderingContext2D,
-    graphHash: string,
     screenBounds: WorldDrawOptions['screenBounds'],
   ): void {
+    const revision = this.#graphRevision;
     // Draw road envelopes (asphalt style, more wider then road borders itself)
     // Tier-sorted: higher-class roads paint on top of lower-class at overlaps.
-    const ordered = this.#getDrawOrderedEnvelopes(graphHash);
+    const ordered = this.#getDrawOrderedEnvelopes();
     const orderedBounds = this.#drawOrderCache!.bounds;
     for (let i = 0; i < ordered.length; i++) {
       const env = ordered[i];
@@ -485,11 +522,7 @@ export class World implements IWorld {
     }
 
     // Draw bridge elevation shadows (under borders, above asphalt fills).
-    this.#bridgeRenderer.drawShadows(
-      ctx,
-      this.#getDrawOrderedEnvelopes(graphHash),
-      screenBounds,
-    );
+    this.#bridgeRenderer.drawShadows(ctx, ordered, screenBounds);
 
     // Draw road borders (solid white lines)
     for (const seg of this.roadBorders) {
@@ -512,20 +545,22 @@ export class World implements IWorld {
     );
 
     // Draw one-way arrows
-    this.#signageRenderer.drawOneWayArrows(ctx, this.graph, screenBounds);
+    this.#signageRenderer.drawOneWayArrows(
+      ctx,
+      this.graph,
+      revision,
+      screenBounds,
+    );
 
     // Draw bridge deck details: concrete overlay, parapet railings,
     // guardrail posts, and expansion joints.
-    this.#bridgeRenderer.drawDetails(
-      ctx,
-      this.#getDrawOrderedEnvelopes(graphHash),
-      screenBounds,
-    );
+    this.#bridgeRenderer.drawDetails(ctx, ordered, screenBounds);
 
     // Draw road name labels
     this.#signageRenderer.drawRoadNames(
       ctx,
       this.graph,
+      revision,
       this.zoom,
       screenBounds,
     );
@@ -534,6 +569,7 @@ export class World implements IWorld {
     this.#signageRenderer.drawSpeedLimits(
       ctx,
       this.graph,
+      revision,
       this.zoom,
       screenBounds,
     );
@@ -542,12 +578,14 @@ export class World implements IWorld {
     this.#signageRenderer.drawRoadShields(
       ctx,
       this.graph,
+      revision,
       this.zoom,
       screenBounds,
     );
     this.#signageRenderer.drawExitSigns(
       ctx,
       this.graph,
+      revision,
       this.zoom,
       screenBounds,
     );
@@ -570,24 +608,23 @@ export class World implements IWorld {
   }
 
   /**
-   * Tier-sorted envelopes, recomputed only when the graph changes, as
-   * detected by its hash. Higher-class roads paint on top at overlaps.
+   * Tier-sorted envelopes, recomputed only when the graph revision changes.
+   * Higher-class roads paint on top at overlaps.
    */
-  #getDrawOrderedEnvelopes(
-    graphHash: string = this.#frameGraphHash ?? this.graph.hash(),
-  ): Envelope[] {
-    // Key on the envelope count as well as the graph hash: async generation
-    // repopulates `this.envelopes` WITHOUT changing the graph hash, so a
-    // hash-only key would keep serving the pre-generation (empty/old) set and
-    // leave the roads unfilled until the next hash change.
+  #getDrawOrderedEnvelopes(): Envelope[] {
+    // Key on the envelope count as well as the revision: async generation
+    // repopulates `this.envelopes` WITHOUT a graph change, so a revision-only
+    // key would keep serving the pre-generation (empty/old) set and leave the
+    // roads unfilled until the next graph change.
+    const revision = this.#graphRevision;
     if (
       !this.#drawOrderCache ||
-      this.#drawOrderCache.hash !== graphHash ||
+      this.#drawOrderCache.revision !== revision ||
       this.#drawOrderCache.count !== this.envelopes.length
     ) {
       const envelopes = sortEnvelopesByTier(this.envelopes);
       this.#drawOrderCache = {
-        hash: graphHash,
+        revision,
         count: this.envelopes.length,
         envelopes,
         bounds: envelopes.map((e) => polygonBounds(e.polygon)),

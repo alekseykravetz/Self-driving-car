@@ -224,7 +224,7 @@ still ran even with `screenBounds`:
 - **Envelope AABBs are cached, not recomputed.** The road-envelope cull used
   `polygonInView(env.polygon, …)`, which re-walked every (rounded, many-point)
   envelope polygon each frame. `World.#drawOrderCache` now stores a parallel
-  `bounds: Aabb[]` (via `polygonBounds`), computed once per `Graph.hash()`
+  `bounds: Aabb[]` (via `polygonBounds`), computed once per graph-revision
   change, and the asphalt loop culls with the O(1) `aabbInView(bounds[i], …)`.
 - **Signage is viewport-culled.** One-way arrows, road-name labels, speed-limit
   signs, road shields, and gantry exit signs previously drew **every** cached
@@ -232,16 +232,16 @@ still ran even with `screenBounds`:
   takes `screenBounds` and skips placements outside it via `pointInView` (which
   accepts any `{ x, y }`). One-way arrows alone were ~10% of a whole-city frame.
 
-### Static-world hash caching
+### Graph revision instead of a per-frame hash
 
-`Graph.hash()` is `O(segments × metadata)` and `World.draw()` runs it once per
-frame. In the **world editor** that is unavoidable (the graph is being edited),
-but a **training/traffic** simulator world never mutates while running, so
-`WorldTrainingStrategy` computes `world.graph.hash()` once in
-`initializeSimulator` (`#worldGraphHash`) and threads it as
-`WorldDrawOptions.graphHash`. This skips the per-frame hash entirely while
-keeping the traffic-manager, signage, and draw-order caches valid (their keys
-never change because the world is static).
+`Graph.hash()` is `O(segments × metadata)`. `World.draw()` never runs it: the
+traffic-manager, signage and draw-order caches are keyed by
+`World.graphRevision`, a number that changes only when the graph is reported
+changed (`world.markGraphChanged()`). In the **world editor** the graph is
+edited freely, so `WorldEditor.draw()` calls `world.syncGraphRevision()` once
+per frame — it hashes the graph and bumps the revision when the hash differs
+from the previous frame. A **simulator** world never mutates while running, so
+no simulator hashes its graph at all and the caches stay valid.
 
 ---
 

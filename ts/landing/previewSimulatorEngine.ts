@@ -21,6 +21,7 @@ import { carAngleFromDirection } from '../math/direction.js';
 import { Point } from '../math/primitives/point.js';
 import { scale } from '../math/utils.js';
 import type { Segment } from '../math/primitives/segment.js';
+import { FrameLoop } from '../rendering/frameLoop.js';
 
 /** Cell size (world px) for the border / traffic-control spatial grids. */
 const GRID_CELL_SIZE = 150;
@@ -62,10 +63,20 @@ export class PreviewSimulatorEngine {
 
   #clusterSegments: Segment[] = [];
   #camera = new Point(0, 0);
-  #rafId = -1;
   #initialized = false;
   #running = false;
   #paused: boolean;
+  // The preview is decorative: a frame that throws stops the showcase and is
+  // logged, without the page-error banner the simulator pages show.
+  #failed = false;
+  #loop = new FrameLoop({
+    step: () => this.#update(),
+    render: () => this.#draw(),
+    onError: (error) => {
+      this.#failed = true;
+      console.error('Preview: stopped on an error.', error);
+    },
+  });
 
   constructor({
     canvas,
@@ -85,7 +96,7 @@ export class PreviewSimulatorEngine {
 
   /** Start (or resume) the showcase loop, initializing the world on first use. */
   async activate(): Promise<void> {
-    if (this.#running) return;
+    if (this.#running || this.#failed) return;
     if (!this.#initialized) await this.#init();
     if (!this.#world) return;
 
@@ -95,22 +106,13 @@ export class PreviewSimulatorEngine {
       this.#draw();
       return;
     }
-    const step = (): void => {
-      if (!this.#running) return;
-      this.#update();
-      this.#draw();
-      this.#rafId = requestAnimationFrame(step);
-    };
-    this.#rafId = requestAnimationFrame(step);
+    this.#loop.start();
   }
 
   /** Stop the showcase loop (leaves the last frame painted on the canvas). */
   deactivate(): void {
     this.#running = false;
-    if (this.#rafId !== -1) {
-      cancelAnimationFrame(this.#rafId);
-      this.#rafId = -1;
-    }
+    this.#loop.stop();
   }
 
   resize(): void {
@@ -128,7 +130,7 @@ export class PreviewSimulatorEngine {
     this.#canvas.height = h;
     if (this.#viewport) {
       this.#viewport.center = new Point(w / 2, h / 2);
-      if (!this.#running) this.#draw();
+      if (!this.#running && !this.#failed) this.#draw();
     }
   }
 

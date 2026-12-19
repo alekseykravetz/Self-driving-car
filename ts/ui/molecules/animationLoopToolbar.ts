@@ -3,25 +3,33 @@ import { makeToolbarCollapsible } from './collapsibleToolbar.js';
 import { formatElapsedTime } from '../../math/worldUnits.js';
 
 /**
- * <animation-loop-toolbar> — floating toolbar that manages the simulator
- * animation loop. It owns the play/pause toggle (shared across every
- * SimulatorShell page) and the render-interval throttle read each frame by
- * `SimulatorShell.animate()`.
+ * <animation-loop-toolbar> — floating toolbar for the simulator frame loop:
+ * play/pause, the render-interval throttle, elapsed time and an FPS readout.
+ *
+ * It is a VIEW. The loop state (`LoopState` in `ts/rendering/frameLoop.ts`:
+ * paused, render interval, elapsed frames) is owned by the simulator shell;
+ * the shell pushes it in with the `set…` methods and hears about user input
+ * through the `set…Listener` callbacks. The only thing measured here is the
+ * FPS readout, which is display-only.
  */
 export class AnimationLoopToolbarElement extends HTMLElement {
-  #_paused: boolean = false;
-
   #pauseBtn: HTMLButtonElement | null = null;
+  #intervalInput: HTMLInputElement | null = null;
   #timeDisplay: HTMLElement | null = null;
-  #resetTimeBtn: HTMLButtonElement | null = null;
   #fpsDisplay: HTMLElement | null = null;
 
+  // Last values shown, re-applied when the element (re)connects.
+  #paused: boolean = false;
+  #renderInterval: number = 1;
   #elapsedFrames: number = 0;
+
   #renderedFrames: number = 0;
   #lastFpsUpdate: number = 0;
   #currentFps: number = 0;
 
-  #cachedRenderInterval: number = 1;
+  #onPauseToggle: (() => void) | null = null;
+  #onRenderIntervalChange: ((interval: number) => void) | null = null;
+  #onResetTime: (() => void) | null = null;
 
   constructor() {
     super();
@@ -31,25 +39,23 @@ export class AnimationLoopToolbarElement extends HTMLElement {
   connectedCallback(): void {
     this.innerHTML = AnimationLoopToolbarElement.template;
     this.#pauseBtn = this.querySelector('#loopPauseBtn');
-    this.#pauseBtn?.addEventListener('click', () => this.togglePause());
+    this.#pauseBtn?.addEventListener('click', () => this.#onPauseToggle?.());
 
     this.#timeDisplay = this.querySelector('#elapsedTimeDisplay');
-    this.#resetTimeBtn = this.querySelector('#resetTimeBtn');
-    this.#resetTimeBtn?.addEventListener('click', () => this.resetTime());
+    this.querySelector('#resetTimeBtn')?.addEventListener('click', () =>
+      this.#onResetTime?.(),
+    );
 
     this.#fpsDisplay = this.querySelector('#fpsDisplay');
     this.#lastFpsUpdate = performance.now();
 
-    this.#updateTimeDisplay();
-    this.#updateFpsDisplay();
-
     const intervalInput = this.querySelector(
       '#renderInterval',
     ) as HTMLInputElement | null;
+    this.#intervalInput = intervalInput;
     if (intervalInput) {
-      this.#cachedRenderInterval = this.#clampInterval(intervalInput.value);
       intervalInput.addEventListener('change', () => {
-        this.#cachedRenderInterval = this.#clampInterval(intervalInput.value);
+        this.#reportInterval(this.#clampInterval(intervalInput.value));
       });
 
       const step = (delta: number): void => {
@@ -57,7 +63,7 @@ export class AnimationLoopToolbarElement extends HTMLElement {
           String((Number(intervalInput.value) || 1) + delta),
         );
         intervalInput.value = String(next);
-        this.#cachedRenderInterval = next;
+        this.#reportInterval(next);
       };
       this.querySelector('#renderIntervalDec')?.addEventListener('click', () =>
         step(-1),
@@ -67,56 +73,77 @@ export class AnimationLoopToolbarElement extends HTMLElement {
       );
     }
 
+    this.setPaused(this.#paused);
+    this.setRenderInterval(this.#renderInterval);
+    this.setElapsedFrames(this.#elapsedFrames);
+    this.#updateFpsDisplay();
+
     makeToolbarCollapsible(this, 'Animation');
   }
 
-  /** Whether the simulation step is currently paused. */
-  get paused(): boolean {
-    return this.#_paused;
+  // ── User input out ───────────────────────────────────
+
+  /** The play/pause button was clicked. The owner decides the new state. */
+  setPauseToggleListener(cb: () => void): void {
+    this.#onPauseToggle = cb;
   }
 
   /**
-   * How many animation frames pass per rendered frame. Physics always runs at
-   * full rate; only the (heavier) draw pass is throttled by this value.
-   * Clamped to [1, 60]; 1 = draw every frame.
+   * The user chose a render interval (animation frames per drawn frame),
+   * already clamped to [1, 60].
    */
-  get renderInterval(): number {
-    return this.#cachedRenderInterval;
+  setRenderIntervalListener(cb: (interval: number) => void): void {
+    this.#onRenderIntervalChange = cb;
   }
 
-  #clampInterval(value: string): number {
-    const v = Math.round(Number(value));
-    return Number.isFinite(v) ? Math.min(60, Math.max(1, v)) : 1;
+  /** The reset-elapsed-time button was clicked. */
+  setResetTimeListener(cb: () => void): void {
+    this.#onResetTime = cb;
   }
 
-  /** Record one animation frame. Called by SimulatorShell.animate(). */
-  recordFrame(isRenderFrame: boolean = false): void {
-    if (!this.#_paused) {
-      this.#elapsedFrames++;
-      this.#updateTimeDisplay();
+  // ── Loop state in ────────────────────────────────────
+
+  /** Show the paused state on the play/pause button. */
+  setPaused(paused: boolean): void {
+    this.#paused = paused;
+    if (this.#pauseBtn) {
+      this.#pauseBtn
+        .querySelector('app-icon')
+        ?.setAttribute('name', paused ? 'play' : 'pause');
+      this.#pauseBtn.classList.toggle('active', !paused);
     }
+  }
+
+  /** Show the render interval in the number input. */
+  setRenderInterval(interval: number): void {
+    this.#renderInterval = interval;
+    if (this.#intervalInput) this.#intervalInput.value = String(interval);
+  }
+
+  /** Show the elapsed simulation time, given in animation frames. */
+  setElapsedFrames(frames: number): void {
+    this.#elapsedFrames = frames;
+    if (this.#timeDisplay) {
+      this.#timeDisplay.textContent = formatElapsedTime(frames);
+    }
+  }
+
+  /** Record one animation frame for the FPS readout (drawn frames count). */
+  recordFrame(isRenderFrame: boolean = false): void {
     if (isRenderFrame) {
       this.#renderedFrames++;
       this.#updateFpsCounter();
     }
   }
 
-  /** Get the total elapsed simulation frames. */
-  get elapsedTime(): number {
-    return this.#elapsedFrames;
+  #reportInterval(interval: number): void {
+    this.#renderInterval = interval;
+    this.#onRenderIntervalChange?.(interval);
   }
 
-  /** Reset the elapsed time counter to zero. */
-  resetTime(): void {
-    this.#elapsedFrames = 0;
-    this.#updateTimeDisplay();
-  }
-
-  /** Update the time display element with the current elapsed time. */
-  #updateTimeDisplay(): void {
-    if (this.#timeDisplay) {
-      this.#timeDisplay.textContent = formatElapsedTime(this.#elapsedFrames);
-    }
+  #clampInterval(value: string): number {
+    const v = Math.round(Number(value));
+    return Number.isFinite(v) ? Math.min(60, Math.max(1, v)) : 1;
   }
 
   /** Update FPS counter once per second. */
@@ -137,22 +164,6 @@ export class AnimationLoopToolbarElement extends HTMLElement {
     if (this.#fpsDisplay) {
       this.#fpsDisplay.textContent = `${this.#currentFps} fps`;
     }
-  }
-
-  /** Toggle (or force) the paused state, syncing the button glyph. */
-  togglePause(forceState?: boolean): void {
-    this.#_paused = forceState !== undefined ? forceState : !this.#_paused;
-    if (this.#pauseBtn) {
-      this.#pauseBtn
-        .querySelector('app-icon')
-        ?.setAttribute('name', this.#_paused ? 'play' : 'pause');
-      this.#pauseBtn.classList.toggle('active', !this.#_paused);
-    }
-  }
-
-  /** Programmatically set the paused state. */
-  setPaused(paused: boolean): void {
-    this.togglePause(paused);
   }
 
   static readonly template = ANIMATION_LOOP_TOOLBAR_TEMPLATE;

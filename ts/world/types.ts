@@ -129,12 +129,6 @@ export interface WorldDrawOptions {
   /** Per-layer visibility mask, merged over DEFAULT_LAYER_VISIBILITY. */
   layers?: Partial<WorldLayerVisibility>;
   /**
-   * Precomputed `Graph.hash()` for this frame. When the caller already
-   * computed the hash (e.g. the editor's change-detection), passing it here
-   * lets `World.draw()` reuse it instead of recomputing the O(n) hash.
-   */
-  graphHash?: string;
-  /**
    * Visible world rectangle for viewport culling. When provided, roads,
    * envelopes, lane markings, parking glyphs, bridges, and markings whose
    * bounding box lies fully off-screen are skipped. Omit to draw everything.

@@ -38,13 +38,16 @@ import { Viewport } from '../../viewport/viewport.js';
 import { MiniMap, wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
 import { KeyboardManager } from '../../input/keyboardManager.js';
 import { zoomViewBindings } from '../../input/viewShortcuts.js';
-import type { WorldSetupElement } from '../../ui/molecules/worldSetup.js';
-import type { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
-import type { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
-import type { EditorToolbarElement } from '../../ui/molecules/editorToolbar.js';
-import type { GenerationProgressElement } from '../../ui/molecules/generationProgress.js';
-import type { WorldEditorPanelElement } from '../../ui/organisms/worldEditorPanel.js';
+import { WorldSetupElement } from '../../ui/molecules/worldSetup.js';
+import { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
+import { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
+import { EditorToolbarElement } from '../../ui/molecules/editorToolbar.js';
+import { GenerationProgressElement } from '../../ui/molecules/generationProgress.js';
+import { WorldEditorPanelElement } from '../../ui/organisms/worldEditorPanel.js';
+import { optionalElement, requireElement } from '../../ui/atoms/dom.js';
 import { StoreWorldEditorPersistence } from './storeWorldEditorPersistence.js';
+import { FrameLoop } from '../../rendering/frameLoop.js';
+import { showPageError } from '../../ui/atoms/pageError.js';
 
 export interface Editor {
   enable(): void;
@@ -70,7 +73,16 @@ export class WorldEditor {
   #viewportMode: 'mouse' | 'touchpad' = 'mouse';
   #oldGraphHash: string | null = null;
   #autoRegen: boolean = false;
-  #animationFrameId: number = -1;
+  // The frame loop: one world step, then one draw, per animation frame. Only
+  // the step advances time — the extra `draw()` calls from resize / UI events
+  // / `pause()` must not. An exception in a frame stops the loop and is shown
+  // on the page.
+  #loop: FrameLoop = new FrameLoop({
+    step: () => this.#world.update(),
+    render: () => this.draw(),
+    onError: (error) =>
+      showPageError('The world editor stopped on an error', error),
+  });
   // True while an async (time-sliced) generation is in progress; blocks
   // re-entrant generation requests.
   #generating: boolean = false;
@@ -179,23 +191,27 @@ export class WorldEditor {
       getElement<HTMLTextAreaElement>('osmDataContainer');
     this.#openOverpassBtn = getElement<HTMLButtonElement>('openOverpassBtn');
     this.#copyFilterBtn = getElement<HTMLButtonElement>('copyFilterBtn');
-    this.#editorToolbar = document.querySelector(
+    this.#editorToolbar = requireElement(
       'editor-toolbar',
-    ) as EditorToolbarElement;
-    this.#worldToolbar = document.querySelector(
-      'world-setup',
-    ) as WorldSetupElement;
-    this.#shortcutsToolbar = document.querySelector(
+      EditorToolbarElement,
+    );
+    this.#worldToolbar = requireElement('world-setup', WorldSetupElement);
+    this.#shortcutsToolbar = requireElement(
       'shortcuts-toolbar',
-    ) as ShortcutsToolbarElement;
-    this.#worldLayersToolbar = document.querySelector(
+      ShortcutsToolbarElement,
+    );
+    this.#worldLayersToolbar = requireElement(
       'world-layers-toolbar',
-    ) as WorldLayersToolbarElement;
-    this.#worldEditorPanel = document.querySelector(
+      WorldLayersToolbarElement,
+    );
+    this.#worldEditorPanel = requireElement(
       'world-editor-panel',
-    ) as WorldEditorPanelElement;
-    this.#generationProgress =
-      document.querySelector<GenerationProgressElement>('generation-progress');
+      WorldEditorPanelElement,
+    );
+    this.#generationProgress = optionalElement(
+      'generation-progress',
+      GenerationProgressElement,
+    );
   }
 
   /* Adds event listeners to DOM elements. */
@@ -569,7 +585,10 @@ export class WorldEditor {
 
     // On graph change, refresh cheap road geometry + marking anchors,
     // and optionally the expensive building/tree placement (auto-regen).
-    const currentGraphHash = this.#world.graph.hash();
+    // `syncGraphRevision()` is the one per-frame graph hash in the app: it
+    // also bumps the world's revision, which invalidates every graph-derived
+    // draw cache, so the editor tools may edit the graph freely.
+    const currentGraphHash = this.#world.syncGraphRevision();
     if (currentGraphHash !== this.#oldGraphHash) {
       WorldGenerator.generateRoads(this.#world);
       WorldGenerator.reanchorMarkings(this.#world);
@@ -587,13 +606,10 @@ export class WorldEditor {
     // Get the current viewpoint based on viewport offset
     const viewPoint = scale(this.#viewport.getOffset(), -1);
 
-    // Draw the world with the current per-layer visibility mask. Reuse the
-    // hash already computed above for change detection so world.draw doesn't
-    // recompute it.
+    // Draw the world with the current per-layer visibility mask.
     this.#world.draw(this.#ctx, {
       viewPoint,
       layers: this.#layerVisibility,
-      graphHash: currentGraphHash,
       screenBounds: this.#viewport.getVisibleBounds(),
       renderRadius: this.#viewport.getRenderRadius(),
     });
@@ -623,27 +639,17 @@ export class WorldEditor {
   }
 
   /**
-   * Animation loop using requestAnimationFrame. Safe to call while already
-   * running: the pending frame is cancelled first, so there is never more than
-   * one loop (cancelling the frame that is currently firing is a no-op).
+   * Start the animation loop, running the first frame (one world step + one
+   * draw) right away. Idempotent: calling it while the loop is running does
+   * nothing, so there is never more than one loop.
    */
   animate(): void {
-    if (this.#animationFrameId !== -1) {
-      cancelAnimationFrame(this.#animationFrameId);
-    }
-    // One world step per animation frame (traffic-light clock). Only here:
-    // the extra `draw()` calls from resize / UI events / `pause()` must not
-    // advance time.
-    this.#world.update();
-    this.draw();
-    this.#animationFrameId = requestAnimationFrame(this.animate.bind(this));
+    this.#loop.startNow();
   }
 
+  /** Stop the animation loop and repaint once (the `?paused=1` hook). */
   pause(): void {
-    if (this.#animationFrameId !== -1) {
-      cancelAnimationFrame(this.#animationFrameId);
-      this.#animationFrameId = -1;
-    }
+    this.#loop.stop();
     this.draw();
   }
 }

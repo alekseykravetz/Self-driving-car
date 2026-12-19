@@ -507,9 +507,38 @@ vi.mock('../../../../ts/world/markings/yield.js', () => ({
   },
 }));
 
+// The page host obtains its custom elements through
+// `requireElement(tag, Class)`, which checks `instanceof Class`. The real
+// element modules need a browser, so each is replaced by a bare class and the
+// matching mock element is made an instance of it (see `asInstanceOf`).
+vi.mock('../../../../ts/ui/molecules/editorToolbar.js', () => ({
+  EditorToolbarElement: class {},
+}));
+vi.mock('../../../../ts/ui/molecules/worldSetup.js', () => ({
+  WorldSetupElement: class {},
+}));
+vi.mock('../../../../ts/ui/molecules/shortcutsToolbar.js', () => ({
+  ShortcutsToolbarElement: class {},
+}));
+vi.mock('../../../../ts/ui/molecules/worldLayersToolbar.js', () => ({
+  WorldLayersToolbarElement: class {},
+}));
+vi.mock('../../../../ts/ui/molecules/generationProgress.js', () => ({
+  GenerationProgressElement: class {},
+}));
+vi.mock('../../../../ts/ui/organisms/worldEditorPanel.js', () => ({
+  WorldEditorPanelElement: class {},
+}));
+
 // ── Module under test ─────────────────────────────────────
 
 import { WorldEditor } from '../../../../ts/world/page/worldEditorPage.js';
+import { EditorToolbarElement } from '../../../../ts/ui/molecules/editorToolbar.js';
+import { WorldSetupElement } from '../../../../ts/ui/molecules/worldSetup.js';
+import { ShortcutsToolbarElement } from '../../../../ts/ui/molecules/shortcutsToolbar.js';
+import { WorldLayersToolbarElement } from '../../../../ts/ui/molecules/worldLayersToolbar.js';
+import { GenerationProgressElement } from '../../../../ts/ui/molecules/generationProgress.js';
+import { WorldEditorPanelElement } from '../../../../ts/ui/organisms/worldEditorPanel.js';
 import { DEFAULT_LAYER_VISIBILITY } from '../../../../ts/world/types.js';
 import type {
   EditorType,
@@ -523,6 +552,20 @@ import { Point } from '../../../../ts/math/primitives/point.js';
 import { Segment } from '../../../../ts/math/primitives/segment.js';
 
 // ── Helpers ───────────────────────────────────────────────
+
+/** Makes a mock element pass `instanceof ctor` without changing its members. */
+function asInstanceOf<T extends object>(
+  mock: T,
+  ctor: { prototype: object },
+): T {
+  return Object.setPrototypeOf(mock, ctor.prototype) as T;
+}
+
+asInstanceOf(toolbarMocks.editorToolbar, EditorToolbarElement);
+asInstanceOf(toolbarMocks.worldToolbar, WorldSetupElement);
+asInstanceOf(toolbarMocks.shortcutsToolbar, ShortcutsToolbarElement);
+asInstanceOf(toolbarMocks.worldLayersToolbar, WorldLayersToolbarElement);
+asInstanceOf(toolbarMocks.worldEditorPanel, WorldEditorPanelElement);
 
 function makeCanvas(): HTMLCanvasElement {
   return {
@@ -1124,11 +1167,14 @@ describe('WorldEditor', () => {
   });
 
   describe('OSM import view ports', () => {
-    const progress = {
-      start: vi.fn(),
-      update: vi.fn(),
-      finish: vi.fn(),
-    };
+    const progress = asInstanceOf(
+      {
+        start: vi.fn(),
+        update: vi.fn(),
+        finish: vi.fn(),
+      },
+      GenerationProgressElement,
+    );
 
     beforeEach(() => {
       querySelectors.set('generation-progress', progress);

@@ -235,7 +235,7 @@ These guide segments are used for:
 
 ### Step 4: One-Way Arrows
 
-One-way arrows use **chain-aware placement**: connected one-way segments are grouped into chains and arrows are evenly spaced (~200 px) along the total chain. On OSM-imported maps, this gives continuous arrow spacing across intersections instead of resetting per segment. Each arrow renders as a shaft line + filled triangular head, pointing in the segment's own p1→p2 traffic direction even when the placement walk traverses it backward. Placements are computed by `ts/world/oneWayArrows.ts` and cached in `World.#oneWayArrowCache` keyed by `Graph.hash()`.
+One-way arrows use **chain-aware placement**: connected one-way segments are grouped into chains and arrows are evenly spaced (~200 px) along the total chain. On OSM-imported maps, this gives continuous arrow spacing across intersections instead of resetting per segment. Each arrow renders as a shaft line + filled triangular head, pointing in the segment's own p1→p2 traffic direction even when the placement walk traverses it backward. Placements are computed by `ts/world/oneWayArrows.ts` and cached in `World.#oneWayArrowCache` keyed by the world's graph revision.
 
 ---
 
@@ -634,8 +634,8 @@ and the upstream offset (road half-width, capped at half the edge span).
 
 On-road signage placement is computed by the pure module
 `ts/world/roadSignage.ts` (no canvas) and rendered by `World.draw()` when the
-viewport zoom is ≥ 0.4 (`MIN_SIGNAGE_ZOOM`). Placements are cached on `World`
-keyed by `Graph.hash()` and recomputed only when the graph changes.
+viewport zoom is ≥ 0.4 (`MIN_SIGNAGE_ZOOM`). Placements are cached by the
+world's graph revision and recomputed only when the graph changes.
 
 > **Performance.** The placement math groups/chains segments by shared
 > endpoints. All shared-endpoint logic — `buildConnectedComponents` and
@@ -683,7 +683,7 @@ variants get a blue background with white text; primary/secondary and their
 `_link` variants get a white background with black text and black border;
 others default to white background with black text. Computed by
 `computeRoadShieldPlacements()` in `roadSignage.ts`, cached in
-`World.#shieldCache` keyed by `Graph.hash()`.
+the signage renderer's `#shieldCache`, keyed by the graph revision.
 
 **Exit destination signs** — `_link` highway types (`motorway_link`,
 `trunk_link`, etc.) with a `destination` tag render as green gantry-style
@@ -691,18 +691,19 @@ signs with white text, placed at the endpoint of the link segment that
 connects to the higher-tier road. If `destinationRef` exists, it renders as a
 smaller badge on the left side. Multiple destinations (semicolon-separated)
 stack vertically. Computed by `computeExitSignPlacements()` in
-`roadSignage.ts`, cached in `World.#exitSignCache` keyed by `Graph.hash()`.
+`roadSignage.ts`, cached in the signage renderer's `#exitSignCache`, keyed by
+the graph revision.
 
 ### Serialization
 
-All metadata fields are optional and serialized automatically via
-`JSON.stringify` (they are enumerable properties on `Segment`). `Graph.load()`
-restores them after reconstructing the segment endpoints. `Graph.hash()`
-folds the lane count, `name`, `maxSpeed`, `ref`, `destination`,
-`destinationRef`, `nameEn`, `nameHe`, `nameAr`, `nameRu`, `maxspeedType`, and
-the `bridge`/`layer`/`laneMarkings`/`roundabout` flags into its mix so metadata
-changes trigger road regeneration in the editor and invalidate the cached
-signage, shield, and exit-sign placements. Legacy worlds without metadata load
+All metadata fields are optional. They are defined once, in
+`SEGMENT_METADATA_KINDS` (`ts/math/primitives/segment.ts`), and that list
+drives the constructor copy, `Segment.toJSON()` (a set field is written, an
+unset one is not), `Graph.load()` (restored after reconstructing the segment
+endpoints) and `Graph.hash()` (every field is folded). In the editor a
+metadata change therefore changes the hash, which triggers road regeneration
+and — through `world.syncGraphRevision()` — invalidates the cached signage,
+shield, and exit-sign placements. Legacy worlds without metadata load
 and render with the original 2-lane defaults.
 
 ---
@@ -777,9 +778,10 @@ class TrafficManager {
   releaseOverride(light: Light): void;
   releaseAllOverrides(): void;
 
-  // Cache maintenance only. graphHash is the per-frame Graph.hash(), passed
-  // in by World.draw(). Never advances the light clock.
-  syncControlCenters(graphHash: string): void;
+  // Cache maintenance only. graphRevision is World.graphRevision, passed in
+  // by World.draw() (a number that changes when the graph does — no hash is
+  // computed here). Never advances the light clock.
+  syncControlCenters(graphRevision: number): void;
 
   // One simulation step: sets light states, then frameCount++. Called from
   // World.update(), once per step, never from rendering.
@@ -796,11 +798,11 @@ with degree > 2 — near-linear, replacing the original `O(points × segments)`
 scan (`seg.includes(point)` for every point×segment pair) that froze large OSM
 imports. Two caches further reduce work:
 
-- **Crossroads** are cached by `Graph.hash()` — the near-linear scan reruns only
-  when the graph topology actually changes.
-- **Control centers** are rebuilt only when a cheap signature (graph hash +
+- **Crossroads** are cached per graph revision — the near-linear scan reruns
+  only when the world reports its graph changed.
+- **Control centers** are rebuilt only when a cheap signature (graph revision +
   Light count + Light positions) changes. `syncControlCenters()` calls
-  `#refreshControlCenters(graphHash)`, which is a no-op on frames where nothing
+  `#refreshControlCenters(graphRevision)`, which is a no-op on frames where nothing
   changed. Overrides don't change the signature (they're handled in the cycling
   loop), so pausing/cycling a light never triggers a rebuild.
 

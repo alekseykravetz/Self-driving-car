@@ -66,34 +66,49 @@ abstract class SimulatorShell {
 | Responsive layout + mobile defaults           | `SimulatorShell`  |
 | Network visualizer rendering                  | `SimulatorShell`  |
 | Spatial heatmap grid + renderer               | `SimulatorShell`  |
-| Render-throttled `requestAnimationFrame` loop | `SimulatorShell`  |
+| Render-throttled frame loop (`FrameLoop`)     | `SimulatorShell`  |
 | World loading, car physics, spawning, fitness | Concrete subclass |
 
 ### Animation loop contract
 
-`animate()` runs every frame and is never cancelled. It reads the live
-`renderInterval` from the animation-loop-toolbar panel, steps `update()` every
-frame (unless `isPaused()` returns true), and runs the heavier `draw()` pass only
-on render frames. The shared `isPaused()` reads the play/pause toggle owned by
-`<animation-loop-toolbar>`. While paused, render frames call `onPausedRender()`
-instead of `update()`. Subclasses call `this.animate(0)` once at the end of their
-constructor to start the loop.
+The shell composes one `FrameLoop` (`ts/rendering/frameLoop.ts` — the only
+module allowed to call `requestAnimationFrame`). `animate()` starts it and is
+idempotent: calling it on a running shell does nothing. Each frame the loop
+calls the shell's step (`update()`, unless `isPaused()`) and then its render
+half, which runs the heavier `draw()` pass only on render frames. While paused,
+render frames call `onPausedRender()` instead of `update()`. Subclasses call
+`this.animate(0)` once at the end of their constructor to start the loop.
+
+Pacing state lives in the shell's `loopState` (a plain `LoopState`: `paused`,
+`renderInterval`, `elapsedFrames`), not in a DOM element. `setPaused()`,
+`togglePause()` and `isPaused()` are the pause API; `<animation-loop-toolbar>`
+only shows that state and reports clicks back, so a page without the toolbar
+(the race page) runs the same loop.
+
+**Errors are contained.** If `update()` or `draw()` throws, the loop stops, no
+further frame is scheduled, and the page shows a banner
+("The simulator stopped on an error", via `showPageError`) instead of a
+silently frozen canvas. `pause()` (the `?paused=1` test hook) stops the loop
+and repaints once.
 
 ### Blocking modal pause pattern
 
-`animate()` runs `update()`/`draw()` every frame regardless of any DOM modal
-covering the canvas — a blocking `<dialog role="modal">`-style custom element
-does **not** pause the shell's rAF loop by itself. `TrainingInitModalElement`
-(`TrainingSimulator`) and `HumanTrainingConfigModalElement`
-(`HumanBackpropSimulator`) are the two real blocking modals in the app; both
-follow the same fix so heavy population physics / world+minimap+camera redraw
-/ DOM-heavy panel refresh don't starve the main thread and lag the modal's own
-inputs while it's open:
+A DOM modal covering the canvas does not stop the frame loop by itself, and
+heavy population physics / world+minimap+camera redraw / DOM-heavy panel
+refresh would starve the main thread and lag the modal's own inputs.
+`TrainingInitModalElement` (`TrainingSimulator`) and
+`HumanTrainingConfigModalElement` (`HumanBackpropSimulator`) are the two real
+blocking modals in the app; both use the shell's one mechanism:
 
-- a private `#modalOpen` flag, set `true` right before `modal.open({...})`
-- set back to `false` inside both the `onStart` and `onCancel` callbacks passed to `open()`
-- `protected isPaused(): boolean { return this.#modalOpen || super.isPaused(); }` — skips `update()`
-- an early return at the top of `protected draw()` when `#modalOpen` — skips the world/minimap/camera redraw and any DOM-heavy panel refresh
+- `this.setModalOpen(true)` right before `modal.open({...})`
+- `this.setModalOpen(false)` inside both the `onStart` and `onCancel` callbacks passed to `open()`
+
+`setModalOpen` maps to `FrameLoop.suspend()` / `resume()`: while the modal is
+open no `update()`, `draw()` or `onPausedRender()` runs — a frame only keeps
+the canvas layout sized. It is a boolean rather than a counter because a modal
+can be re-opened from the keyboard while it is already open; one close must
+release it. A new blocking modal uses the same two calls — do not add a
+private flag with `isPaused()`/`draw()` overrides.
 
 Traffic/Race simulators have no blocking modals and are unaffected; their live
 panels already do per-row diffed DOM writes so no throttle is needed there.
@@ -116,8 +131,8 @@ The `<animation-loop-toolbar>` custom element provides real-time controls and mo
    - Physics always runs at full 60 FPS; only draw pass is throttled
    - Higher values = more frames skipped = faster simulation with choppier visuals
    - Useful for speeding up training without affecting physics accuracy
-   - The `<input>` value is read once on `change` and cached in `#cachedRenderInterval` —
-     no `querySelector` in the hot path (every rAF frame).
+   - The `<input>` value is read on `change` and reported to the shell, which
+     keeps it in `loopState.renderInterval` — no DOM read in the frame loop.
 
 3. **Elapsed Simulation Time** (HH:MM:SS)
 
@@ -135,17 +150,18 @@ The `<animation-loop-toolbar>` custom element provides real-time controls and mo
 **Code interface:**
 
 ```typescript
+// A view: it holds no simulation state. The shell owns `LoopState`.
 class AnimationLoopToolbarElement extends HTMLElement {
-  // State
-  get paused(): boolean;
-  get renderInterval(): number; // [1, 10]
-  get elapsedTime(): number; // total frames
-
-  // Control
-  togglePause(forceState?: boolean): void;
+  // Show state (called by the shell)
   setPaused(paused: boolean): void;
-  resetTime(): void;
-  recordFrame(isRenderFrame: boolean = false): void; // called by SimulatorShell.animate()
+  setRenderInterval(interval: number): void; // clamped to [1, 10]
+  setElapsedFrames(frames: number): void;
+  recordFrame(isRenderFrame: boolean = false): void; // FPS counter only
+
+  // Report user input (wired by the shell)
+  setPauseToggleListener(listener: () => void): void;
+  setRenderIntervalListener(listener: (interval: number) => void): void;
+  setResetTimeListener(listener: () => void): void;
 }
 ```
 
@@ -249,7 +265,7 @@ this.trainingManager.configure({
   getStartInfo: () => this.#getStartInfo(), // Spawn position + angle
   onCarsCreated: (cars) => {
     this.#updateRoadBorders(); // Rebuild corridor/borders for new cars
-    this.animationLoopToolbar.setPaused(false); // Auto-resume on new cars
+    this.setPaused(false); // Auto-resume on new cars
   },
 });
 
@@ -604,16 +620,16 @@ interface WorldDrawOptions {
   bestCar?: Car | null; // Highlighted car drawn with its sensor rays
   showStartMarkings?: boolean;
   renderRadius?: number;
-  graphHash?: string; // Precomputed Graph.hash() for this frame (reused if given)
   screenBounds?: VisibleWorldRect; // Visible world rect for viewport culling
 }
 ```
 
-> **Static-world hash (perf).** The training world graph never mutates while
-> training runs, so `WorldTrainingStrategy` computes `world.graph.hash()` once
-> in `initializeSimulator` (`#worldGraphHash`) and passes it as
-> `graphHash` every frame — skipping the per-frame O(n) hash while keeping the
-> traffic-manager / signage / draw-order caches valid. It also passes
+> **No graph hash in a draw (perf).** Every graph-derived cache (traffic
+> manager, signage, draw order) is keyed by `World.graphRevision`, a number
+> that changes only when the graph is reported changed. A simulator loads a
+> world and never edits its graph, so no simulator computes `Graph.hash()` —
+> only the world editor does, once per frame, as its change detector
+> (`world.syncGraphRevision()`). The training strategy passes
 > `screenBounds: viewport.getVisibleBounds()` so off-screen roads/markings/
 > signage are culled (see
 > [Viewport § Viewport Culling](Viewport.md#viewport-culling-getvisiblebounds)).
@@ -660,16 +676,19 @@ overrides: when tracking is **Keys**, the KEYS car wins for all of the above.
 ### Animation Loop (Pseudocode)
 
 The loop has three clearly separated concerns: **update**, **panel refresh**, and
-**draw**. The RAF always keeps running — pause only gates the update step.
+**draw**. `FrameLoop` schedules the frames and keeps running while the user
+pause is on — pause only gates the update step. The two halves below are the
+`step` and `render` callbacks the shell gives the loop.
 
 ```typescript
-animate(time: number): void {
-  const interval = animationLoopToolbar.renderInterval;
+// One frame, as FrameLoop runs it (step, then render; a throw stops the loop).
+frame(time: number): void {
+  const interval = loopState.renderInterval;
   const render = framesSinceRender >= interval - 1;
   framesSinceRender = render ? 0 : framesSinceRender + 1;
 
-  // --- UPDATE PHASE (skipped when paused) ---
-  if (!animationLoopToolbar.paused) {
+  // --- UPDATE PHASE (skipped when paused, or held by a blocking modal) ---
+  if (!loopState.paused) {
     // #updateSimple() or #updateWorld() depending on mode:
     //   0. world.update() — one simulation step of the traffic-light clock
     //      (world mode; never called from draw)
@@ -696,8 +715,8 @@ animate(time: number): void {
     this.#draw(time);
   }
 
-  // Loop always continues — pause never cancels the RAF.
-  requestAnimationFrame(this.animate.bind(this));
+  // FrameLoop schedules the next frame — unless step/render threw, in which
+  // case the loop stops and the page shows an error banner.
 }
 ```
 

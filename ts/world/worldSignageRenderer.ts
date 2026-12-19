@@ -31,88 +31,80 @@ import type { VisibleWorldRect } from '../math/primitives/rect.js';
  * refs), and gantry exit signs (destinations).
  *
  * Placement math lives in the pure modules `roadSignage.ts` /
- * `oneWayArrows.ts`; this collaborator caches those placements by
- * `Graph.hash()` and owns only canvas drawing (inside `draw*` methods).
+ * `oneWayArrows.ts`; this collaborator caches those placements by the graph
+ * revision its caller passes to every `draw*` method (`World.graphRevision`:
+ * a number that changes when the graph does — nothing here hashes the graph)
+ * and owns only canvas drawing.
  * `World` decides *when* signage draws; this class decides *how*.
  */
 export class WorldSignageRenderer {
-  // Road signage placement caches, invalidated by Graph.hash() changes.
+  // Road signage placement caches, one per kind, keyed by graph revision.
   #signageCache: {
-    hash: string;
+    key: string;
     labels: StreetLabelPlacement[];
     signs: SpeedSignPlacement[];
   } | null = null;
-  #oneWayArrowCache: { hash: string; arrows: OneWayArrowPlacement[] } | null =
+  #oneWayArrowCache: {
+    revision: number;
+    arrows: OneWayArrowPlacement[];
+  } | null = null;
+  #shieldCache: { revision: number; shields: RoadShieldPlacement[] } | null =
     null;
-  #shieldCache: { hash: string; shields: RoadShieldPlacement[] } | null = null;
-  #exitSignCache: { hash: string; signs: ExitSignPlacement[] } | null = null;
-
-  // Precomputed graph hash for the current frame. `Graph.hash()` is O(n) and was
-  // being recomputed once per signage getter (~5 passes/frame). World sets this
-  // once via setFrameHash() so all getters share a single hash computation.
-  #frameHash: string | null = null;
-
-  /**
-   * Supplies the graph hash for the current draw frame so the placement getters
-   * avoid recomputing `Graph.hash()` individually. Pass `null` to fall back to
-   * computing the hash on demand.
-   */
-  setFrameHash(hash: string | null): void {
-    this.#frameHash = hash;
-  }
-
-  #graphHash(graph: Graph): string {
-    return this.#frameHash ?? graph.hash();
-  }
+  #exitSignCache: { revision: number; signs: ExitSignPlacement[] } | null =
+    null;
 
   /**
    * Street-label and speed-sign placements, recomputed only when the graph
-   * (geometry or name/maxSpeed metadata) changes, as detected by its hash.
+   * revision (geometry or name/maxSpeed metadata changed) or the signage
+   * language changes.
    */
-  #getSignage(graph: Graph): {
+  #getSignage(
+    graph: Graph,
+    revision: number,
+  ): {
     labels: StreetLabelPlacement[];
     signs: SpeedSignPlacement[];
   } {
     // Fold the active signage language into the key: it selects label text but
     // is not part of the graph, so a language change must invalidate the cache.
-    const hash = `${this.#graphHash(graph)}|${getSignageLanguage()}`;
-    if (!this.#signageCache || this.#signageCache.hash !== hash) {
+    const key = `${revision}|${getSignageLanguage()}`;
+    if (!this.#signageCache || this.#signageCache.key !== key) {
       const signs = computeSpeedSignPlacements(graph);
       const labels = computeStreetLabelPlacements(graph.segments, {
         avoid: signs,
       });
-      this.#signageCache = { hash, labels, signs };
+      this.#signageCache = { key, labels, signs };
     }
     return this.#signageCache;
   }
 
-  #getOneWayArrows(graph: Graph): OneWayArrowPlacement[] {
-    const hash = this.#graphHash(graph);
-    if (!this.#oneWayArrowCache || this.#oneWayArrowCache.hash !== hash) {
+  #getOneWayArrows(graph: Graph, revision: number): OneWayArrowPlacement[] {
+    if (
+      !this.#oneWayArrowCache ||
+      this.#oneWayArrowCache.revision !== revision
+    ) {
       this.#oneWayArrowCache = {
-        hash,
+        revision,
         arrows: computeOneWayArrowPlacements(graph),
       };
     }
     return this.#oneWayArrowCache.arrows;
   }
 
-  #getRoadShields(graph: Graph): RoadShieldPlacement[] {
-    const hash = this.#graphHash(graph);
-    if (!this.#shieldCache || this.#shieldCache.hash !== hash) {
+  #getRoadShields(graph: Graph, revision: number): RoadShieldPlacement[] {
+    if (!this.#shieldCache || this.#shieldCache.revision !== revision) {
       this.#shieldCache = {
-        hash,
+        revision,
         shields: computeRoadShieldPlacements(graph),
       };
     }
     return this.#shieldCache.shields;
   }
 
-  #getExitSigns(graph: Graph): ExitSignPlacement[] {
-    const hash = this.#graphHash(graph);
-    if (!this.#exitSignCache || this.#exitSignCache.hash !== hash) {
+  #getExitSigns(graph: Graph, revision: number): ExitSignPlacement[] {
+    if (!this.#exitSignCache || this.#exitSignCache.revision !== revision) {
       this.#exitSignCache = {
-        hash,
+        revision,
         signs: computeExitSignPlacements(graph),
       };
     }
@@ -123,9 +115,10 @@ export class WorldSignageRenderer {
   drawOneWayArrows(
     ctx: CanvasRenderingContext2D,
     graph: Graph,
+    graphRevision: number,
     screenBounds?: VisibleWorldRect,
   ): void {
-    const arrows = this.#getOneWayArrows(graph);
+    const arrows = this.#getOneWayArrows(graph, graphRevision);
     const totalLen = ONE_WAY_ARROW_SHAFT_PX + ONE_WAY_ARROW_HEAD_PX;
     const originalLineCap = ctx.lineCap;
     const originalLineWidth = ctx.lineWidth;
@@ -168,6 +161,7 @@ export class WorldSignageRenderer {
   drawRoadShields(
     ctx: CanvasRenderingContext2D,
     graph: Graph,
+    graphRevision: number,
     zoom: number | undefined,
     screenBounds?: VisibleWorldRect,
   ): void {
@@ -181,7 +175,7 @@ export class WorldSignageRenderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    for (const s of this.#getRoadShields(graph)) {
+    for (const s of this.#getRoadShields(graph, graphRevision)) {
       if (screenBounds && !pointInView(s, screenBounds)) continue;
       const type = s.highwayType ?? '';
       const blue =
@@ -227,6 +221,7 @@ export class WorldSignageRenderer {
   drawExitSigns(
     ctx: CanvasRenderingContext2D,
     graph: Graph,
+    graphRevision: number,
     zoom: number | undefined,
     screenBounds?: VisibleWorldRect,
   ): void {
@@ -236,7 +231,7 @@ export class WorldSignageRenderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    for (const s of this.#getExitSigns(graph)) {
+    for (const s of this.#getExitSigns(graph, graphRevision)) {
       if (screenBounds && !pointInView(s, screenBounds)) continue;
       const dests = s.destination
         .split(';')
@@ -306,6 +301,7 @@ export class WorldSignageRenderer {
   drawRoadNames(
     ctx: CanvasRenderingContext2D,
     graph: Graph,
+    graphRevision: number,
     zoom: number | undefined,
     screenBounds?: VisibleWorldRect,
   ): void {
@@ -315,7 +311,7 @@ export class WorldSignageRenderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    for (const label of this.#getSignage(graph).labels) {
+    for (const label of this.#getSignage(graph, graphRevision).labels) {
       if (screenBounds && !pointInView(label, screenBounds)) continue;
       ctx.save();
       ctx.translate(label.x, label.y);
@@ -335,6 +331,7 @@ export class WorldSignageRenderer {
   drawSpeedLimits(
     ctx: CanvasRenderingContext2D,
     graph: Graph,
+    graphRevision: number,
     zoom: number | undefined,
     screenBounds?: VisibleWorldRect,
   ): void {
@@ -342,7 +339,7 @@ export class WorldSignageRenderer {
 
     const signRadius = 16;
 
-    for (const sign of this.#getSignage(graph).signs) {
+    for (const sign of this.#getSignage(graph, graphRevision).signs) {
       if (screenBounds && !pointInView(sign, screenBounds)) continue;
       // Draw red ring
       ctx.beginPath();

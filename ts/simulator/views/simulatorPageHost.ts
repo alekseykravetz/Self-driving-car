@@ -1,34 +1,51 @@
-import type { WorldSetupElement } from '../../ui/molecules/worldSetup.js';
-import type { LayoutToolbarElement } from '../../ui/molecules/layoutToolbar.js';
-import type { AnimationLoopToolbarElement } from '../../ui/molecules/animationLoopToolbar.js';
-import type { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
+import { WorldSetupElement } from '../../ui/molecules/worldSetup.js';
+import { LayoutToolbarElement } from '../../ui/molecules/layoutToolbar.js';
+import { AnimationLoopToolbarElement } from '../../ui/molecules/animationLoopToolbar.js';
+import { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
+import {
+  optionalElement,
+  requireById,
+  requireElement,
+} from '../../ui/atoms/dom.js';
 
 /**
- * SimulatorPageHost — lightweight configuration object that carries the
- * shared toolbar / panel element references every simulator page needs.
+ * SimulatorPageHost — the checked contract between a simulator page's HTML
+ * and the shell: the four canvases and the shared toolbar elements every
+ * simulator page declares.
  *
- * Instead of having SimulatorShell reach into the global document with
- * `document.querySelector`, the host object is created once per page and
- * injected into the shell constructor. This keeps the shell decoupled
- * from page-specific DOM structure and makes it easier to reuse the shell
- * on pages with different layouts.
+ * It is created once per page and injected into the shell constructor, so the
+ * shell never reaches into the global document. Every lookup is checked
+ * (`requireElement` / `requireById`): a page whose HTML lacks an element, or
+ * whose element is not registered, fails here with a message naming it. The
+ * element classes are VALUE imports, so the modules that register them load
+ * because this file uses them — the page entry needs no side-effect imports.
  */
 export class SimulatorPageHost {
+  readonly gameCanvas: HTMLCanvasElement;
+  readonly networkCanvas: HTMLCanvasElement;
+  readonly miniMapCanvas: HTMLCanvasElement;
+  readonly cameraCanvas: HTMLCanvasElement;
   readonly toolbarPanel: WorldSetupElement;
   readonly layoutToolbar: LayoutToolbarElement;
-  readonly animationLoopToolbar: AnimationLoopToolbarElement;
+  /** Absent on a page with no pause / render-interval controls (race). */
+  readonly animationLoopToolbar: AnimationLoopToolbarElement | null;
+  /** Absent on a page with no per-layer visibility controls. */
   readonly worldLayersToolbar: WorldLayersToolbarElement | null;
 
   constructor() {
-    this.toolbarPanel = document.querySelector(
-      'world-setup',
-    ) as WorldSetupElement;
-    this.layoutToolbar = document.querySelector(
-      'layout-toolbar',
-    ) as LayoutToolbarElement;
-    this.animationLoopToolbar = document.querySelector(
+    this.gameCanvas = requireById('gameCanvas', HTMLCanvasElement);
+    this.networkCanvas = requireById('networkCanvas', HTMLCanvasElement);
+    this.miniMapCanvas = requireById('miniMapCanvas', HTMLCanvasElement);
+    this.cameraCanvas = requireById('cameraCanvas', HTMLCanvasElement);
+    this.toolbarPanel = requireElement('world-setup', WorldSetupElement);
+    this.layoutToolbar = requireElement('layout-toolbar', LayoutToolbarElement);
+    this.animationLoopToolbar = optionalElement(
       'animation-loop-toolbar',
-    ) as AnimationLoopToolbarElement;
-    this.worldLayersToolbar = document.querySelector('world-layers-toolbar');
+      AnimationLoopToolbarElement,
+    );
+    this.worldLayersToolbar = optionalElement(
+      'world-layers-toolbar',
+      WorldLayersToolbarElement,
+    );
   }
 }

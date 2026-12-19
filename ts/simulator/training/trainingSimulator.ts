@@ -3,11 +3,10 @@ import type { SimulatorPageHost } from '../views/simulatorPageHost.js';
 import { SimpleTrainingStrategy } from './modes/simpleModeBehavior.js';
 import { WorldTrainingStrategy } from './modes/worldModeBehavior.js';
 import { wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
-import type { TrainingPanelElement } from '../../ui/organisms/trainingPanel.js';
-import type {
-  TrainingInitModalElement,
-  TrainingInitResult,
-} from '../../ui/organisms/trainingInitModal.js';
+import { TrainingPanelElement } from '../../ui/organisms/trainingPanel.js';
+import { optionalElement, requireElement } from '../../ui/atoms/dom.js';
+import { TrainingInitModalElement } from '../../ui/organisms/trainingInitModal.js';
+import type { TrainingInitResult } from '../../ui/organisms/trainingInitModal.js';
 import { KeyboardManager } from '../../input/keyboardManager.js';
 import { zoomViewBindings } from '../../input/viewShortcuts.js';
 import {
@@ -15,7 +14,7 @@ import {
   greenWaveBinding,
   visualizerDensityBinding,
 } from '../../input/simulatorShortcuts.js';
-import type { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
+import { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
 import { StoreManager } from '../../store/storeManager.js';
 import { CarLoader } from '../../car/loader/carLoader.js';
 import {
@@ -39,12 +38,12 @@ export class TrainingSimulator extends SimulatorShell {
   world: IWorld | null = null;
   roadBorders: Point[][] | null = null;
   trainingManager!: TrainingPanelElement;
-  protected initModal: TrainingInitModalElement | null = null;
   // While the init modal is open, the population (often thousands of cars) and
   // the full canvas/minimap/camera/pool-table redraw would otherwise keep
   // running behind it every animation frame, starving the main thread and
-  // making the modal's own inputs feel laggy. Suspend both while it's shown.
-  #modalOpen = false;
+  // making the modal's own inputs feel laggy. `setModalOpen()` suspends both
+  // while it's shown.
+  protected initModal: TrainingInitModalElement | null = null;
 
   constructor(
     gameCanvas: HTMLCanvasElement,
@@ -58,9 +57,10 @@ export class TrainingSimulator extends SimulatorShell {
     // Scroll-to-zoom the mini-map (the main viewport already zooms on wheel).
     wireMiniMapWheelZoom(this.miniMapCanvas, () => this.miniMap);
 
-    this.trainingManager = document.querySelector(
+    this.trainingManager = requireElement(
       'training-panel',
-    ) as TrainingPanelElement;
+      TrainingPanelElement,
+    );
     this.toolbarPanel.setTrackingCarListener((index) => {
       const pool = this.trainingManager.bestPool;
       this.toolbarPanel.setTrackingCarDisplay(
@@ -70,9 +70,10 @@ export class TrainingSimulator extends SimulatorShell {
       );
     });
 
-    this.initModal = document.querySelector(
+    this.initModal = optionalElement(
       'training-init-modal',
-    ) as TrainingInitModalElement | null;
+      TrainingInitModalElement,
+    );
 
     const params = new URLSearchParams(window.location.search);
     if (params.get('mode') === 'simple') {
@@ -94,16 +95,17 @@ export class TrainingSimulator extends SimulatorShell {
   #initPauseToggleClicks(): void {
     const toggle = (e: MouseEvent) => {
       if (e.button !== 0) return;
-      this.animationLoopToolbar.togglePause();
+      this.togglePause();
     };
     this.gameCanvas.addEventListener('click', toggle);
     this.cameraCanvas.addEventListener('click', toggle);
   }
 
   #initKeyboardManager(): void {
-    const toolbar = document.querySelector(
+    const toolbar = optionalElement(
       'shortcuts-toolbar',
-    ) as ShortcutsToolbarElement | null;
+      ShortcutsToolbarElement,
+    );
     if (!toolbar) return;
     this.#keyboardManager = new KeyboardManager(toolbar);
     this.#keyboardManager.setBindings([
@@ -151,17 +153,17 @@ export class TrainingSimulator extends SimulatorShell {
       return;
     }
 
-    this.#modalOpen = true;
+    this.setModalOpen(true);
     this.initModal.open({
       context,
       defaults,
       isWorldMode: !(this.#strategy instanceof SimpleTrainingStrategy),
       onStart: (result) => {
-        this.#modalOpen = false;
+        this.setModalOpen(false);
         this.applyInitConfig(result);
       },
       onCancel: () => {
-        this.#modalOpen = false;
+        this.setModalOpen(false);
         if (context === 'entry') this.trainingManager.initializeCars();
       },
     });
@@ -313,26 +315,15 @@ export class TrainingSimulator extends SimulatorShell {
     });
   }
 
-  protected override isPaused(): boolean {
-    return this.#modalOpen || super.isPaused();
-  }
-
   protected update(): void {
     this.#strategy.update();
   }
 
   protected draw(time: number): void {
-    if (this.#modalOpen) {
-      // Keep the game canvas sized on first paint while the init modal blocks
-      // the real draw, otherwise the flex layout collapses it to 0px width.
-      this.resizeLayout();
-      return;
-    }
     this.#strategy.draw(time);
   }
 
   protected override onPausedRender(): void {
-    if (this.#modalOpen) return;
     this.trainingManager.updateBestCarAndPool();
   }
 }

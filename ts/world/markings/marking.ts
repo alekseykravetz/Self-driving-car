@@ -3,6 +3,8 @@ import { Segment } from '../../math/primitives/segment.js';
 import { Envelope } from '../../math/primitives/envelope.js';
 import type { Polygon } from '../../math/primitives/polygon.js';
 import type { Graph } from '../../math/graph/graph.js';
+import type { XY } from '../../math/serialization.js';
+import { toXY } from '../../math/serialization.js';
 import {
   translate,
   angle,
@@ -41,6 +43,29 @@ export interface MarkingAnchor {
   // directionVector (p1→p2). Preserves the authored orientation across
   // reanchoring; absent on legacy saves (treated as false = faces with p1→p2).
   flipped?: boolean;
+}
+
+/** A saved anchor: `MarkingAnchor` with its points as bare positions. */
+export interface MarkingAnchorInfo {
+  p1: XY;
+  p2: XY;
+  offset: number;
+  lateral: number;
+  flipped?: boolean;
+}
+
+/**
+ * A saved marking: exactly what `Marking.toJSON()` writes and `loadMarking`
+ * (plus the `WORLD_MIGRATIONS` steps) reads. Everything else on a live marking
+ * is rebuilt from these fields.
+ */
+export interface MarkingInfo {
+  type: string;
+  center: XY;
+  directionVector: XY;
+  width: number;
+  height: number;
+  anchor?: MarkingAnchorInfo;
 }
 
 /** Finds the graph segment matching a saved anchor (same endpoint order). */
@@ -150,6 +175,29 @@ export class Marking {
     this.anchor.p1 = new Point(seg.p1.x, seg.p1.y);
     this.anchor.p2 = new Point(seg.p2.x, seg.p2.y);
     this.rebuildGeometry();
+  }
+
+  /**
+   * The saved form: type, placement, size and the graph anchor. Derived
+   * geometry (support segment, polygon, borders), light state and sprites are
+   * rebuilt on load and never written. A subclass overrides this only to
+   * persist something extra — and `loadMarking` must then read it back.
+   */
+  toJSON(): MarkingInfo {
+    const info: MarkingInfo = {
+      type: this.type,
+      center: toXY(this.center),
+      directionVector: toXY(this.directionVector),
+      width: this.width,
+      height: this.height,
+    };
+    if (this.anchor) {
+      const { p1, p2, offset, lateral, flipped } = this.anchor;
+      info.anchor = { p1: toXY(p1), p2: toXY(p2), offset, lateral };
+      // Absent on legacy anchors; stays absent rather than becoming `false`.
+      if (flipped !== undefined) info.anchor.flipped = flipped;
+    }
+    return info;
   }
 
   /**

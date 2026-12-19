@@ -189,7 +189,7 @@ export class SimpleTrainingStrategy {
         this.#simpleState.lastGeneratedTrafficY = -700;
         this.#parent.updateRoadBorders();
         this.#parent.snapCameraToStart();
-        this.#parent.animationLoopToolbar.setPaused(false);
+        this.#parent.setPaused(false);
         this.#parent.resetHeatmap();
       },
     });

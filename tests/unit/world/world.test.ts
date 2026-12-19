@@ -578,7 +578,7 @@ describe('World', () => {
       expect(lights[0].state).toBe('yellow');
     });
 
-    it('draw() computes the graph hash once and update() never does', () => {
+    it('neither update() nor draw() computes the graph hash', () => {
       const { world } = makeWorldWithLights();
       const { ctx } = mockCanvas2D();
       const hash = vi.spyOn(world.graph, 'hash');
@@ -586,8 +586,10 @@ describe('World', () => {
       world.update();
       expect(hash).not.toHaveBeenCalled();
 
+      // Caches are keyed by the world's graph revision, not by a hash.
       world.draw(ctx, { viewPoint: new Point(0, 0) });
-      expect(hash).toHaveBeenCalledTimes(1);
+      world.draw(ctx, { viewPoint: new Point(0, 0) });
+      expect(hash).not.toHaveBeenCalled();
       hash.mockRestore();
     });
   });

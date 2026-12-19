@@ -194,6 +194,33 @@ polygons. This shrinks files ~10–70× (e.g. `barnea` ~25 MB → ~0.35 MB).
   [WorldEditor → Real building footprints](WorldEditor.md#real-building-footprints).
 - Serialization is driven by `World.toJSON()`; loading by `World.load()`.
 
+#### What each part writes
+
+Every part of a world has its own explicit serializer; no live object is handed
+to `JSON.stringify`, so a field added to a class does not change the file
+format by accident. A persisted field must be added to the serializer **and**
+its loader.
+
+| Part     | Serializer          | Keys written                                                                                                                     |
+| -------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Point    | `toXY(point)`       | `x`, `y`                                                                                                                         |
+| Segment  | `Segment.toJSON()`  | `p1`, `p2`, `oneWay`, `separated`, plus each metadata key that is set (`SEGMENT_METADATA_KEYS` order)                            |
+| Graph    | `Graph.toJSON()`    | `points`, `segments`                                                                                                             |
+| Marking  | `Marking.toJSON()`  | `type`, `center`, `directionVector`, `width`, `height`, plus `anchor` (`p1`, `p2`, `offset`, `lateral`, `flipped`) when anchored |
+| Corridor | `Corridor.toJSON()` | `skeleton`, `borders`, `openStart`, `openEnd` (each segment as `p1`, `p2`)                                                       |
+| Building | `toFootprint()`     | footprint points, `h`, optional `n` (house number)                                                                               |
+| Tree     | `toInstance()`      | position, size, prototype                                                                                                        |
+
+Not written, because no loader reads it: a marking's `support`, `polygon` and
+`borders`, a light's `state`, a point's `z` and OSM node `id`. Files saved
+before this change carry those fields and still load — the loaders ignore
+them. Re-saving a bundled world shrinks it (the city world to ~78% of its
+size; its markings section to ~20%).
+
+The segment metadata fields are defined once, in `SEGMENT_METADATA_KINDS`
+(`ts/math/primitives/segment.ts`), which drives the `Segment` constructor,
+`Segment.toJSON()`, `Graph.load()` and `Graph.hash()`.
+
 #### v1 (legacy) — still loadable
 
 Old files carry the full baked geometry (`envelopes`, `roadBorders`,
@@ -392,7 +419,7 @@ Downloads the best car as a `.car` JSON file that can be loaded later or shared.
 ### World Editor → Save
 
 ```typescript
-// Serializes full world state as pure JSON
+// Serializes the world through World.toJSON() (explicit, plain data)
 const worldData = JSON.stringify(world);
 // Trigger download as .world file (pure JSON, no wrapper)
 ```

@@ -341,6 +341,7 @@ options interface for style control.
 | `envelopeRenderer.ts` | Draws `Envelope` by delegating to `drawPolygon`                                                                           |
 | `heatmapRenderer.ts`  | Paints a `HeatmapGrid` as a viewport-culled colour overlay (blue→cyan→yellow→red)                                         |
 | `sensorRenderer.ts`   | Draws sensor rays and hit-point dots from plain `SensorDrawData` (built by `Sensor.toDrawData()`); never imports `Sensor` |
+| `frameLoop.ts`        | `FrameLoop` + `LoopState`: the only module that schedules animation frames; idempotent start, suspend/resume, error stop  |
 
 These are importable by any file that needs them (World, editors, markings) via
 `import { drawPoint } from '../rendering/pointRenderer.js'`.
@@ -385,6 +386,10 @@ into three layers under `ts/ui/`:
 | `appIcon.ts`      | `<app-icon>` custom element — inlines registry SVG, `currentColor` + `.ic-*` animations             |
 | `iconRegistry.ts` | Central SVG icon registry (`ICON_REGISTRY`, `IconName`) — single source of truth for every icon     |
 | `tooltip.ts`      | Global tooltip behaviour (hover/focus + capture-phase Escape dismissal) for `data-tooltip` elements |
+| `html.ts`         | Escaping `html` tagged template, `setHtml`, `trustedHtml` — the only way data reaches `innerHTML`   |
+| `dom.ts`          | Checked page lookups: `requireElement(tag, Class)`, `optionalElement`, `requireById(id, Class)`     |
+| `bootPage.ts`     | `bootPage(start)` — runs a page entry's start-up and shows a banner if it throws                    |
+| `pageError.ts`    | `showPageError(title, error)` — the visible page-level failure banner                               |
 
 > `KeyboardManager` and its pure `LatchedToggle` state machine live in `ts/input/`
 > — they are cross-cutting input utilities outside the Atomic Design tree (used
@@ -607,7 +612,6 @@ interface WorldDrawOptions {
   carAlpha?: number;
   showCarNames?: boolean;
   layers?: Partial<WorldLayerVisibility>; // Per-layer visibility mask
-  graphHash?: string; // Precomputed Graph.hash() for this frame (reused if given)
   screenBounds?: VisibleWorldRect; // Visible world rect for viewport culling
 }
 

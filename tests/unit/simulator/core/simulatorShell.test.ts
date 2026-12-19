@@ -89,20 +89,31 @@ function makeMockCanvas(): HTMLCanvasElement {
   return el;
 }
 
-function makeMockToolbars() {
-  const animationLoopToolbarMock = {
-    paused: false,
-    _renderInterval: 1,
-    get renderInterval(): number {
-      return this._renderInterval;
-    },
-    set renderInterval(v: number) {
-      this._renderInterval = v;
-    },
+/** The frame the shell's loop has scheduled (the stubbed frame queue). */
+let pendingFrame: ((time: number) => void) | null = null;
+
+/**
+ * The animation-loop toolbar is a view: the shell pushes loop state in
+ * (`setPaused` / `setRenderInterval` / `setElapsedFrames` / `recordFrame`)
+ * and registers listeners for the user's clicks.
+ */
+function makeLoopToolbarMock() {
+  return {
+    setPauseToggleListener: vi.fn<(cb: () => void) => void>(),
+    setRenderIntervalListener:
+      vi.fn<(cb: (interval: number) => void) => void>(),
+    setResetTimeListener: vi.fn<(cb: () => void) => void>(),
+    setPaused: vi.fn(),
+    setRenderInterval: vi.fn(),
+    setElapsedFrames: vi.fn(),
     recordFrame: vi.fn(),
     addEventListener: vi.fn(),
     querySelector: vi.fn(),
   };
+}
+
+function makeMockToolbars() {
+  const animationLoopToolbarMock = makeLoopToolbarMock();
   const animationLoopToolbar =
     animationLoopToolbarMock as unknown as AnimationLoopToolbarElement;
 
@@ -123,7 +134,23 @@ function makeMockToolbars() {
     querySelector: vi.fn(),
   } as unknown as WorldSetupElement;
 
-  return { animationLoopToolbar, layoutToolbar, toolbarPanel };
+  return {
+    animationLoopToolbar,
+    animationLoopToolbarMock,
+    layoutToolbar,
+    toolbarPanel,
+  };
+}
+
+/** What the user does on the toolbar: choose a render interval. */
+function chooseRenderInterval(
+  toolbars: ReturnType<typeof makeMockToolbars>,
+  interval: number,
+): void {
+  const listener =
+    toolbars.animationLoopToolbarMock.setRenderIntervalListener.mock
+      .calls[0][0];
+  listener(interval);
 }
 
 function makeWorldLayersToolbarMock() {
@@ -157,15 +184,36 @@ class TestShell extends SimulatorShell {
   }
 
   override isPaused(): boolean {
-    return this.isPausedValue;
+    return this.isPausedValue || super.isPaused();
   }
 
   override onPausedRender(): void {
     this.onPausedRenderCalled = true;
   }
 
+  /**
+   * Run one animation frame at `time`: the first call starts the loop (which
+   * runs its first frame synchronously), later calls fire the frame the loop
+   * scheduled.
+   */
   runAnimate(time: number): void {
-    this.animate(time);
+    if (!this.loop.running) {
+      this.animate(time);
+      return;
+    }
+    const frame = pendingFrame;
+    pendingFrame = null;
+    frame?.(time);
+  }
+
+  /** Public view of the protected blocking-modal hold. */
+  holdForModal(open: boolean): void {
+    this.setModalOpen(open);
+  }
+
+  /** Public view of the protected frame loop. */
+  get exposedLoop(): SimulatorShell['loop'] {
+    return this.loop;
   }
 
   /** Public view of the protected `networkCtx`, for spying. */
@@ -209,7 +257,7 @@ function makeWorldWithLight(): World {
   world.generate({ buildings: false, trees: false });
   world.markings.push(new Light(new Point(0, 60), new Point(0, -1), 50));
   // Register the light with the traffic manager (what the first draw does).
-  world.trafficManager.syncControlCenters(world.graph.hash());
+  world.trafficManager.syncControlCenters(world.graphRevision);
   return world;
 }
 
@@ -217,6 +265,8 @@ function makeWorldWithLight(): World {
 
 function createShell<T extends TestShell = TestShell>(opts?: {
   noWorldLayersToolbar?: boolean;
+  /** Build the page without an `<animation-loop-toolbar>`. */
+  noLoopToolbar?: boolean;
   mobile?: boolean;
   /** Shell subclass to construct (default: `TestShell`). */
   ShellClass?: new (...args: ConstructorParameters<typeof SimulatorShell>) => T;
@@ -241,7 +291,9 @@ function createShell<T extends TestShell = TestShell>(opts?: {
   const host = {
     toolbarPanel: toolbars.toolbarPanel,
     layoutToolbar: toolbars.layoutToolbar,
-    animationLoopToolbar: toolbars.animationLoopToolbar,
+    animationLoopToolbar: opts?.noLoopToolbar
+      ? null
+      : toolbars.animationLoopToolbar,
     worldLayersToolbar: wlt,
   } as import('../../../../ts/simulator/views/simulatorPageHost.js').SimulatorPageHost;
 
@@ -281,9 +333,19 @@ describe('SimulatorShell', () => {
       },
       key: vi.fn((i: number) => Object.keys(lsStore)[i] ?? null),
     });
+    pendingFrame = null;
     vi.stubGlobal(
       'requestAnimationFrame',
-      vi.fn(() => 42),
+      vi.fn((cb: (time: number) => void) => {
+        pendingFrame = cb;
+        return 42;
+      }),
+    );
+    vi.stubGlobal(
+      'cancelAnimationFrame',
+      vi.fn(() => {
+        pendingFrame = null;
+      }),
     );
 
     if (typeof globalThis.window === 'undefined') {
@@ -398,10 +460,9 @@ describe('SimulatorShell', () => {
 
     it('throttles draw() when renderInterval > 1', () => {
       const { shell, toolbars } = createShell();
-      // `_renderInterval` is the mock's backing field (not on the real element).
-      (
-        toolbars.animationLoopToolbar as unknown as { _renderInterval: number }
-      )._renderInterval = 3;
+      // The user picks 3 on the toolbar; the shell's loop state follows.
+      chooseRenderInterval(toolbars, 3);
+      expect(shell.loopState.renderInterval).toBe(3);
 
       // Frame 0: framesSinceRender=0, render=0>=2=false, no draw
       shell.runAnimate(0);
@@ -456,7 +517,230 @@ describe('SimulatorShell', () => {
       shell.runAnimate(0);
 
       expect(requestAnimationFrame).toHaveBeenCalled();
-      expect(shell['animationFrameId']).not.toBe(-1);
+      expect(shell.exposedLoop.running).toBe(true);
+    });
+
+    it('is idempotent: animate() on a running shell adds no frame and no loop', () => {
+      const { shell } = createShell({ ShellClass: WorldShell });
+      shell.runAnimate(0);
+      const scheduled = vi.mocked(requestAnimationFrame).mock.calls.length;
+
+      shell['animate'](1);
+      shell['animate'](2);
+
+      expect(shell.world.trafficManager.frameCount).toBe(1);
+      expect(shell.worldDraws).toBe(1);
+      expect(requestAnimationFrame).toHaveBeenCalledTimes(scheduled);
+    });
+  });
+
+  // ── Loop state is owned by the shell, shown by the toolbar ──
+
+  describe('loop state', () => {
+    it('brings the toolbar in line with the loop state when it is wired', () => {
+      const { toolbars } = createShell();
+      const toolbar = toolbars.animationLoopToolbarMock;
+
+      expect(toolbar.setPaused).toHaveBeenCalledWith(false);
+      expect(toolbar.setRenderInterval).toHaveBeenCalledWith(1);
+      expect(toolbar.setElapsedFrames).toHaveBeenCalledWith(0);
+    });
+
+    it('setPaused() / togglePause() change the state and the toolbar follows', () => {
+      const { shell, toolbars } = createShell();
+      const toolbar = toolbars.animationLoopToolbarMock;
+
+      shell.setPaused(true);
+      expect(shell.loopState.paused).toBe(true);
+      expect(toolbar.setPaused).toHaveBeenLastCalledWith(true);
+
+      shell.runAnimate(0);
+      expect(shell.updateCalled).toBe(false);
+      expect(shell.drawCalled).toBe(true);
+      expect(shell.onPausedRenderCalled).toBe(true);
+
+      shell.togglePause();
+      expect(shell.loopState.paused).toBe(false);
+      expect(toolbar.setPaused).toHaveBeenLastCalledWith(false);
+
+      shell.runAnimate(1);
+      expect(shell.updateCalled).toBe(true);
+    });
+
+    it('the toolbar pause button toggles the shell, not the toolbar', () => {
+      const { shell, toolbars } = createShell();
+      const toolbar = toolbars.animationLoopToolbarMock;
+      const clickPause = toolbar.setPauseToggleListener.mock.calls[0][0];
+
+      clickPause();
+      expect(shell.loopState.paused).toBe(true);
+      expect(toolbar.setPaused).toHaveBeenLastCalledWith(true);
+
+      clickPause();
+      expect(shell.loopState.paused).toBe(false);
+      expect(toolbar.setPaused).toHaveBeenLastCalledWith(false);
+    });
+
+    it('counts elapsed frames while not paused and shows them on the toolbar', () => {
+      const { shell, toolbars } = createShell();
+      const toolbar = toolbars.animationLoopToolbarMock;
+
+      for (let frame = 0; frame < 3; frame++) shell.runAnimate(frame);
+      expect(shell.loopState.elapsedFrames).toBe(3);
+      expect(toolbar.setElapsedFrames).toHaveBeenLastCalledWith(3);
+
+      shell.setPaused(true);
+      for (let frame = 3; frame < 10; frame++) shell.runAnimate(frame);
+      expect(shell.loopState.elapsedFrames).toBe(3);
+      expect(toolbar.setElapsedFrames).toHaveBeenLastCalledWith(3);
+    });
+
+    it('the toolbar reset button zeroes the elapsed frames', () => {
+      const { shell, toolbars } = createShell();
+      const toolbar = toolbars.animationLoopToolbarMock;
+      for (let frame = 0; frame < 4; frame++) shell.runAnimate(frame);
+
+      toolbar.setResetTimeListener.mock.calls[0][0]();
+
+      expect(shell.loopState.elapsedFrames).toBe(0);
+      expect(toolbar.setElapsedFrames).toHaveBeenLastCalledWith(0);
+    });
+
+    it('runs, pauses and throttles without an animation-loop toolbar', () => {
+      const { shell } = createShell({ noLoopToolbar: true });
+
+      shell.runAnimate(5);
+      expect(shell.updateCalled).toBe(true);
+      expect(shell.lastDrawTime).toBe(5);
+      expect(shell.loopState.elapsedFrames).toBe(1);
+
+      shell.updateCalled = false;
+      shell.setPaused(true);
+      shell.runAnimate(6);
+      expect(shell.updateCalled).toBe(false);
+
+      shell.togglePause();
+      shell.loopState.renderInterval = 2;
+      shell.drawCalled = false;
+      shell.runAnimate(7);
+      expect(shell.updateCalled).toBe(true);
+      expect(shell.drawCalled).toBe(false);
+      shell.runAnimate(8);
+      expect(shell.drawCalled).toBe(true);
+    });
+  });
+
+  // ── Blocking modal ────────────────────────────────────
+
+  describe('setModalOpen()', () => {
+    it('holds update(), draw() and onPausedRender(); frames only size the layout', () => {
+      const { shell } = createShell();
+      const resizeLayout = vi
+        .spyOn(shell, 'resizeLayout')
+        .mockImplementation(() => {});
+
+      shell.holdForModal(true);
+      shell.setPaused(true);
+      for (let frame = 0; frame < 3; frame++) shell.runAnimate(frame);
+
+      expect(shell.updateCalled).toBe(false);
+      expect(shell.drawCalled).toBe(false);
+      expect(shell.onPausedRenderCalled).toBe(false);
+      expect(resizeLayout).toHaveBeenCalledTimes(3);
+      expect(shell.exposedLoop.running).toBe(true);
+
+      shell.setPaused(false);
+      shell.holdForModal(false);
+      shell.runAnimate(3);
+      expect(shell.updateCalled).toBe(true);
+      expect(shell.drawCalled).toBe(true);
+      expect(shell.lastDrawTime).toBe(3);
+      expect(resizeLayout).toHaveBeenCalledTimes(3);
+    });
+
+    it('is idempotent: a modal re-opened while open needs one close', () => {
+      const { shell } = createShell();
+      vi.spyOn(shell, 'resizeLayout').mockImplementation(() => {});
+
+      shell.holdForModal(true);
+      shell.holdForModal(true);
+      shell.holdForModal(false);
+      expect(shell.exposedLoop.suspended).toBe(false);
+
+      // A second close has nothing to release and unbalances nothing.
+      shell.holdForModal(false);
+      shell.holdForModal(true);
+      expect(shell.exposedLoop.suspended).toBe(true);
+    });
+
+    it('pause() behind an open modal sizes the layout instead of drawing', () => {
+      const { shell } = createShell();
+      const resizeLayout = vi
+        .spyOn(shell, 'resizeLayout')
+        .mockImplementation(() => {});
+
+      shell.holdForModal(true);
+      shell.runAnimate(0);
+      shell.pause();
+
+      expect(shell.drawCalled).toBe(false);
+      expect(resizeLayout).toHaveBeenCalledTimes(2);
+      expect(shell.exposedLoop.running).toBe(false);
+      expect(pendingFrame).toBeNull();
+    });
+  });
+
+  // ── A frame that throws ───────────────────────────────
+
+  describe('error containment', () => {
+    class FailingShell extends TestShell {
+      failure: Error | null = null;
+
+      override update(): void {
+        super.update();
+        if (this.failure) throw this.failure;
+      }
+    }
+
+    it('stops the loop and reports the error when update() throws', () => {
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      const { shell } = createShell({ ShellClass: FailingShell });
+      shell.runAnimate(0);
+      expect(shell.exposedLoop.running).toBe(true);
+
+      const boom = new Error('update failed');
+      shell.failure = boom;
+      shell.drawCalled = false;
+      const scheduled = vi.mocked(requestAnimationFrame).mock.calls.length;
+      expect(() => shell.runAnimate(1)).not.toThrow();
+
+      expect(shell.exposedLoop.running).toBe(false);
+      expect(shell.exposedLoop.error).toBe(boom);
+      // The frame ended at the throw and no successor was scheduled.
+      expect(shell.drawCalled).toBe(false);
+      expect(requestAnimationFrame).toHaveBeenCalledTimes(scheduled);
+      // showPageError logs (and, in a browser, shows the banner).
+      expect(consoleError).toHaveBeenCalledTimes(1);
+      expect(consoleError).toHaveBeenCalledWith(
+        'The simulation stopped on an error',
+        boom,
+      );
+    });
+
+    it('an error in the first, synchronous frame does not escape animate()', () => {
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      const { shell } = createShell({ ShellClass: FailingShell });
+      shell.failure = new Error('first frame failed');
+
+      expect(() => shell.runAnimate(0)).not.toThrow();
+
+      expect(shell.exposedLoop.running).toBe(false);
+      expect(requestAnimationFrame).not.toHaveBeenCalled();
+      expect(consoleError).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -465,9 +749,7 @@ describe('SimulatorShell', () => {
   describe('world time under the animation loop', () => {
     it('advances the light clock once per frame regardless of renderInterval', () => {
       const { shell, toolbars } = createShell({ ShellClass: WorldShell });
-      (
-        toolbars.animationLoopToolbar as unknown as { _renderInterval: number }
-      )._renderInterval = 5;
+      chooseRenderInterval(toolbars, 5);
       const light = shell.world.markings[0] as Light;
 
       // 120 frames = 2 s of simulated time = the whole green phase, even

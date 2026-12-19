@@ -3,6 +3,8 @@ import { Segment } from '../math/primitives/segment.js';
 import { Envelope } from '../math/primitives/envelope.js';
 import { Polygon } from '../math/primitives/polygon.js';
 import { distance, add, scale } from '../math/utils.js';
+import type { XY } from '../math/serialization.js';
+import { toXY } from '../math/serialization.js';
 import { drawSegment } from '../rendering/segmentRenderer.js';
 
 export interface CorridorBuildOptions {
@@ -22,6 +24,20 @@ export interface CorridorDrawOptions {
   color?: string;
   width?: number;
 }
+
+/** A saved corridor: exactly what `Corridor.toJSON()` writes. */
+export interface CorridorInfo {
+  skeleton: { p1: XY; p2: XY }[];
+  borders: { p1: XY; p2: XY }[];
+  openStart?: boolean;
+  openEnd?: boolean;
+}
+
+/** A corridor segment as saved: endpoints only (all `Corridor.load` reads). */
+const segmentEnds = (segment: Segment): { p1: XY; p2: XY } => ({
+  p1: toXY(segment.p1),
+  p2: toXY(segment.p2),
+});
 
 /**
  * Removes the rounded end-cap border segments around `point`. The cap of a
@@ -116,19 +132,31 @@ export class Corridor {
   }
 
   /** Reconstructs a corridor from its saved (plain-object) form. */
-  static load(info: Corridor): Corridor {
-    const skeleton = info.skeleton.map(
-      (s) => new Segment(new Point(s.p1.x, s.p1.y), new Point(s.p2.x, s.p2.y)),
-    );
-    const borders = info.borders.map(
-      (s) => new Segment(new Point(s.p1.x, s.p1.y), new Point(s.p2.x, s.p2.y)),
-    );
+  static load(info: Corridor | CorridorInfo): Corridor {
+    const toSegment = (s: { p1: XY; p2: XY }): Segment =>
+      new Segment(new Point(s.p1.x, s.p1.y), new Point(s.p2.x, s.p2.y));
+    const savedSkeleton: readonly { p1: XY; p2: XY }[] = info.skeleton;
+    const savedBorders: readonly { p1: XY; p2: XY }[] = info.borders;
     return new Corridor(
-      skeleton,
-      borders,
+      savedSkeleton.map(toSegment),
+      savedBorders.map(toSegment),
       info.openStart ?? false,
       info.openEnd ?? false,
     );
+  }
+
+  /**
+   * The saved form. The borders are saved, not rebuilt on load: they depend
+   * on the road width, roundness and end extension the corridor was built
+   * with, none of which the corridor keeps.
+   */
+  toJSON(): CorridorInfo {
+    return {
+      skeleton: this.skeleton.map(segmentEnds),
+      borders: this.borders.map(segmentEnds),
+      openStart: this.openStart,
+      openEnd: this.openEnd,
+    };
   }
 
   /** Draws the corridor walls. Single source of truth for corridor styling. */

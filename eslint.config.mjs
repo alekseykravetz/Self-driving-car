@@ -42,6 +42,16 @@ const GUARD = {
     message:
       'Do not build markup from data by hand: file contents reach these sinks. Use setHtml(element, html`...`) from ts/ui/atoms/html.ts, which escapes every interpolation. Plain innerHTML is only for a static string or a template constant.',
   },
+  sideEffectImport: {
+    selector: 'ImportDeclaration[specifiers.length=0]',
+    message:
+      'No side-effect imports outside a page entry.ts: nothing shows whether the line is needed, and deleting a needed one passes every check. Import what you use — a custom element is obtained with requireElement(tag, Class) from ts/ui/atoms/dom.ts, whose value import of the class is what registers it.',
+  },
+  ambientGlobal: {
+    selector: 'VariableDeclaration[declare=true]',
+    message:
+      'Do not rely on the browser exposing element ids as globals: a renamed id still type-checks. Look the element up with requireById(id, Class) / requireElement(tag, Class) from ts/ui/atoms/dom.ts.',
+  },
 };
 
 /** Documented exceptions (see the AGENTS.md "Known exception" bullets). */
@@ -65,26 +75,129 @@ function syntaxGuardBlocks() {
     rawTouchListener,
     htmlSink,
     dynamicHtml,
+    sideEffectImport,
+    ambientGlobal,
   } = GUARD;
+  // Guards that hold in every source file but one kind (see the last block).
+  const everywhere = [privateKeyword, sideEffectImport, ambientGlobal];
   return [
     block(
       ['ts/**/*.ts'],
-      [privateKeyword, rawKeyListener, rawTouchListener, htmlSink],
+      [...everywhere, rawKeyListener, rawTouchListener, htmlSink],
     ),
     block(HTML_SINK_FILES, [
-      privateKeyword,
+      ...everywhere,
       rawKeyListener,
       rawTouchListener,
       dynamicHtml,
     ]),
-    block(RAW_LISTENER_FILES, [privateKeyword, htmlSink]),
+    block(RAW_LISTENER_FILES, [...everywhere, htmlSink]),
     // Global tooltip dismissal: a UI atom with a sanctioned Escape listener.
-    block(['ts/ui/atoms/tooltip.ts'], [privateKeyword, dynamicHtml]),
+    block(['ts/ui/atoms/tooltip.ts'], [...everywhere, dynamicHtml]),
     // The escaping helper itself: the one place data reaches innerHTML.
     block(
       ['ts/ui/atoms/html.ts'],
-      [privateKeyword, rawKeyListener, rawTouchListener],
+      [...everywhere, rawKeyListener, rawTouchListener],
     ),
+    // Page entries: the one place a side-effect import is allowed — for the
+    // page-wide atoms and for an element the page's HTML declares but no code
+    // uses. Say why on the line above each one.
+    block(
+      ['ts/**/entry.ts'],
+      [
+        privateKeyword,
+        ambientGlobal,
+        rawKeyListener,
+        rawTouchListener,
+        htmlSink,
+      ],
+    ),
+  ];
+}
+
+/**
+ * Browser globals with a single owning module. Each guard lists the bare
+ * global (`no-restricted-globals`) and its `window.` spelling
+ * (`no-restricted-properties`).
+ */
+const FRAME_MESSAGE =
+  'Compose FrameLoop (ts/rendering/frameLoop.ts) instead: its start() is idempotent and a frame that throws stops the loop and reports the error. It is the only module that may schedule animation frames.';
+const GLOBAL_GUARD = {
+  // One storage module: ts/storage/localStore.ts holds the key registry and
+  // is the only file that may touch the `localStorage` global. Its writes
+  // report a refused write instead of throwing.
+  storage: {
+    globals: [
+      {
+        name: 'localStorage',
+        message:
+          'Use ts/storage/localStore.ts (readJson / writeJson / remove with a key from LS_KEYS). It is the only module that may touch localStorage.',
+      },
+      {
+        name: 'sessionStorage',
+        message: 'sessionStorage is not used in this project.',
+      },
+    ],
+    properties: [
+      {
+        object: 'window',
+        property: 'localStorage',
+        message:
+          'Use ts/storage/localStore.ts. It is the only module that may touch localStorage.',
+      },
+    ],
+  },
+  // One frame loop: ts/rendering/frameLoop.ts is the only file that may call
+  // requestAnimationFrame / cancelAnimationFrame. Hosts compose FrameLoop.
+  frame: {
+    globals: [
+      { name: 'requestAnimationFrame', message: FRAME_MESSAGE },
+      { name: 'cancelAnimationFrame', message: FRAME_MESSAGE },
+    ],
+    properties: [
+      {
+        object: 'window',
+        property: 'requestAnimationFrame',
+        message: FRAME_MESSAGE,
+      },
+      {
+        object: 'window',
+        property: 'cancelAnimationFrame',
+        message: FRAME_MESSAGE,
+      },
+    ],
+  },
+};
+
+const STORAGE_FILES = ['ts/storage/localStore.ts'];
+/** The frame loop, plus the documented uses that are not a simulation loop. */
+const ANIMATION_FRAME_FILES = [
+  'ts/rendering/frameLoop.ts', // the one frame loop
+  // Webcam marker detection for race camera-steering: an input-sampling loop
+  // in the car layer (no step/render pair, no page host to report to) that
+  // must keep running whatever the simulation loop does.
+  'ts/car/controls/cameraControls.ts',
+  // Landing scroll transition: on-demand, coalesced frames for the scroll
+  // glide and splash state — scheduled by scroll events, not a running loop.
+  'ts/landing/landingPreview.ts',
+];
+
+function globalGuardBlocks() {
+  const block = (files, guards) => ({
+    files,
+    rules: {
+      'no-restricted-globals': ['error', ...guards.flatMap((g) => g.globals)],
+      'no-restricted-properties': [
+        'error',
+        ...guards.flatMap((g) => g.properties),
+      ],
+    },
+  });
+  const { storage, frame } = GLOBAL_GUARD;
+  return [
+    block(['ts/**/*.ts'], [storage, frame]),
+    block(STORAGE_FILES, [frame]),
+    block(ANIMATION_FRAME_FILES, [storage]),
   ];
 }
 
@@ -141,7 +254,7 @@ const localPlugin = {
 
 export default defineConfig([
   {
-    ignores: ['js/**', 'storybook-static/**'],
+    ignores: ['js/**', 'storybook-static/**', 'coverage/**'],
   },
   {
     files: ['scripts/**/*.{js,mjs,cjs}'],
@@ -344,34 +457,7 @@ export default defineConfig([
   // exception to (flat config: the LAST matching block wins for a rule, so
   // the blocks go from general to specific).
   ...syntaxGuardBlocks(),
-  {
-    // One storage module: ts/storage/localStore.ts holds the key registry and
-    // is the only file that may touch the `localStorage` global. Its writes
-    // report a refused write instead of throwing.
-    files: ['ts/**/*.ts'],
-    ignores: ['ts/storage/localStore.ts'],
-    rules: {
-      'no-restricted-globals': [
-        'error',
-        {
-          name: 'localStorage',
-          message:
-            'Use ts/storage/localStore.ts (readJson / writeJson / remove with a key from LS_KEYS). It is the only module that may touch localStorage.',
-        },
-        {
-          name: 'sessionStorage',
-          message: 'sessionStorage is not used in this project.',
-        },
-      ],
-      'no-restricted-properties': [
-        'error',
-        {
-          object: 'window',
-          property: 'localStorage',
-          message:
-            'Use ts/storage/localStore.ts. It is the only module that may touch localStorage.',
-        },
-      ],
-    },
-  },
+  // Browser globals that only one module may touch. Same shape as the syntax
+  // guards above: general block first, then one block per exception.
+  ...globalGuardBlocks(),
 ]);

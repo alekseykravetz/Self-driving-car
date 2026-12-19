@@ -202,10 +202,10 @@ describe('TrafficManager.syncControlCenters (cache maintenance)', () => {
     const light1 = makeLightAtCrossroad();
     const light2 = new Light(new Point(50, 0), new Point(1, 0), 50);
     const manager = new TrafficManager(graph, [light1, light2]);
-    const graphHash = graph.hash();
+    const revision = 0;
 
     // Fresh lights: nothing has stepped yet.
-    for (let i = 0; i < 200; i++) manager.syncControlCenters(graphHash);
+    for (let i = 0; i < 200; i++) manager.syncControlCenters(revision);
     expect(manager.frameCount).toBe(0);
     expect(light1.state).toBe('off');
     expect(light2.state).toBe('off');
@@ -215,19 +215,20 @@ describe('TrafficManager.syncControlCenters (cache maintenance)', () => {
     manager.frameCount = 130;
     manager.step();
     const states = [light1.state, light2.state];
-    for (let i = 0; i < 200; i++) manager.syncControlCenters(graphHash);
+    for (let i = 0; i < 200; i++) manager.syncControlCenters(revision);
     expect(manager.frameCount).toBe(131);
     expect([light1.state, light2.state]).toEqual(states);
   });
 
   it('never computes the graph hash itself', () => {
     const graph = makeCrossroadGraph();
-    const manager = new TrafficManager(graph, [makeLightAtCrossroad()]);
-    const graphHash = graph.hash();
     const hash = vi.spyOn(graph, 'hash');
+    // Not at construction, not on a cached call, not on a rebuild.
+    const manager = new TrafficManager(graph, [makeLightAtCrossroad()]);
 
-    manager.syncControlCenters(graphHash);
-    manager.syncControlCenters(graphHash);
+    manager.syncControlCenters(0);
+    manager.syncControlCenters(0);
+    manager.syncControlCenters(1);
     expect(hash).not.toHaveBeenCalled();
   });
 
@@ -235,13 +236,12 @@ describe('TrafficManager.syncControlCenters (cache maintenance)', () => {
     const graph = makeCrossroadGraph();
     const light = makeLightAtCrossroad();
     const manager = new TrafficManager(graph, [light]);
-    const graphHash = graph.hash();
     const built = manager.controlCenters;
 
-    manager.syncControlCenters(graphHash);
+    manager.syncControlCenters(0);
     // An override changes neither the graph nor the light layout.
     manager.overrideLight(light, 'red');
-    manager.syncControlCenters(graphHash);
+    manager.syncControlCenters(0);
     manager.step();
 
     expect(manager.controlCenters).toBe(built);
@@ -261,7 +261,7 @@ describe('TrafficManager.syncControlCenters (cache maintenance)', () => {
     expect(light.state).toBe('off');
 
     // ...which registers it without setting its state...
-    manager.syncControlCenters(graph.hash());
+    manager.syncControlCenters(0);
     expect(manager.controlCenters).toHaveLength(1);
     expect(light.state).toBe('off');
 
@@ -270,17 +270,17 @@ describe('TrafficManager.syncControlCenters (cache maintenance)', () => {
     expect(light.state).not.toBe('off');
   });
 
-  it('rebuilds the control centers when the graph hash changes', () => {
+  it('rebuilds the control centers when the graph revision changes', () => {
     const graph = makeCrossroadGraph();
     const light = makeLightAtCrossroad();
     const manager = new TrafficManager(graph, [light]);
     const built = manager.controlCenters;
 
-    // A fourth arm changes the graph hash.
+    // A fourth arm changes the graph; its owner reports that as a new revision.
     const west = new Point(-100, 0);
     graph.tryAddPoint(west);
     graph.tryAddSegment(new Segment(graph.points[0], west));
-    manager.syncControlCenters(graph.hash());
+    manager.syncControlCenters(1);
 
     expect(manager.controlCenters).not.toBe(built);
     expect(manager.controlCenters).toHaveLength(1);
@@ -292,7 +292,7 @@ describe('TrafficManager edge cases', () => {
     const graph = makeCrossroadGraph();
     const manager = new TrafficManager(graph, []);
     expect(() => manager.step()).not.toThrow();
-    expect(() => manager.syncControlCenters(graph.hash())).not.toThrow();
+    expect(() => manager.syncControlCenters(0)).not.toThrow();
   });
 
   it('override all lights then release all restores cycling', () => {
