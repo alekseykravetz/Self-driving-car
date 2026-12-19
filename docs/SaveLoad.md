@@ -259,6 +259,31 @@ road markings (lights, crossings, stops, give-ways). See
 
 ---
 
+## Validation of loaded files
+
+`.world` and `.car` files are shared between users, so nothing is trusted
+until it has passed a validator:
+
+| Module                         | Function                                  | Checks                                                                                                                                                                                                   |
+| ------------------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ts/world/worldSchema.ts`      | `parseWorldInfo(raw)`                     | JSON object with a road graph of numeric points/segments; numeric parameters; known `buildingSource`; `version` not newer than `WORLD_SCHEMA_VERSION`. Unusable markings are dropped, the world is kept. |
+| `ts/car/carSchema.ts`          | `parseCarInfo(raw)`                       | Numeric physics and sensor fields (a numeric string is refused), whole non-negative `rayCount`, optional `hiddenLayers` / `physicsModel` / `stateAware`, structurally sound brain.                       |
+| `ts/world/loader/loadWorld.ts` | `loadWorld(raw)`, `loadWorldOrEmpty(raw)` | Validate, then build the `World`; never throw. Page hosts use `loadWorldOrEmpty`, which shows why a world was refused and continues with an empty one.                                                   |
+
+Both validators return a `ParseResult` (`{ ok: true, value }` or
+`{ ok: false, error }`); the file pickers show the `error` to the user. They run
+when a file is picked, when a bundled asset is fetched, and when `StoreManager`
+starts (an unusable stored entry is skipped, not deleted, so it can still be
+exported or removed in the Store panel).
+
+**Versions.** `World.toJSON()` writes `version: WORLD_SCHEMA_VERSION` (3). On
+load, each step in `WORLD_MIGRATIONS` (`ts/world/world.ts`) newer than the
+file's version runs in order; a file from a newer build is refused.
+
+**Storage.** All `localStorage` access goes through `ts/storage/localStore.ts`
+(`LS_KEYS` registry; writes return `false` when refused). A loaded file too
+large for storage is usable until the page reloads and is reported as such.
+
 ## WorldLoader (`ts/world/loader/worldLoader.ts`)
 
 ### Responsibilities

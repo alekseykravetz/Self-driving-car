@@ -3,7 +3,11 @@ import { setupImageMock } from '../../../../helpers/setupImageMock.js';
 
 setupImageMock();
 
-import { updateWorldCars } from '../../../../../ts/simulator/training/modes/worldModeBehavior.js';
+import {
+  updateWorldCars,
+  WorldTrainingStrategy,
+} from '../../../../../ts/simulator/training/modes/worldModeBehavior.js';
+import type { TrainingSimulator } from '../../../../../ts/simulator/training/trainingSimulator.js';
 import { Car } from '../../../../../ts/car/car.js';
 import { SpatialHashGrid } from '../../../../../ts/math/spatialGrid.js';
 import { TrafficControlGrid } from '../../../../../ts/math/trafficControlGrid.js';
@@ -468,5 +472,32 @@ describe('updateWorldCars', () => {
     // - car.update() is called → alive
     expect(result).toEqual({ aliveCount: 2, deadCount: 0, frozenCount: 0 });
     expect(cars[1].damaged).toBe(false);
+  });
+});
+
+describe('WorldTrainingStrategy.update', () => {
+  it('steps the world exactly once per simulation step, even with no cars', () => {
+    const world = { update: vi.fn() };
+    const parent = {
+      world,
+      trainingManager: { cars: [], bestCar: null },
+    } as unknown as TrainingSimulator;
+    const strategy = new WorldTrainingStrategy(parent);
+
+    strategy.update();
+    expect(world.update).toHaveBeenCalledTimes(1);
+
+    strategy.update();
+    strategy.update();
+    expect(world.update).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not throw before a world is loaded', () => {
+    const parent = {
+      world: null,
+      trainingManager: { cars: [], bestCar: null },
+    } as unknown as TrainingSimulator;
+
+    expect(() => new WorldTrainingStrategy(parent).update()).not.toThrow();
   });
 });

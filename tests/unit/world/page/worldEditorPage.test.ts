@@ -941,6 +941,42 @@ describe('WorldEditor', () => {
         vi.stubGlobal('requestAnimationFrame', originalRaf);
       }
     });
+
+    it('steps the world once per animation frame, never from draw() or pause()', () => {
+      const originalRaf = globalThis.requestAnimationFrame;
+      let pending: (() => void) | null = null;
+      vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+        pending = cb;
+        return 1;
+      });
+      vi.stubGlobal('cancelAnimationFrame', () => {
+        pending = null;
+      });
+      const update = vi.spyOn(World.prototype, 'update');
+      try {
+        const editor = createEditor();
+        update.mockClear();
+
+        // Extra repaints (window resize, UI events) do not advance time.
+        editor.draw();
+        editor.draw();
+        expect(update).not.toHaveBeenCalled();
+
+        // Each animation frame is exactly one world step.
+        editor.animate();
+        expect(update).toHaveBeenCalledTimes(1);
+        (pending as (() => void) | null)?.();
+        expect(update).toHaveBeenCalledTimes(2);
+
+        // The `?paused=1` hook: one repaint, no step, no further frames.
+        editor.pause();
+        expect(pending).toBeNull();
+        expect(update).toHaveBeenCalledTimes(2);
+      } finally {
+        update.mockRestore();
+        vi.stubGlobal('requestAnimationFrame', originalRaf);
+      }
+    });
   });
 
   describe('injected persistence — initial world', () => {

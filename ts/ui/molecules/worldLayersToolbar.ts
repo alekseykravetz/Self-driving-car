@@ -1,6 +1,7 @@
 import type { WorldLayerId, WorldLayerVisibility } from '../../world/types.js';
 import { DEFAULT_LAYER_VISIBILITY } from '../../world/types.js';
 import { makeToolbarCollapsible } from './collapsibleToolbar.js';
+import { html, setHtml } from '../atoms/html.js';
 import { WORLD_LAYERS_TOOLBAR_TEMPLATE } from './worldLayersToolbarTemplate.js';
 
 /**
@@ -77,28 +78,48 @@ export class WorldLayersToolbarElement extends HTMLElement {
 
     const toggles = WORLD_LAYER_BUTTONS.map(
       (b) =>
-        `<button class="toolbar-btn layer-toggle" data-layer="${b.id}" data-tooltip="${b.title}"><app-icon name="${b.icon}"></app-icon></button>`,
-    ).join('');
+        html`<button
+          class="toolbar-btn layer-toggle"
+          data-layer="${b.id}"
+          data-tooltip="${b.title}"
+        >
+          <app-icon name="${b.icon}"></app-icon>
+        </button>`,
+    );
 
-    container.innerHTML = `
-      <div class="controls-group" data-layers>
-        <span class="controls-group-label">Layers</span>
-        <div class="world-layers-keys">${toggles}</div>
-      </div>
-      <div class="controls-separator" data-items></div>
-      <div class="controls-group" data-items>
-        <span class="controls-group-label">Items</span>
-        <div class="world-layers-keys">
-          <button id="regenerateItemsBtn" class="toolbar-btn" data-tooltip="Regenerate items — rebuild buildings & trees"><app-icon name="regenerate"></app-icon></button>
+    setHtml(
+      container,
+      html` <div class="controls-group" data-layers>
+          <span class="controls-group-label">Layers</span>
+          <div class="world-layers-keys">${toggles}</div>
         </div>
-      </div>
-      <div class="controls-separator" data-overlays></div>
-      <div class="controls-group" data-overlays>
-        <span class="controls-group-label">Overlays</span>
-        <div class="world-layers-keys">
-          <button id="showHeatmapBtn" class="toolbar-btn layer-toggle" data-tooltip="Traffic congestion heatmap — paint vehicle occupancy per grid cell"><app-icon name="heatmap"></app-icon></button>
+        <div class="controls-separator" data-items></div>
+        <div class="controls-group" data-items>
+          <span class="controls-group-label">Items</span>
+          <div class="world-layers-keys">
+            <button
+              id="regenerateItemsBtn"
+              class="toolbar-btn"
+              data-tooltip="Regenerate items — rebuild buildings & trees"
+            >
+              <app-icon name="regenerate"></app-icon>
+            </button>
+          </div>
         </div>
-      </div>`;
+        <div class="controls-separator" data-overlays></div>
+        <div class="controls-group" data-overlays>
+          <span class="controls-group-label">Overlays</span>
+          <div class="world-layers-keys">
+            <button
+              id="showHeatmapBtn"
+              class="toolbar-btn layer-toggle"
+              data-tooltip="Traffic congestion heatmap — paint vehicle occupancy per grid cell"
+            >
+              <app-icon name="heatmap"></app-icon>
+            </button>
+          </div>
+        </div>`,
+    );
 
     this.querySelectorAll<HTMLButtonElement>('.layer-toggle').forEach((btn) => {
       btn.addEventListener('click', () => {

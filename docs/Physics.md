@@ -639,7 +639,7 @@ The traffic-control set is built per frame by the simulator via `buildTrafficCon
 
 `Sensor.draw()` renders a single ray from the car to the nearest obstacle at `(sr.x, sr.y)`, colored by `sr.type` (yellow for border, red for car, colored by state for traffic control) with a dot at the endpoint. No continuation ray is drawn past the nearest hit — the brain only sees the closest obstacle. See [Sensor Visualization](#sensor-visualization) for the full per-ray rules.
 
-> Lights still update via `TrafficManager` inside `World.draw()`, so perception reads the previous frame's light state — a one-frame lag, which is acceptable.
+> Lights advance in `World.update()` (`TrafficManager.step()`), which each simulator calls once per simulation step before the cars update, so perception reads the current step's light state.
 
 ### Sensor Rendering (SensorRenderer)
 

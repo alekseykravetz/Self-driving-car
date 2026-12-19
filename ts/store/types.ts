@@ -48,6 +48,8 @@ export interface UnifiedWorldEntry {
   id: string;
   name: string;
   source: AssetSource;
+  /** False when a just-loaded file did not fit in browser storage. */
+  persisted?: boolean;
   data: object;
   hasStartMarker: boolean;
   hasEndMarker: boolean;
@@ -59,5 +61,7 @@ export interface UnifiedCarEntry {
   id: string;
   name: string;
   source: AssetSource;
+  /** False when a just-loaded file did not fit in browser storage. */
+  persisted?: boolean;
   data: CarInfo;
 }

@@ -1,7 +1,8 @@
 import type { CarInfo } from '../../car/car.js';
+import { LS_KEYS } from '../../storage/localStore.js';
 
 /** localStorage key holding the human-trained car (a single `CarInfo`). */
-export const HUMAN_TRAINED_CAR_KEY = 'humanTrainedCar';
+export const HUMAN_TRAINED_CAR_KEY = LS_KEYS.humanTrainedCar;
 
 /** Eligible simulator updates between periodic saves. */
 const AUTO_SAVE_INTERVAL = 60;

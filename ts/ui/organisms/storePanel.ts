@@ -8,6 +8,16 @@ import type { CarInfo } from '../../car/car.js';
 import { StoreManager } from '../../store/storeManager.js';
 import { STORE_PANEL_TEMPLATE } from './storePanelTemplate.js';
 import { stripFileExtension } from '../../math/serialization.js';
+import { html, setHtml } from '../atoms/html.js';
+
+const CHECK_ICON = html`<app-icon
+  name="check"
+  style="color: var(--color-accent-green-strong)"
+></app-icon>`;
+const CROSS_ICON = html`<app-icon
+  name="cross"
+  style="color: var(--color-accent-red)"
+></app-icon>`;
 
 // File-scope helpers.
 
@@ -198,18 +208,23 @@ export class StorePanelElement extends HTMLElement {
           return '';
       }
     });
-    tbody.innerHTML = sorted
-      .map(
-        (w) => `
-      <tr class="${w.id === activeId ? 'store-row-active' : ''}">
-        <td class="store-marker">${w.id === activeId ? '<app-icon name="check" style="color: var(--color-accent-green-strong)"></app-icon>' : ''}</td>
-        <td>${stripFileExtension(w.name)}</td>
-        <td class="store-source">${w.source}</td>
-        <td class="store-marker">${w.hasStartMarker ? '<app-icon name="check" style="color: var(--color-accent-green-strong)"></app-icon>' : '<app-icon name="cross" style="color: var(--color-accent-red)"></app-icon>'}</td>
-        <td class="store-marker">${w.hasEndMarker ? '<app-icon name="check" style="color: var(--color-accent-green-strong)"></app-icon>' : '<app-icon name="cross" style="color: var(--color-accent-red)"></app-icon>'}</td>
-      </tr>`,
-      )
-      .join('');
+    setHtml(
+      tbody,
+      html`${sorted.map(
+        (w) =>
+          html` <tr class="${w.id === activeId ? 'store-row-active' : ''}">
+            <td class="store-marker">${w.id === activeId ? CHECK_ICON : ''}</td>
+            <td>${stripFileExtension(w.name)}</td>
+            <td class="store-source">${w.source}</td>
+            <td class="store-marker">
+              ${w.hasStartMarker ? CHECK_ICON : CROSS_ICON}
+            </td>
+            <td class="store-marker">
+              ${w.hasEndMarker ? CHECK_ICON : CROSS_ICON}
+            </td>
+          </tr>`,
+      )}`,
+    );
 
     this.#updateSortIndicators('worlds');
   }
@@ -256,23 +271,26 @@ export class StorePanelElement extends HTMLElement {
           return '';
       }
     });
-    tbody.innerHTML = sorted
-      .map(
-        (c) => `
-      <tr class="${activeIds.has(c.id) ? 'store-row-active' : ''}">
-        <td class="store-marker">${activeIds.has(c.id) ? '<app-icon name="check" style="color: var(--color-accent-green-strong)"></app-icon>' : ''}</td>
-        <td>${stripFileExtension(c.name)}</td>
-        <td class="store-source">${c.source}</td>
-        <td>${spFormatHiddenLayers(c.data)}</td>
-        <td>${c.data.maxSpeed}</td>
-        <td>${c.data.acceleration}</td>
-        <td>${c.data.friction}</td>
-        <td>${c.data.sensor?.rayCount ?? '-'}</td>
-        <td>${c.data.sensor?.rayLength ?? '-'}</td>
-        <td>${(c.data.sensor?.raySpread ?? 0).toFixed(2)}</td>
-      </tr>`,
-      )
-      .join('');
+    setHtml(
+      tbody,
+      html`${sorted.map(
+        (c) =>
+          html` <tr class="${activeIds.has(c.id) ? 'store-row-active' : ''}">
+            <td class="store-marker">
+              ${activeIds.has(c.id) ? CHECK_ICON : ''}
+            </td>
+            <td>${stripFileExtension(c.name)}</td>
+            <td class="store-source">${c.source}</td>
+            <td>${spFormatHiddenLayers(c.data)}</td>
+            <td>${c.data.maxSpeed}</td>
+            <td>${c.data.acceleration}</td>
+            <td>${c.data.friction}</td>
+            <td>${c.data.sensor?.rayCount ?? '-'}</td>
+            <td>${c.data.sensor?.rayLength ?? '-'}</td>
+            <td>${(c.data.sensor?.raySpread ?? 0).toFixed(2)}</td>
+          </tr>`,
+      )}`,
+    );
 
     this.#updateSortIndicators('cars');
   }
@@ -307,20 +325,33 @@ export class StorePanelElement extends HTMLElement {
           return '';
       }
     });
-    tbody.innerHTML = sorted
-      .map(
-        (e) => `
-      <tr>
-        <td>${e.key}</td>
-        <td>${spFormatSize(e.size)}</td>
-        <td>${e.count ?? '-'}</td>
-        <td class="store-actions">
-          <button class="store-action-btn store-export-btn" data-key="${e.key}" title="Export"><app-icon name="export"></app-icon></button>
-          <button class="store-action-btn store-delete-btn" data-key="${e.key}" title="Delete"><app-icon name="trash"></app-icon></button>
-        </td>
-      </tr>`,
-      )
-      .join('');
+    setHtml(
+      tbody,
+      html`${sorted.map(
+        (e) =>
+          html` <tr>
+            <td>${e.key}</td>
+            <td>${spFormatSize(e.size)}</td>
+            <td>${e.count ?? '-'}</td>
+            <td class="store-actions">
+              <button
+                class="store-action-btn store-export-btn"
+                data-key="${e.key}"
+                title="Export"
+              >
+                <app-icon name="export"></app-icon>
+              </button>
+              <button
+                class="store-action-btn store-delete-btn"
+                data-key="${e.key}"
+                title="Delete"
+              >
+                <app-icon name="trash"></app-icon>
+              </button>
+            </td>
+          </tr>`,
+      )}`,
+    );
 
     tbody
       .querySelectorAll<HTMLButtonElement>('.store-export-btn')

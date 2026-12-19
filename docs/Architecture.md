@@ -116,6 +116,7 @@ math/primitives (Point, Segment, Polygon, Envelope)
   → math/graph (Graph)
   → math/spatialGrid, math/osm-importer
   → rendering (drawPoint, drawSegment, drawPolygon, drawEnvelope)
+  → storage/localStore (the only localStorage access point; key registry)
   → world: items, markings, editors (Layer 2 tools — ports only, see below), corridor, trafficManager
   → world/world, world/simple/simpleWorld, world/loader
   → camera, viewport, mini-map

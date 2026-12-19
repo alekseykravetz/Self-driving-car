@@ -7,6 +7,13 @@ import type { WorldLayersToolbarElement } from '../../../../ts/ui/molecules/worl
 import type { WorldSetupElement } from '../../../../ts/ui/molecules/worldSetup.js';
 import type { WorldLayerVisibility } from '../../../../ts/world/types.js';
 import { DEFAULT_LAYER_VISIBILITY } from '../../../../ts/world/types.js';
+import { Graph } from '../../../../ts/math/graph/graph.js';
+import { Point } from '../../../../ts/math/primitives/point.js';
+import { Segment } from '../../../../ts/math/primitives/segment.js';
+import { Light } from '../../../../ts/world/markings/light.js';
+import { World } from '../../../../ts/world/world.js';
+import { mockCanvas2D } from '../../../helpers/mockCanvas2D.js';
+import { setupImageMock } from '../../../helpers/setupImageMock.js';
 // ── Helpers ───────────────────────────────────────────────
 
 const LS_SIM_LAYERS_KEY = 'sim:worldLayers';
@@ -167,13 +174,54 @@ class TestShell extends SimulatorShell {
   }
 }
 
+/**
+ * A shell that steps and draws a real `World` the way every simulator does:
+ * `world.update()` in `update()`, `world.draw()` in `draw()`.
+ */
+class WorldShell extends TestShell {
+  world = makeWorldWithLight();
+  worldDraws = 0;
+  #ctx = mockCanvas2D().ctx;
+
+  override update(): void {
+    super.update();
+    this.world.update();
+  }
+
+  override draw(time: number): void {
+    super.draw(time);
+    this.world.draw(this.#ctx, { viewPoint: new Point(0, 0) });
+    this.worldDraws++;
+  }
+}
+
+/** A T-junction with one traffic light at the crossroad. */
+function makeWorldWithLight(): World {
+  setupImageMock();
+  const center = new Point(0, 0);
+  const arms = [new Point(0, 300), new Point(0, -300), new Point(300, 0)];
+  const world = new World(
+    new Graph(
+      [center, ...arms],
+      arms.map((arm) => new Segment(center, arm)),
+    ),
+  );
+  world.generate({ buildings: false, trees: false });
+  world.markings.push(new Light(new Point(0, 60), new Point(0, -1), 50));
+  // Register the light with the traffic manager (what the first draw does).
+  world.trafficManager.syncControlCenters(world.graph.hash());
+  return world;
+}
+
 // ── Factory ───────────────────────────────────────────────
 
-function createShell(opts?: {
+function createShell<T extends TestShell = TestShell>(opts?: {
   noWorldLayersToolbar?: boolean;
   mobile?: boolean;
+  /** Shell subclass to construct (default: `TestShell`). */
+  ShellClass?: new (...args: ConstructorParameters<typeof SimulatorShell>) => T;
 }): {
-  shell: TestShell;
+  shell: T;
   canvases: {
     game: HTMLCanvasElement;
     network: HTMLCanvasElement;
@@ -197,7 +245,10 @@ function createShell(opts?: {
     worldLayersToolbar: wlt,
   } as import('../../../../ts/simulator/views/simulatorPageHost.js').SimulatorPageHost;
 
-  const shell = new TestShell(game, network, miniMap, camera, host);
+  const ShellClass = (opts?.ShellClass ?? TestShell) as new (
+    ...args: ConstructorParameters<typeof SimulatorShell>
+  ) => T;
+  const shell = new ShellClass(game, network, miniMap, camera, host);
 
   return {
     shell,
@@ -406,6 +457,63 @@ describe('SimulatorShell', () => {
 
       expect(requestAnimationFrame).toHaveBeenCalled();
       expect(shell['animationFrameId']).not.toBe(-1);
+    });
+  });
+
+  // ── Simulation time is owned by update(), not draw() ──
+
+  describe('world time under the animation loop', () => {
+    it('advances the light clock once per frame regardless of renderInterval', () => {
+      const { shell, toolbars } = createShell({ ShellClass: WorldShell });
+      (
+        toolbars.animationLoopToolbar as unknown as { _renderInterval: number }
+      )._renderInterval = 5;
+      const light = shell.world.markings[0] as Light;
+
+      // 120 frames = 2 s of simulated time = the whole green phase, even
+      // though the world is drawn only every 5th frame.
+      for (let frame = 0; frame < 120; frame++) {
+        shell.runAnimate(frame);
+        expect(light.state).toBe('green');
+      }
+      expect(shell.world.trafficManager.frameCount).toBe(120);
+      expect(shell.worldDraws).toBe(24);
+
+      shell.runAnimate(120);
+      expect(light.state).toBe('yellow');
+    });
+
+    it('freezes the light clock while paused, though the world still draws', () => {
+      const { shell } = createShell({ ShellClass: WorldShell });
+      const light = shell.world.markings[0] as Light;
+
+      for (let frame = 0; frame < 30; frame++) shell.runAnimate(frame);
+      expect(shell.world.trafficManager.frameCount).toBe(30);
+      const state = light.state;
+
+      shell.isPausedValue = true;
+      for (let frame = 30; frame < 400; frame++) shell.runAnimate(frame);
+
+      expect(shell.worldDraws).toBe(400);
+      expect(shell.world.trafficManager.frameCount).toBe(30);
+      expect(light.state).toBe(state);
+
+      shell.isPausedValue = false;
+      shell.runAnimate(400);
+      expect(shell.world.trafficManager.frameCount).toBe(31);
+    });
+
+    it('pause() repaints without advancing the light clock', () => {
+      vi.stubGlobal('cancelAnimationFrame', vi.fn());
+      const { shell } = createShell({ ShellClass: WorldShell });
+      shell.runAnimate(0);
+      expect(shell.world.trafficManager.frameCount).toBe(1);
+
+      shell.pause();
+      shell.pause();
+
+      expect(shell.worldDraws).toBe(3);
+      expect(shell.world.trafficManager.frameCount).toBe(1);
     });
   });
 

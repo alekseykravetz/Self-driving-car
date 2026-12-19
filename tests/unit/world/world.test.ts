@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { Point } from '../../../ts/math/primitives/point.js';
 import { Segment } from '../../../ts/math/primitives/segment.js';
 import { Polygon } from '../../../ts/math/primitives/polygon.js';
@@ -17,7 +17,9 @@ import {
 } from '../../../ts/world/world.js';
 import { Start } from '../../../ts/world/markings/start.js';
 import { Stop } from '../../../ts/world/markings/stop.js';
+import { Light } from '../../../ts/world/markings/light.js';
 import { setupImageMock } from '../../helpers/setupImageMock.js';
+import { mockCanvas2D } from '../../helpers/mockCanvas2D.js';
 
 beforeAll(() => {
   setupImageMock();
@@ -498,6 +500,95 @@ describe('World', () => {
       expect(world.corridors).toHaveLength(1);
       expect(world.corridor).not.toBeNull();
       expect(world.corridor!.borders.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('simulation time (update vs draw)', () => {
+    /**
+     * A T-junction world with two lights at the crossroad, added to
+     * `world.markings` in place (as the editor / OSM import do), so the
+     * traffic manager first sees them on the next `draw()`.
+     */
+    function makeWorldWithLights(): { world: World; lights: Light[] } {
+      const center = new Point(0, 0);
+      const arms = [new Point(0, 300), new Point(0, -300), new Point(300, 0)];
+      const graph = new Graph(
+        [center, ...arms],
+        arms.map((arm) => new Segment(center, arm)),
+      );
+      const lights = [
+        new Light(new Point(0, 60), new Point(0, -1), 50),
+        new Light(new Point(60, 0), new Point(-1, 0), 50),
+      ];
+      const world = new World(graph);
+      world.generate({ buildings: false, trees: false });
+      world.markings.push(...lights);
+      return { world, lights };
+    }
+
+    it('update() advances the light clock by exactly one step', () => {
+      const { world } = makeWorldWithLights();
+      expect(world.trafficManager.frameCount).toBe(0);
+
+      world.update();
+      expect(world.trafficManager.frameCount).toBe(1);
+
+      world.update();
+      world.update();
+      expect(world.trafficManager.frameCount).toBe(3);
+    });
+
+    it('draw() does not advance the light clock, however often it runs', () => {
+      const { world, lights } = makeWorldWithLights();
+      const { ctx } = mockCanvas2D();
+      const options = { viewPoint: new Point(0, 0) };
+
+      world.draw(ctx, options);
+      world.draw(ctx, options);
+      expect(world.trafficManager.frameCount).toBe(0);
+      // No step has run yet, so drawing alone never lit a lamp.
+      expect(lights.map((l) => l.state)).toEqual(['off', 'off']);
+
+      world.update();
+      const states = lights.map((l) => l.state);
+      expect(states).toEqual(['green', 'red']);
+
+      for (let i = 0; i < 500; i++) world.draw(ctx, options);
+      expect(world.trafficManager.frameCount).toBe(1);
+      expect(lights.map((l) => l.state)).toEqual(states);
+    });
+
+    it('light phases follow update() steps, not draws', () => {
+      const { world, lights } = makeWorldWithLights();
+      const { ctx } = mockCanvas2D();
+      const options = { viewPoint: new Point(0, 0) };
+
+      // The first draw registers the lights with the traffic manager.
+      world.draw(ctx, options);
+
+      // 120 steps with a draw only every 10th step (renderInterval = 10):
+      // still exactly 2 s of green for the first light.
+      for (let step = 0; step < 120; step++) {
+        world.update();
+        if (step % 10 === 9) world.draw(ctx, options);
+        expect(lights[0].state).toBe('green');
+      }
+      world.update();
+      world.draw(ctx, options);
+      expect(lights[0].state).toBe('yellow');
+    });
+
+    it('draw() computes the graph hash once and update() never does', () => {
+      const { world } = makeWorldWithLights();
+      const { ctx } = mockCanvas2D();
+      const hash = vi.spyOn(world.graph, 'hash');
+
+      world.update();
+      expect(hash).not.toHaveBeenCalled();
+
+      world.draw(ctx, { viewPoint: new Point(0, 0) });
+      expect(hash).toHaveBeenCalledTimes(1);
+      hash.mockRestore();
     });
   });
 });

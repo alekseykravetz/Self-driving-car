@@ -9,7 +9,7 @@ import type { LayoutToolbarElement } from '../../ui/molecules/layoutToolbar.js';
 import type { AnimationLoopToolbarElement } from '../../ui/molecules/animationLoopToolbar.js';
 import type { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
 import type { SimulatorPageHost } from '../views/simulatorPageHost.js';
-import { safeJsonParse } from '../../math/serialization.js';
+import { LS_KEYS, readJson, writeJson } from '../../storage/localStore.js';
 import { resizeSimulatorLayout } from '../rendering/layoutManager.js';
 import type { NeuralNetwork } from '../../neural-network/network.js';
 import { HeatmapGrid } from '../../math/heatmapGrid.js';
@@ -39,20 +39,17 @@ import type { Car } from '../../car/car.js';
  * when rendering dominates the frame budget.
  */
 
-/** localStorage key for the simulator's per-layer visibility preference. */
-const SIM_LAYERS_KEY = 'sim:worldLayers';
-
 /** Load the persisted simulator layer visibility, merged over the defaults. */
 function loadSimLayerVisibility(): WorldLayerVisibility {
-  const stored = safeJsonParse<Partial<WorldLayerVisibility>>(
-    localStorage.getItem(SIM_LAYERS_KEY),
+  const stored = readJson<Partial<WorldLayerVisibility>>(
+    LS_KEYS.simWorldLayers,
   );
   return { ...DEFAULT_LAYER_VISIBILITY, ...(stored ?? {}) };
 }
 
 /** Persist the simulator layer visibility preference. */
 function saveSimLayerVisibility(v: WorldLayerVisibility): void {
-  localStorage.setItem(SIM_LAYERS_KEY, JSON.stringify(v));
+  writeJson(LS_KEYS.simWorldLayers, v);
 }
 
 export abstract class SimulatorShell {

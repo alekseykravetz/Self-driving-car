@@ -890,6 +890,8 @@ Each item is independently shippable and written to be handed to the planner. Or
 | 33  | Static-geometry spatial index; one visible-bounds rectangle per frame                         | L    | J2, J3     |
 | 34  | Remove Storybook and unused dev dependencies; static gallery page                             | M    | L3         |
 
+**Status (2026-12-19):** items 18, 19, 20, 22 and 27 are applied on branch `architecture-structural` (uncommitted). Notes: item 18 keeps `World.load`'s parameter type and adds validators in front of it (`parseWorldInfo`, `parseCarInfo`, `loadWorldOrEmpty`); the v3 marking flip is now the first entry of `WORLD_MIGRATIONS` and a newer file is refused. Item 19 also added a lint guard against hand-built markup inside `ts/ui/**`. Item 20 landed as `ts/storage/localStore.ts` in the base layer (not `ts/store/`), because `world/` and `car/` also persist a preference and may not import the services layer. Item 22 split `TrafficManager.update` into `syncControlCenters` (draw) and `step` (update). Item 27's old implementation returned longer or empty routes when a clicked point landed exactly on a vertex; the new one does not. Items 21, 23–26 and 28–34 are still open.
+
 ### Long-term options
 
 | #   | Item                                                                    | Size | Finding |

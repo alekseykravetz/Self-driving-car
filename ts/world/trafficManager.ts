@@ -4,6 +4,7 @@ import type { Marking } from './markings/marking.js';
 import type { LightState } from './markings/light.js';
 import { Light } from './markings/light.js';
 import { getNearestPoint } from '../math/utils.js';
+import { SIMULATION_FPS } from '../math/worldUnits.js';
 
 // Type definition for the points used internally
 type lightControlCenterPoint = Point & {
@@ -11,6 +12,11 @@ type lightControlCenterPoint = Point & {
   ticks: number;
 };
 
+/**
+ * Simulation steps per light-cycle tick: one tick is one second of simulated
+ * time. `GREEN_DURATION` / `YELLOW_DURATION` are counted in these ticks.
+ */
+const STEPS_PER_LIGHT_TICK = SIMULATION_FPS;
 const GREEN_DURATION = 2;
 const YELLOW_DURATION = 1;
 
@@ -18,12 +24,14 @@ export class TrafficManager {
   graph: Graph;
   markings: Marking[];
   controlCenters!: lightControlCenterPoint[];
+  /** The light clock: simulation steps taken so far. Only `step()` advances it. */
   frameCount: number;
 
   // Crossroad detection is O(points × segments) and control-center layout only
   // changes when the graph or the set/positions of lights change — never on a
-  // plain animation frame. These caches keep `update()` from re-running that
-  // scan every frame (was ~76% of frame time on large OSM imports).
+  // plain animation frame. These caches keep `syncControlCenters()` from
+  // re-running that scan every frame (was ~76% of frame time on large OSM
+  // imports).
   #controlCentersKey: string | null = null;
   #crossroadsCache: Point[] | null = null;
   #crossroadsKey: string | null = null;
@@ -163,14 +171,26 @@ export class TrafficManager {
     }
   }
 
-  // Updates the state of all managed traffic lights based on time/frameCount
-  update(graphHash: string = this.graph.hash()): void {
-    this.#refreshControlCenters(graphHash); // Rebuilds only when graph/lights changed
-    if (!this.controlCenters.length) return; // Nothing to update
+  /**
+   * Cache maintenance: rebuilds the crossroad / control-center layout when the
+   * graph or the set/positions of lights changed, and is a cheap signature
+   * compare otherwise. Called from the draw path with the frame's graph hash
+   * (`Graph.hash()` is O(n), so it is never computed here). Does NOT advance
+   * the light clock or touch any light's state — that is `step()`.
+   */
+  syncControlCenters(graphHash: string): void {
+    this.#refreshControlCenters(graphHash);
+  }
 
-    // Determine current state based on frame count (assuming 60 FPS target)
-    // Consider using time delta for frame-rate independence if needed
-    const tick = Math.floor(this.frameCount / 60);
+  /**
+   * One simulation step: sets every managed light's state for the current
+   * `frameCount`, then advances `frameCount` by one. Must be called exactly
+   * once per simulation step (from `World.update()`), never from rendering.
+   * Uses the control centers as last built by `syncControlCenters()` (or the
+   * constructor), so it costs no graph hash.
+   */
+  step(): void {
+    const tick = Math.floor(this.frameCount / STEPS_PER_LIGHT_TICK);
 
     for (const center of this.controlCenters) {
       // Ensure ticks is defined and non-zero
@@ -200,7 +220,6 @@ export class TrafficManager {
       }
     }
 
-    // Increment frameCount at the end of the draw/update cycle
     this.frameCount++;
   }
 }

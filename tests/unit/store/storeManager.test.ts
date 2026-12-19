@@ -26,6 +26,17 @@ function stubCarInfo(): CarInfo {
   return { brain: [], controls: [] } as unknown as CarInfo;
 }
 
+/** Smallest world / car that pass the file validators. */
+const VALID_WORLD = { graph: { points: [], segments: [] } };
+const VALID_CAR = {
+  maxSpeed: 3,
+  friction: 0.05,
+  acceleration: 0.2,
+  width: 30,
+  height: 50,
+  sensor: { rayCount: 5, raySpread: 1.57, rayLength: 150, rayOffset: 0 },
+};
+
 // Shared localStorage mock for tests that need it
 const store: Record<string, string> = {};
 function installLocalStorageMock(): void {
@@ -105,8 +116,8 @@ describe('smPersist', () => {
   });
 
   it('stores JSON-stringified value to localStorage', () => {
-    smPersist('testKey', { a: 1 }, 'test');
-    expect(store['testKey']).toBe(JSON.stringify({ a: 1 }));
+    expect(smPersist('loadedWorlds', { a: 1 }, 'test')).toBe(true);
+    expect(store['loadedWorlds']).toBe(JSON.stringify({ a: 1 }));
   });
 
   it('on QuotaExceededError logs warning and does not throw', () => {
@@ -120,7 +131,7 @@ describe('smPersist', () => {
       throw err;
     });
 
-    expect(() => smPersist('bigKey', { big: true }, 'bigFile')).not.toThrow();
+    expect(smPersist('loadedCars', { big: true }, 'bigFile')).toBe(false);
     expect(warnSpy).toHaveBeenCalled();
 
     globalThis.localStorage.setItem = origSetItem;
@@ -599,7 +610,18 @@ describe('StoreManager.init', () => {
   });
 
   it('loads worlds/cars from the manifest and skips failed fetches', async () => {
-    const worldData = { markings: [{ type: 'start' }] };
+    const worldData = {
+      ...VALID_WORLD,
+      markings: [
+        {
+          type: 'start',
+          center: { x: 0, y: 0 },
+          directionVector: { x: 0, y: -1 },
+          width: 10,
+          height: 10,
+        },
+      ],
+    };
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
@@ -616,7 +638,7 @@ describe('StoreManager.init', () => {
           return mockResponse(null, false, 404);
         }
         if (url === '/store/car/good.car') {
-          return mockResponse(JSON.stringify({ brain: [], controls: [] }));
+          return mockResponse(JSON.stringify(VALID_CAR));
         }
         throw new Error(`unexpected fetch: ${url}`);
       }),
@@ -634,9 +656,7 @@ describe('StoreManager.init', () => {
         hasEndMarker: false,
       },
     ]);
-    expect(mgr.getCars()).toEqual([
-      { filename: 'good.car', data: { brain: [], controls: [] } },
-    ]);
+    expect(mgr.getCars()).toEqual([{ filename: 'good.car', data: VALID_CAR }]);
   });
 
   it('auto-selects the first store world when nothing is active and no editor world exists', async () => {
@@ -647,7 +667,7 @@ describe('StoreManager.init', () => {
           return mockResponse({ worlds: ['first.world'], cars: [] });
         }
         if (url === '/store/world/first.world') {
-          return mockResponse(JSON.stringify({ markings: [] }));
+          return mockResponse(JSON.stringify({ ...VALID_WORLD, markings: [] }));
         }
         throw new Error(`unexpected fetch: ${url}`);
       }),
@@ -661,7 +681,7 @@ describe('StoreManager.init', () => {
   });
 
   it('does not auto-select a store world when an editor world already exists', async () => {
-    store['editorWorld'] = JSON.stringify({ markings: [] });
+    store['editorWorld'] = JSON.stringify({ ...VALID_WORLD, markings: [] });
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
@@ -669,7 +689,7 @@ describe('StoreManager.init', () => {
           return mockResponse({ worlds: ['first.world'], cars: [] });
         }
         if (url === '/store/world/first.world') {
-          return mockResponse(JSON.stringify({ markings: [] }));
+          return mockResponse(JSON.stringify({ ...VALID_WORLD, markings: [] }));
         }
         throw new Error(`unexpected fetch: ${url}`);
       }),
@@ -716,11 +736,20 @@ describe('StoreManager.init', () => {
 
   it('hydrates loadedWorlds and loadedCars from localStorage', async () => {
     store['loadedWorlds'] = JSON.stringify([
-      { id: 'loaded:a', name: 'w1', data: {} },
+      { id: 'loaded:a', name: 'w1', data: VALID_WORLD },
+      // A car saved as a world, and a hand-edited entry: both skipped.
+      { id: 'loaded:x', name: 'oops.world', data: VALID_CAR },
+      { name: 'no id' },
     ]);
     store['loadedCars'] = JSON.stringify([
-      { id: 'loaded:b', name: 'c1', data: { brain: [], controls: [] } },
+      { id: 'loaded:b', name: 'c1', data: VALID_CAR },
+      {
+        id: 'loaded:y',
+        name: 'evil.car',
+        data: { ...VALID_CAR, maxSpeed: '<img src=x onerror=alert(1)>' },
+      },
     ]);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => mockResponse(null, false, 500)),
@@ -731,11 +760,13 @@ describe('StoreManager.init', () => {
     );
     const mgr = await Fresh.init();
     expect(mgr.getLoadedWorlds()).toEqual([
-      { id: 'loaded:a', name: 'w1', data: {} },
+      { id: 'loaded:a', name: 'w1', data: VALID_WORLD },
     ]);
     expect(mgr.getLoadedCars()).toEqual([
-      { id: 'loaded:b', name: 'c1', data: { brain: [], controls: [] } },
+      { id: 'loaded:b', name: 'c1', data: VALID_CAR },
     ]);
+    // Skipped, not deleted: the Store panel can still export or remove them.
+    expect(JSON.parse(store['loadedWorlds'])).toHaveLength(3);
   });
 
   it('returns the same instance on repeated init() calls', async () => {
@@ -751,5 +782,83 @@ describe('StoreManager.init', () => {
     const mgr2 = await Fresh.init();
     expect(mgr1).toBe(mgr2);
     expect(Fresh.getInstance()).toBe(mgr1);
+  });
+});
+
+describe('StoreManager: a loaded file that does not fit in storage', () => {
+  const realSetItem = (key: string, value: string): void => {
+    store[key] = value;
+  };
+
+  /** Storage that refuses the big loaded-asset lists but accepts small keys. */
+  function refuseLoadedAssetWrites(): void {
+    globalThis.localStorage.setItem = (key: string, value: string) => {
+      if (key === 'loadedWorlds' || key === 'loadedCars') {
+        const err = new Error('quota');
+        err.name = 'QuotaExceededError';
+        throw err;
+      }
+      realSetItem(key, value);
+    };
+  }
+
+  beforeEach(() => {
+    for (const k in store) delete store[k];
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    globalThis.localStorage.setItem = realSetItem;
+    vi.restoreAllMocks();
+  });
+
+  it('reports persisted: true when the file was stored', () => {
+    const mgr = newStoreManager();
+    expect(mgr.addLoadedWorld('small.world', {}).persisted).toBe(true);
+    expect(mgr.addLoadedCar('small.car', stubCarInfo()).persisted).toBe(true);
+  });
+
+  it('keeps a session-only world selectable without storing its id', () => {
+    store['store:activeWorld'] = 'store:circle.world';
+    const mgr = newStoreManager();
+    refuseLoadedAssetWrites();
+
+    const entry = mgr.addLoadedWorld('huge.world', { big: true });
+    expect(entry.persisted).toBe(false);
+
+    mgr.setActiveWorldId(entry.id);
+    // Usable now…
+    expect(mgr.getActiveWorldId()).toBe(entry.id);
+    expect(mgr.getActiveWorld()).toEqual({ big: true });
+    // …but a reload must not find an id that points at nothing.
+    expect(store['store:activeWorld']).toBe('store:circle.world');
+    expect(newStoreManager().getActiveWorldId()).toBe('store:circle.world');
+  });
+
+  it('selecting a stored world again clears the session-only selection', () => {
+    const mgr = newStoreManager();
+    refuseLoadedAssetWrites();
+    const entry = mgr.addLoadedWorld('huge.world', {});
+    mgr.setActiveWorldId(entry.id);
+
+    mgr.setActiveWorldId('store:circle.world');
+
+    expect(mgr.getActiveWorldId()).toBe('store:circle.world');
+    expect(store['store:activeWorld']).toBe('store:circle.world');
+  });
+
+  it('stores only the car ids that survive a reload', () => {
+    const mgr = newStoreManager();
+    refuseLoadedAssetWrites();
+    const entry = mgr.addLoadedCar('huge.car', stubCarInfo());
+    expect(entry.persisted).toBe(false);
+
+    mgr.setActiveCarIds(['store:a.car', entry.id]);
+
+    expect(mgr.getActiveCarIds()).toEqual(['store:a.car', entry.id]);
+    expect(JSON.parse(store['store:activeCar'])).toEqual(['store:a.car']);
+
+    mgr.toggleActiveCarId(entry.id);
+    expect(mgr.getActiveCarIds()).toEqual(['store:a.car']);
   });
 });

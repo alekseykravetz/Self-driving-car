@@ -12,8 +12,7 @@ import {
   visualizerDensityBinding,
 } from '../../input/simulatorShortcuts.js';
 import type { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
-import { World } from '../../world/world.js';
-import { Graph } from '../../math/graph/graph.js';
+import type { World } from '../../world/world.js';
 import type { CarInfo } from '../../car/car.js';
 import { Car } from '../../car/car.js';
 import type { SensorTrafficControl } from '../../car/sensors/sensor.js';
@@ -21,6 +20,7 @@ import { Viewport } from '../../viewport/viewport.js';
 import { Camera } from '../../camera/camera.js';
 import { MiniMap, wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
 import { StoreManager } from '../../store/storeManager.js';
+import { loadWorldOrEmpty } from '../../world/loader/loadWorld.js';
 import { getRandomColor } from '../../math/color.js';
 import { buildRoadBorders, queryBordersNearCar } from '../spatialGridUtils.js';
 import {
@@ -234,7 +234,7 @@ export class TrafficSimulator extends SimulatorShell {
   }
 
   #loadWorld(worldInfo: World | null): void {
-    this.#world = worldInfo ? World.load(worldInfo) : new World(new Graph());
+    this.#world = loadWorldOrEmpty(worldInfo);
 
     this.#cars = [];
     this.#spawnCount = 0;
@@ -404,6 +404,9 @@ export class TrafficSimulator extends SimulatorShell {
 
   protected update(): void {
     if (!this.#world || !this.viewport) return;
+
+    // One world step per simulation step (traffic-light clock).
+    this.#world.update();
 
     const borderMode = this.toolbarPanel.borderMode;
     this.#rebuildCarGrid();

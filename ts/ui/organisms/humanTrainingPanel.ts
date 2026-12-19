@@ -1,6 +1,16 @@
 import { HUMAN_TRAINING_PANEL_TEMPLATE } from './humanTrainingPanelTemplate.js';
 import type { CarInfo } from '../../car/car.js';
 import { CarConfigPanel } from '../molecules/carConfigPanel.js';
+import type { SafeHtml } from '../atoms/html.js';
+import { html, setHtml } from '../atoms/html.js';
+
+/** One network layer as plain numbers, for the brain inspector. */
+export interface BrainLayerInfo {
+  inputCount: number;
+  outputCount: number;
+  biases: number[];
+  weights: number[][];
+}
 
 export class HumanTrainingPanelElement extends HTMLElement {
   #htMode: HTMLElement | null = null;
@@ -181,10 +191,40 @@ export class HumanTrainingPanelElement extends HTMLElement {
     }
   }
 
-  setBrainInfo(html: string): void {
-    if (this.#htBrainInspector) {
-      this.#htBrainInspector.innerHTML = html;
-    }
+  /** Render the live weights and biases of each network layer. */
+  setBrainInfo(layers: BrainLayerInfo[]): void {
+    if (!this.#htBrainInspector) return;
+    const value = (v: number): SafeHtml =>
+      html`<span class="ht-brain-val ${v > 0 ? 'pos' : 'neg'}"
+        >${Number(v).toFixed(2)}</span
+      >`;
+    setHtml(
+      this.#htBrainInspector,
+      html`${layers.map(
+        (layer, i) =>
+          html` <div class="ht-brain-layer">
+            <div class="ht-brain-layer-title">
+              Layer ${i + 1}: ${layer.inputCount}→${layer.outputCount}
+            </div>
+            <div class="ht-brain-row">
+              <span class="ht-brain-label">biases:</span> ${layer.biases.map(
+                (b, j) => html`${j > 0 ? ' ' : ''}${value(b)}`,
+              )}
+            </div>
+            <div class="ht-brain-row">
+              <span class="ht-brain-label">weights:</span>
+            </div>
+            <div class="ht-brain-weights">
+              ${layer.weights.map(
+                (row) =>
+                  html`<div class="ht-brain-weight-row">
+                    ${row.map(value)}
+                  </div>`,
+              )}
+            </div>
+          </div>`,
+      )}`,
+    );
   }
 
   setPerChannelAccuracy(pcts: (number | null)[]): void {

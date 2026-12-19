@@ -9,7 +9,23 @@ import type {
   UnifiedWorldEntry,
   UnifiedCarEntry,
 } from './types.js';
-import { safeJsonParse } from '../math/serialization.js';
+import type { ParseResult } from '../math/serialization.js';
+import { isRecord, safeJsonParse } from '../math/serialization.js';
+import { parseWorldInfo } from '../world/worldSchema.js';
+import { parseCarInfo } from '../car/carSchema.js';
+import type { LocalStoreKey } from '../storage/localStore.js';
+import {
+  ARRAY_LS_KEYS,
+  LEGACY_LS_KEYS,
+  LS_KEYS,
+  TRACKED_LS_KEYS,
+  isTrackedKey,
+  readJson,
+  readString,
+  remove,
+  writeJson,
+  writeString,
+} from '../storage/localStore.js';
 import { parseWorldFileContent } from '../world/loader/worldLoader.js';
 import { CarLoader } from '../car/loader/carLoader.js';
 
@@ -24,34 +40,16 @@ import { CarLoader } from '../car/loader/carLoader.js';
 // `StoreManager.X` inside the class makes tsc emit a global `var _a = StoreManager`
 // alias, which collides with the same alias other globally-loaded classes emit
 // (e.g. StorePanelElement, TrafficPanelElement) and breaks at runtime.
-const SM_ACTIVE_WORLD_KEY = 'store:activeWorld';
-const SM_ACTIVE_CAR_KEY = 'store:activeCar';
-const SM_LOADED_WORLDS_KEY = 'loadedWorlds';
-const SM_LOADED_CARS_KEY = 'loadedCars';
-const SM_EDITOR_WORLD_KEY = 'editorWorld';
-const SM_LEGACY_WORLD_KEY = 'world';
+const SM_ACTIVE_WORLD_KEY = LS_KEYS.activeWorld;
+const SM_ACTIVE_CAR_KEY = LS_KEYS.activeCar;
+const SM_LOADED_WORLDS_KEY = LS_KEYS.loadedWorlds;
+const SM_LOADED_CARS_KEY = LS_KEYS.loadedCars;
+const SM_EDITOR_WORLD_KEY = LS_KEYS.editorWorld;
+const SM_LEGACY_WORLD_KEY = LEGACY_LS_KEYS.world;
 const SM_EDITOR_WORLD_ID = 'editor';
-const SM_TRACKED_LS_KEYS = [
-  'bestPool',
-  'raceCars',
-  'editorWorld',
-  'loadedWorlds',
-  'loadedCars',
-  'humanTrainedCar',
-  'store:activeWorld',
-  'store:activeCar',
-  'sim:worldLayers',
-  'editor:worldLayers',
-  'sim:signageLanguage',
-  'markerThreshold',
-];
-const SM_ARRAY_LS_KEYS = [
-  'bestPool',
-  'raceCars',
-  'loadedWorlds',
-  'loadedCars',
-  'store:activeCar',
-];
+// The key lists live with the key registry (ts/storage/localStore.ts).
+const SM_TRACKED_LS_KEYS = TRACKED_LS_KEYS;
+const SM_ARRAY_LS_KEYS = ARRAY_LS_KEYS;
 
 /** @internal Exported for testing only. */
 export function smGenId(): string {
@@ -72,16 +70,48 @@ export function smWorldMarkers(data: object): {
 }
 
 /** @internal Exported for testing only. */
-export function smPersist(key: string, value: unknown, name: string): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (e) {
+export function smPersist(
+  key: LocalStoreKey,
+  value: unknown,
+  name: string,
+): boolean {
+  const persisted = writeJson(key, value);
+  if (!persisted) {
     console.warn(
       `StoreManager: "${name}" too large for localStorage; kept in memory ` +
         'only (will be lost on refresh).',
-      e,
     );
   }
+  return persisted;
+}
+
+/**
+ * Keep the stored `{ id, name, data }` entries whose data still validates.
+ * @internal Exported for testing only.
+ */
+export function smUsableEntries<T extends { id: string; name: string }>(
+  stored: unknown,
+  validate: (data: unknown) => ParseResult<unknown>,
+  kind: string,
+): T[] {
+  if (!Array.isArray(stored)) return [];
+  return stored.filter((entry): entry is T => {
+    if (
+      !isRecord(entry) ||
+      typeof entry.id !== 'string' ||
+      typeof entry.name !== 'string'
+    ) {
+      console.warn(`StoreManager: skipped a malformed stored ${kind} entry.`);
+      return false;
+    }
+    const result = validate(entry.data);
+    if (!result.ok) {
+      console.warn(
+        `StoreManager: skipped stored ${kind} "${entry.name}": ${result.error}.`,
+      );
+    }
+    return result.ok;
+  });
 }
 
 /** @internal Exported for testing only. */
@@ -98,7 +128,7 @@ export function smNormalizeWorldId(raw: string): string {
 
 /** @internal Exported for testing only. */
 export function smReadActiveCarIds(): string[] {
-  const raw = localStorage.getItem(SM_ACTIVE_CAR_KEY);
+  const raw = readString(SM_ACTIVE_CAR_KEY);
   if (!raw) return [];
   const parsed = safeJsonParse<string[]>(raw);
   const list = Array.isArray(parsed)
@@ -127,6 +157,13 @@ export class StoreManager {
   // only in memory for the session (lost on refresh).
   #loadedWorlds: LoadedWorldEntry[] = [];
   #loadedCars: LoadedCarEntry[] = [];
+
+  // Loaded assets that did not fit in storage. They can be used until the
+  // page reloads, so selecting one is remembered here and never written to
+  // storage (a stored id would point at nothing after a reload).
+  #sessionOnlyIds = new Set<string>();
+  #sessionWorldId: string | null = null;
+  #sessionCarIds: string[] | null = null;
 
   // World saved by the world editor (renamed from the legacy `world` key).
   #editorWorld: object | null = null;
@@ -201,14 +238,11 @@ export class StoreManager {
       // Auto-select first store world if nothing is active and no editor world
       // exists to fall back to.
       if (
-        !localStorage.getItem(SM_ACTIVE_WORLD_KEY) &&
+        !readString(SM_ACTIVE_WORLD_KEY) &&
         !mgr.#editorWorld &&
         mgr.#worlds.length > 0
       ) {
-        localStorage.setItem(
-          SM_ACTIVE_WORLD_KEY,
-          `store:${mgr.#worlds[0].filename}`,
-        );
+        writeString(SM_ACTIVE_WORLD_KEY, `store:${mgr.#worlds[0].filename}`);
       }
     } catch (e) {
       console.warn(
@@ -227,26 +261,32 @@ export class StoreManager {
    */
   #initLocalState(): void {
     // Rename legacy `world` → `editorWorld` (one-time).
-    const legacy = localStorage.getItem(SM_LEGACY_WORLD_KEY);
+    const legacy = readString(SM_LEGACY_WORLD_KEY);
     if (legacy !== null) {
-      if (localStorage.getItem(SM_EDITOR_WORLD_KEY) === null) {
-        localStorage.setItem(SM_EDITOR_WORLD_KEY, legacy);
+      // Drop the legacy copy only once the new key really holds the world.
+      if (
+        readString(SM_EDITOR_WORLD_KEY) !== null ||
+        writeString(SM_EDITOR_WORLD_KEY, legacy)
+      ) {
+        remove(SM_LEGACY_WORLD_KEY);
       }
-      localStorage.removeItem(SM_LEGACY_WORLD_KEY);
     }
 
-    this.#editorWorld = safeJsonParse<object>(
-      localStorage.getItem(SM_EDITOR_WORLD_KEY),
-    );
+    this.#editorWorld = readJson<object>(SM_EDITOR_WORLD_KEY);
 
-    this.#loadedWorlds =
-      safeJsonParse<LoadedWorldEntry[]>(
-        localStorage.getItem(SM_LOADED_WORLDS_KEY),
-      ) ?? [];
-    this.#loadedCars =
-      safeJsonParse<LoadedCarEntry[]>(
-        localStorage.getItem(SM_LOADED_CARS_KEY),
-      ) ?? [];
+    // Stored assets are re-validated on every start: storage can hold files
+    // loaded by an older build, or be edited by hand. An unusable entry is
+    // skipped (not deleted — the Store panel can still export or remove it).
+    this.#loadedWorlds = smUsableEntries<LoadedWorldEntry>(
+      readJson<unknown>(SM_LOADED_WORLDS_KEY),
+      parseWorldInfo,
+      'world',
+    );
+    this.#loadedCars = smUsableEntries<LoadedCarEntry>(
+      readJson<unknown>(SM_LOADED_CARS_KEY),
+      parseCarInfo,
+      'car',
+    );
   }
 
   // --- Getters ---
@@ -281,16 +321,13 @@ export class StoreManager {
    */
   setEditorWorld(data: object): boolean {
     this.#editorWorld = data;
-    try {
-      localStorage.setItem(SM_EDITOR_WORLD_KEY, JSON.stringify(data));
-      return true;
-    } catch (e) {
+    const persisted = writeJson(SM_EDITOR_WORLD_KEY, data);
+    if (!persisted) {
       console.error(
         'StoreManager: could not save editor world to localStorage (too large).',
-        e,
       );
-      return false;
     }
+    return persisted;
   }
 
   /**
@@ -355,12 +392,18 @@ export class StoreManager {
 
   /** Active world id, e.g. `store:circle.world` | `loaded:x` | `editor`. */
   getActiveWorldId(): string | null {
-    const raw = localStorage.getItem(SM_ACTIVE_WORLD_KEY);
+    if (this.#sessionWorldId) return this.#sessionWorldId;
+    const raw = readString(SM_ACTIVE_WORLD_KEY);
     return raw ? smNormalizeWorldId(raw) : null;
   }
 
   setActiveWorldId(id: string): void {
-    localStorage.setItem(SM_ACTIVE_WORLD_KEY, id);
+    if (this.#sessionOnlyIds.has(id)) {
+      this.#sessionWorldId = id; // stored selection is left as it was
+      return;
+    }
+    this.#sessionWorldId = null;
+    writeString(SM_ACTIVE_WORLD_KEY, id);
   }
 
   /** Get the currently active world data (parsed JSON object), or null. */
@@ -381,11 +424,13 @@ export class StoreManager {
 
   /** Active car ids in selection order. */
   getActiveCarIds(): string[] {
-    return smReadActiveCarIds();
+    return this.#sessionCarIds ?? smReadActiveCarIds();
   }
 
   setActiveCarIds(ids: string[]): void {
-    localStorage.setItem(SM_ACTIVE_CAR_KEY, JSON.stringify(ids));
+    const stored = ids.filter((id) => !this.#sessionOnlyIds.has(id));
+    this.#sessionCarIds = stored.length === ids.length ? null : [...ids];
+    writeJson(SM_ACTIVE_CAR_KEY, stored);
   }
 
   /** Toggle a car id in the active set (multi-select). */
@@ -422,7 +467,8 @@ export class StoreManager {
 
   /**
    * Add a user-loaded world. Persists to localStorage when it fits; on quota
-   * overflow keeps it in memory only (lost on refresh). Returns the new entry.
+   * overflow keeps it in memory only (lost on refresh) and returns the entry
+   * with `persisted: false` so the caller can tell the user.
    */
   addLoadedWorld(name: string, data: object): UnifiedWorldEntry {
     const entry: LoadedWorldEntry = {
@@ -431,11 +477,13 @@ export class StoreManager {
       data,
     };
     this.#loadedWorlds.push(entry);
-    smPersist(SM_LOADED_WORLDS_KEY, this.#loadedWorlds, name);
+    const persisted = smPersist(SM_LOADED_WORLDS_KEY, this.#loadedWorlds, name);
+    if (!persisted) this.#sessionOnlyIds.add(entry.id);
     return {
       id: entry.id,
       name: entry.name,
       source: 'loaded',
+      persisted,
       data: entry.data,
       ...smWorldMarkers(entry.data),
     };
@@ -443,7 +491,8 @@ export class StoreManager {
 
   /**
    * Add a user-loaded car. Persists to localStorage when it fits; on quota
-   * overflow keeps it in memory only (lost on refresh). Returns the new entry.
+   * overflow keeps it in memory only (lost on refresh) and returns the entry
+   * with `persisted: false` so the caller can tell the user.
    */
   addLoadedCar(name: string, data: CarInfo): UnifiedCarEntry {
     const entry: LoadedCarEntry = {
@@ -452,11 +501,13 @@ export class StoreManager {
       data,
     };
     this.#loadedCars.push(entry);
-    smPersist(SM_LOADED_CARS_KEY, this.#loadedCars, name);
+    const persisted = smPersist(SM_LOADED_CARS_KEY, this.#loadedCars, name);
+    if (!persisted) this.#sessionOnlyIds.add(entry.id);
     return {
       id: entry.id,
       name: entry.name,
       source: 'loaded',
+      persisted,
       data: entry.data,
     };
   }
@@ -466,7 +517,7 @@ export class StoreManager {
   getLocalStorageStates(): LocalStorageEntry[] {
     const entries: LocalStorageEntry[] = [];
     for (const key of SM_TRACKED_LS_KEYS) {
-      const value = localStorage.getItem(key);
+      const value = readString(key);
       if (value !== null) {
         entries.push({
           key,
@@ -489,13 +540,11 @@ export class StoreManager {
    * 'editorWorld') or unparseable values.
    */
   deleteLocalStorageKey(key: string): void {
-    if (SM_TRACKED_LS_KEYS.includes(key)) {
-      localStorage.removeItem(key);
-    }
+    if (isTrackedKey(key)) remove(key);
   }
 
   exportLocalStorageKey(key: string): void {
-    const value = localStorage.getItem(key);
+    const value = isTrackedKey(key) ? readString(key) : null;
     if (value === null) return;
 
     const blob = new Blob([value], { type: 'application/json' });

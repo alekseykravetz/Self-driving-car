@@ -1,5 +1,7 @@
 import { TRAFFIC_PANEL_TEMPLATE } from './trafficPanelTemplate.js';
 import type { Car } from '../../car/car.js';
+import type { SafeHtml } from '../atoms/html.js';
+import { html, setHtml } from '../atoms/html.js';
 import { wireNumInputRows } from '../molecules/numInputRow.js';
 import {
   formatKmhFromPxPerFrame,
@@ -46,7 +48,7 @@ const TRAFFIC_REFRESH_INTERVAL_MS = 200;
 const SPEED_UPDATE_THRESHOLD_KMH = 2;
 
 /** Read-only HTML for a car's full configuration. */
-function tpConfigHtml(car: Car): string {
+function tpConfigHtml(car: Car): SafeHtml {
   const rows: [string, string | number][] = [
     ['Max Speed', car.maxSpeed],
     ['Accel', car.acceleration],
@@ -59,12 +61,10 @@ function tpConfigHtml(car: Car): string {
     ['Ray Spread', car.sensor ? car.sensor.raySpread.toFixed(2) : '-'],
     ['Ray Offset', car.sensor ? car.sensor.rayOffset.toFixed(2) : '-'],
   ];
-  return rows
-    .map(
-      ([label, value]) =>
-        `<div class="cfg-row"><span>${label}</span><b>${value}</b></div>`,
-    )
-    .join('');
+  return html`${rows.map(
+    ([label, value]) =>
+      html`<div class="cfg-row"><span>${label}</span><b>${value}</b></div>`,
+  )}`;
 }
 
 export class TrafficPanelElement extends HTMLElement {
@@ -256,7 +256,7 @@ export class TrafficPanelElement extends HTMLElement {
       const wantStatus = crashed ? 'crash' : 'alive';
       if (status.dataset.icon !== wantStatus) {
         status.dataset.icon = wantStatus;
-        status.innerHTML = `<app-icon name="${wantStatus}"></app-icon>`;
+        setHtml(status, html`<app-icon name="${wantStatus}"></app-icon>`);
         status.title = crashed ? 'Crashed' : 'Driving';
       }
       const speedKmh = pxPerFrameToKmh(car.speed);
@@ -360,7 +360,7 @@ export class TrafficPanelElement extends HTMLElement {
 
     const config = document.createElement('div');
     config.className = 'traffic-car-config';
-    config.innerHTML = tpConfigHtml(car);
+    setHtml(config, tpConfigHtml(car));
 
     row.append(head, metrics, config);
     list.appendChild(row);

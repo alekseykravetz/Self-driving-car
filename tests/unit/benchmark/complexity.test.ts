@@ -26,6 +26,7 @@ import {
   buildConnectedComponents,
   orderSegmentWalk,
 } from '../../../ts/world/streetWalk.js';
+import { Light } from '../../../ts/world/markings/light.js';
 import { TrafficManager } from '../../../ts/world/trafficManager.js';
 
 const SMALL = 8; // 8×8 grid: 64 points, 112 segments
@@ -138,7 +139,9 @@ describe('complexity: per-import routines stay near-linear', () => {
 
   it('TrafficManager crossroad detection', () => {
     const { ratio } = growth((graph) => {
-      new TrafficManager(graph, []).update(graph.hash());
+      // One light, so the crossroad scan (skipped when there are none) runs.
+      const light = new Light(new Point(0, 0), new Point(0, 1), 50);
+      new TrafficManager(graph, [light]).syncControlCenters(graph.hash());
     });
     expect(ratio).toBeLessThanOrEqual(MAX_GROWTH);
   });
@@ -170,10 +173,7 @@ describe('complexity: per-import routines stay near-linear', () => {
     expect(ratio).toBeLessThanOrEqual(MAX_GROWTH);
   });
 
-  // Dijkstra here rescans every point per step (O(V²)) and filters every
-  // segment per visited point (architecture review, area J). Remove `.fails` when
-  // it gets a priority queue + adjacency index.
-  it.fails('Graph.getShortestPath (known quadratic)', () => {
+  it('Graph.getShortestPath', () => {
     const { ratio } = growth((graph) => {
       const last = graph.points[graph.points.length - 1];
       graph.getShortestPath(new Point(10, 10), new Point(last.x - 10, last.y));

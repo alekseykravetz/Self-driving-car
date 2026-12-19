@@ -1,12 +1,19 @@
+import { MinHeap } from '../minHeap.js';
 import { Point } from '../primitives/point.js';
 import { Segment } from '../primitives/segment.js';
 import { getNearestSegment } from '../utils.js';
 
-type ShortestPathPoint = Point & {
+/** A directed edge of the per-call routing index built by `getShortestPath`. */
+interface RouteEdge {
+  to: number;
+  length: number;
+}
+
+/** A queued Dijkstra candidate: `node` reached at total `distance`. */
+interface RouteCandidate {
+  node: number;
   distance: number;
-  visited: boolean;
-  previous: ShortestPathPoint;
-};
+}
 
 export class Graph {
   points: Point[];
@@ -184,6 +191,14 @@ export class Graph {
     if (idx >= 0) this.segments.splice(idx, 1);
   }
 
+  /**
+   * Shortest route along the graph between the points on it nearest to `start`
+   * and `end`, as a chain of fresh segments. One-way segments are only followed
+   * p1 → p2. Returns `[]` when `end` cannot be reached from `start`.
+   *
+   * Reads the graph only: the projected endpoints and the split halves of the
+   * segments they land on exist just in the per-call routing index.
+   */
   getShortestPath(start: Point, end: Point): Segment[] {
     const startSeg = getNearestSegment(start, this.segments)!;
     const endSeg = getNearestSegment(end, this.segments)!;
@@ -202,20 +217,7 @@ export class Graph {
       tempSegments.push(new Segment(projStart, projEnd));
     }
 
-    // Run Dijkstra on a temporary augmented graph instead of mutating the real
-    // one. Reassigning fresh arrays (rather than push/removePoint) avoids a bug
-    // where a projected point that coincides with an existing vertex would,
-    // on removePoint, delete the REAL segments touching that vertex (equals-
-    // based matching). Restoring the original arrays guarantees no corruption.
-    const savedPoints = this.points;
-    const savedSegments = this.segments;
-    this.points = [...savedPoints, projStart, projEnd];
-    this.segments = [...savedSegments, ...tempSegments];
-
-    const path = this.#getShortestPath(projStart, projEnd);
-
-    this.points = savedPoints;
-    this.segments = savedSegments;
+    const path = this.#findShortestPath(projStart, projEnd, tempSegments);
 
     const segments = [];
     for (let i = 1; i < path.length; i++) {
@@ -225,54 +227,99 @@ export class Graph {
     return segments;
   }
 
-  #getShortestPath(start: Point, end: Point): Point[] {
-    for (const point of this.points as ShortestPathPoint[]) {
-      point.distance = Number.MAX_SAFE_INTEGER;
-      point.visited = false;
-    }
+  /**
+   * Dijkstra over an adjacency index built once per call, with a binary heap
+   * as the frontier: O((V + E) log V) instead of the former O(V² + V·E) rescan
+   * of every point and segment per step.
+   *
+   * Nodes are exact `"x,y"` coordinates (`Point.equals` is an exact x/y
+   * compare, so this matches the equality the old scan used). The index is NOT
+   * cached on the instance: `points` / `segments` are public arrays that the
+   * editors mutate in place, and nothing signals a change.
+   */
+  #findShortestPath(
+    start: Point,
+    end: Point,
+    extraSegments: Segment[],
+  ): Point[] {
+    const nodeByKey = new Map<string, number>();
+    const nodePoints: Point[] = [];
+    const adjacency: RouteEdge[][] = [];
+    const nodeOf = (point: Point): number => {
+      const key = `${point.x},${point.y}`;
+      let node = nodeByKey.get(key);
+      if (node === undefined) {
+        node = nodePoints.length;
+        nodeByKey.set(key, node);
+        nodePoints.push(point);
+        adjacency.push([]);
+      }
+      return node;
+    };
 
-    let currentPoint: ShortestPathPoint = start as ShortestPathPoint;
-    currentPoint.distance = 0;
+    // Node ids follow the order the old linear scan walked — the graph's
+    // points, then the projected start and end — because equal-distance
+    // candidates are settled lowest id first (see the heap comparator), which
+    // decides which of several equally short routes is returned.
+    for (const point of this.points) nodeOf(point);
+    const startNode = nodeOf(start);
+    const endNode = nodeOf(end);
+    // The route starts and ends on the projected points themselves, even where
+    // one coincides with a graph vertex.
+    nodePoints[startNode] = start;
+    nodePoints[endNode] = end;
 
-    while (!(end as ShortestPathPoint).visited) {
-      const segments = this.getSegmentsLeavingFromPoint(currentPoint);
-      for (let segment of segments) {
-        const otherPoint = segment.p1.equals(currentPoint)
-          ? (segment.p2 as ShortestPathPoint)
-          : (segment.p1 as ShortestPathPoint);
-        if (currentPoint.distance + segment.length() < otherPoint.distance) {
-          otherPoint.distance = currentPoint.distance + segment.length();
-          otherPoint.previous = currentPoint;
+    // The projected point coincides with the other one: a single zero-length
+    // hop, as before.
+    if (startNode === endNode) return [start, end];
+
+    const addEdges = (segment: Segment): void => {
+      const from = nodeOf(segment.p1);
+      const to = nodeOf(segment.p2);
+      if (from === to) return;
+      const length = segment.length();
+      adjacency[from].push({ to, length });
+      // Mirrors `getSegmentsLeavingFromPoint`: a one-way segment leaves only
+      // from its p1.
+      if (!segment.oneWay) adjacency[to].push({ to: from, length });
+    };
+    for (const segment of this.segments) addEdges(segment);
+    for (const segment of extraSegments) addEdges(segment);
+
+    const nodeCount = nodePoints.length;
+    const distances = new Float64Array(nodeCount).fill(Infinity);
+    const previous = new Int32Array(nodeCount).fill(-1);
+    const settled = new Uint8Array(nodeCount);
+    // Entries are never updated in place: a shorter route pushes a new entry
+    // and the stale one is skipped when popped (its node is already settled).
+    const frontier = new MinHeap<RouteCandidate>(
+      (a, b) => a.distance - b.distance || a.node - b.node,
+    );
+    distances[startNode] = 0;
+    frontier.push({ node: startNode, distance: 0 });
+
+    while (frontier.size > 0) {
+      const { node } = frontier.pop()!;
+      if (settled[node]) continue;
+      settled[node] = 1;
+      if (node === endNode) break;
+      for (const edge of adjacency[node]) {
+        const distance = distances[node] + edge.length;
+        if (distance < distances[edge.to]) {
+          distances[edge.to] = distance;
+          previous[edge.to] = node;
+          frontier.push({ node: edge.to, distance });
         }
       }
-      currentPoint.visited = true;
-
-      const unvisited = (this.points as ShortestPathPoint[]).filter(
-        (p) => !p.visited,
-      );
-      const distances = unvisited.map((p) => p.distance);
-      currentPoint = unvisited.find(
-        (p) => p.distance === Math.min(...distances),
-      )!;
-      // currentPoint = unvisited.sort((a, b) =>
-      //   a.distance && b.distance ? a.distance - b.distance : 0,
-      // )[0];
     }
 
-    const path: ShortestPathPoint[] = [];
-    currentPoint = end as ShortestPathPoint;
-    while (currentPoint) {
-      path.unshift(currentPoint);
-      currentPoint = currentPoint.previous;
-    }
+    if (!settled[endNode]) return [];
 
-    for (const point of this.points as ShortestPathPoint[]) {
-      delete (point as Partial<ShortestPathPoint>).distance;
-      delete (point as Partial<ShortestPathPoint>).visited;
-      delete (point as Partial<ShortestPathPoint>).previous;
+    const path: Point[] = [];
+    for (let node = endNode; node !== -1; node = previous[node]) {
+      path.push(nodePoints[node]);
     }
-
-    return path;
+    return path.reverse();
   }
 
   dispose(): void {

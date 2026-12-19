@@ -2,17 +2,30 @@ import type { CarInfo } from '../../../car/car.js';
 import type { Car } from '../../../car/car.js';
 import { safeJsonParse } from '../../../math/serialization.js';
 import { DEFAULT_CAR_CONFIG } from '../../../car/config.js';
+import {
+  LEGACY_LS_KEYS,
+  LS_KEYS,
+  readJson,
+  readString,
+  remove,
+  writeJson,
+} from '../../../storage/localStore.js';
+
+function removeLegacyPoolKeys(): void {
+  remove(LEGACY_LS_KEYS.bestBrain);
+  remove(LEGACY_LS_KEYS.bestBrains);
+  remove(LEGACY_LS_KEYS.bestCarInfo);
+}
 
 export function loadPoolFromStorage(fallbackConfig?: CarInfo): CarInfo[] {
-  const stored = localStorage.getItem('bestPool');
-  const storedPool = safeJsonParse<CarInfo[]>(stored);
+  const storedPool = readJson<CarInfo[]>(LS_KEYS.bestPool);
   if (storedPool) {
     return storedPool;
   }
 
-  const legacyBrains = localStorage.getItem('bestBrains');
-  const legacyBrain = localStorage.getItem('bestBrain');
-  const legacyConfig = localStorage.getItem('bestCarInfo');
+  const legacyBrains = readString(LEGACY_LS_KEYS.bestBrains);
+  const legacyBrain = readString(LEGACY_LS_KEYS.bestBrain);
+  const legacyConfig = readString(LEGACY_LS_KEYS.bestCarInfo);
 
   if (legacyBrains || legacyBrain) {
     let brains: unknown[] = [];
@@ -35,11 +48,11 @@ export function loadPoolFromStorage(fallbackConfig?: CarInfo): CarInfo[] {
       brain,
     }));
 
-    localStorage.setItem('bestPool', JSON.stringify(pool));
-    localStorage.removeItem('bestBrain');
-    localStorage.removeItem('bestBrains');
-    localStorage.removeItem('bestCarInfo');
-    console.info('Migrated legacy storage to unified bestPool.');
+    // Drop the legacy keys only once the unified pool is really stored.
+    if (writeJson(LS_KEYS.bestPool, pool)) {
+      removeLegacyPoolKeys();
+      console.info('Migrated legacy storage to unified bestPool.');
+    }
     return pool;
   }
 
@@ -56,10 +69,8 @@ export function savePoolToStorage(pool: CarInfo[]): boolean {
     console.warn('Could not save: no cars with brains found.');
     return false;
   }
-  try {
-    localStorage.setItem('bestPool', JSON.stringify(pool));
-  } catch (error) {
-    console.warn('Could not save the pool to localStorage:', error);
+  if (!writeJson(LS_KEYS.bestPool, pool)) {
+    console.warn('Could not save the pool to localStorage.');
     return false;
   }
   console.info(`Saved top ${pool.length} car(s) to localStorage.`);
@@ -67,24 +78,24 @@ export function savePoolToStorage(pool: CarInfo[]): boolean {
 }
 
 export function discardStoredPool(): void {
-  localStorage.removeItem('bestPool');
-  localStorage.removeItem('bestBrain');
-  localStorage.removeItem('bestBrains');
-  localStorage.removeItem('bestCarInfo');
+  remove(LS_KEYS.bestPool);
+  removeLegacyPoolKeys();
   console.info('Stored pool discarded from localStorage.');
 }
 
 export function loadRaceCars(): CarInfo[] {
-  const stored = localStorage.getItem('raceCars');
-  return safeJsonParse<CarInfo[]>(stored) ?? [];
+  return readJson<CarInfo[]>(LS_KEYS.raceCars) ?? [];
 }
 
 export function saveRaceCars(cars: CarInfo[]): void {
   if (cars.length > 0) {
-    localStorage.setItem('raceCars', JSON.stringify(cars));
-    console.info(`Saved ${cars.length} race car(s) to localStorage.`);
+    if (writeJson(LS_KEYS.raceCars, cars)) {
+      console.info(`Saved ${cars.length} race car(s) to localStorage.`);
+    } else {
+      console.warn('Could not save the race cars to localStorage.');
+    }
   } else {
-    localStorage.removeItem('raceCars');
+    remove(LS_KEYS.raceCars);
   }
 }
 

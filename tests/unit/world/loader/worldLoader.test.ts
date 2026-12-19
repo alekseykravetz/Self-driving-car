@@ -4,16 +4,26 @@ import {
   WorldLoader,
 } from '../../../../ts/world/loader/worldLoader.js';
 
+/** Smallest file that passes the world validator. */
+const WORLD = { version: 3, graph: { points: [], segments: [] } };
+const WORLD_JSON = JSON.stringify(WORLD);
+
 describe('WorldLoader', () => {
   describe('parseWorldFileContent', () => {
-    it('parses valid JSON content into an object', () => {
-      const result = parseWorldFileContent('{"key": "value"}');
-      expect(result).toEqual({ key: 'value' });
+    it('parses a valid world into an object', () => {
+      const result = parseWorldFileContent(WORLD_JSON);
+      expect(result).toEqual(WORLD);
     });
 
     it('trims whitespace before parsing', () => {
-      const result = parseWorldFileContent('  {"a": 1}  ');
-      expect(result).toEqual({ a: 1 });
+      const result = parseWorldFileContent(`  ${WORLD_JSON}  `);
+      expect(result).toEqual(WORLD);
+    });
+
+    it('returns null for valid JSON that is not a world', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(parseWorldFileContent('{"key": "value"}')).toBeNull();
+      vi.restoreAllMocks();
     });
 
     it('returns null for invalid JSON', () => {
@@ -34,8 +44,8 @@ describe('WorldLoader', () => {
 
   describe('WorldLoader.parseWorldFile static', () => {
     it('delegates to parseWorldFileContent and returns parsed object', () => {
-      const result = WorldLoader.parseWorldFile('{"valid": true}');
-      expect(result).toEqual({ valid: true });
+      const result = WorldLoader.parseWorldFile(WORLD_JSON);
+      expect(result).toEqual(WORLD);
     });
 
     it('returns null for invalid content via static method', () => {
@@ -124,11 +134,11 @@ describe('WorldLoader instance', () => {
     existing['loadWorldInput'] = input;
     const onLoad = vi.fn();
     new WorldLoader(onLoad);
-    input.files = [{ name: 'a.world', __content: '{"roads": 3}' }];
+    input.files = [{ name: 'a.world', __content: WORLD_JSON }];
     input.value = 'a.world';
     input.dispatch('change', { target: input });
     await flush();
-    expect(onLoad).toHaveBeenCalledWith({ roads: 3 });
+    expect(onLoad).toHaveBeenCalledWith(WORLD);
     expect(input.value).toBe('');
   });
 

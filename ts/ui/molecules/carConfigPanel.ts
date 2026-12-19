@@ -1,5 +1,6 @@
 import { DEFAULT_CAR_CONFIG } from '../../car/config.js';
 import type { CarInfo } from '../../car/car.js';
+import { html, setHtml } from '../atoms/html.js';
 import { inferHiddenLayers } from '../../simulator/training/genetics/poolManager.js';
 
 /** Collapsible car-config fieldset: reads/writes car physics + sensor params. */
@@ -169,12 +170,17 @@ export class CarConfigPanel {
         this.#carRealisticPhysicsCheck?.checked ? 'realistic' : 'arcade',
       ],
     ];
-    this.#carConfigSummary.innerHTML = items
-      .map(
+    setHtml(
+      this.#carConfigSummary,
+      html`${items.map(
         ([icon, label, value]) =>
-          `<span class="cfg-chip" title="${label}"><span class="cfg-chip-emoji"><app-icon name="${icon}"></app-icon></span><span class="cfg-chip-value">${value}</span></span>`,
-      )
-      .join('');
+          html`<span class="cfg-chip" title="${label}"
+            ><span class="cfg-chip-emoji"
+              ><app-icon name="${icon}"></app-icon></span
+            ><span class="cfg-chip-value">${value}</span></span
+          >`,
+      )}`,
+    );
   }
 
   public getCarSettings(): CarInfo {

@@ -1,6 +1,11 @@
+import type { ParseResult } from '../../math/serialization.js';
+import type { WorldFileInfo } from '../worldSchema.js';
+import { parseWorldInfo } from '../worldSchema.js';
+
 /**
  * Parse a .world file content string into a plain world info object.
- * Expects pure JSON `{...}`. Returns null if the content cannot be parsed.
+ * Expects pure JSON `{...}`. Returns null if the content cannot be parsed or
+ * is not a world (see `parseWorldInfo` in `ts/world/worldSchema.ts`).
  *
  * Defined as a top-level (global) function rather than a static class method so
  * that callers never reference it through the class name. TypeScript compiles an
@@ -8,12 +13,24 @@
  * across the classic (non-module) script files this project loads via <script>.
  */
 export function parseWorldFileContent(content: string): object | null {
+  const result = readWorldFile(content);
+  if (result.ok) return result.value;
+  console.error(`Error parsing world file: ${result.error}.`);
+  return null;
+}
+
+/**
+ * Parse AND validate a .world file's text. Unlike {@link parseWorldFileContent}
+ * it says why a file was refused, so the UI can tell the user.
+ */
+export function readWorldFile(content: string): ParseResult<WorldFileInfo> {
+  let raw: unknown;
   try {
-    return JSON.parse(content.trim());
-  } catch (error) {
-    console.error('Error parsing world file:', error);
-    return null;
+    raw = JSON.parse(content.trim());
+  } catch {
+    return { ok: false, error: 'the file is not valid JSON' };
   }
+  return parseWorldInfo(raw);
 }
 
 /**

@@ -109,6 +109,13 @@ export class SimpleWorld implements IWorld {
   }
 
   /**
+   * No-op: the simple road has no time-dependent state (no traffic lights).
+   */
+  update(): void {
+    // No-op for simple road
+  }
+
+  /**
    * Draws the simple road (borders and lane dividers) on a canvas context.
    */
   draw(ctx: CanvasRenderingContext2D, _options: WorldDrawOptions): void {

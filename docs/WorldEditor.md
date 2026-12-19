@@ -777,9 +777,13 @@ class TrafficManager {
   releaseOverride(light: Light): void;
   releaseAllOverrides(): void;
 
-  // graphHash: the per-frame Graph.hash(), passed in by World.draw() so the
-  // manager reuses it instead of recomputing.
-  update(graphHash?: string): void;
+  // Cache maintenance only. graphHash is the per-frame Graph.hash(), passed
+  // in by World.draw(). Never advances the light clock.
+  syncControlCenters(graphHash: string): void;
+
+  // One simulation step: sets light states, then frameCount++. Called from
+  // World.update(), once per step, never from rendering.
+  step(): void;
 }
 ```
 
@@ -795,7 +799,7 @@ imports. Two caches further reduce work:
 - **Crossroads** are cached by `Graph.hash()` — the near-linear scan reruns only
   when the graph topology actually changes.
 - **Control centers** are rebuilt only when a cheap signature (graph hash +
-  Light count + Light positions) changes. `update()` calls
+  Light count + Light positions) changes. `syncControlCenters()` calls
   `#refreshControlCenters(graphHash)`, which is a no-op on frames where nothing
   changed. Overrides don't change the signature (they're handled in the cycling
   loop), so pausing/cycling a light never triggers a rebuild.
@@ -965,7 +969,7 @@ class Light extends Marking {
 }
 ```
 
-The `state` property is normally updated by `TrafficManager.update()` each frame, cycling through green → yellow → red. When a light is **overridden**, automatic cycling pauses and the light keeps its manually set state. A cyan "M" badge is drawn above overridden lights. Override state is ephemeral — it is not saved with the world.
+The `state` property is normally updated by `TrafficManager.step()` once per simulation step (via `World.update()`), cycling through green → yellow → red. When a light is **overridden**, automatic cycling pauses and the light keeps its manually set state. A cyan "M" badge is drawn above overridden lights. Override state is ephemeral — it is not saved with the world.
 
 **In the World Editor**, left-clicking a placed light cycles through states via `TrafficManager.overrideLight()` / `releaseOverride()`:
 

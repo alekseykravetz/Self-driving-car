@@ -120,6 +120,15 @@ describe('SimpleWorld', () => {
     });
   });
 
+  describe('update', () => {
+    it('is a no-op: the simple road has no time-dependent state', () => {
+      const w = new SimpleWorld(200, 180, 3);
+      const before = JSON.stringify(w);
+      expect(() => w.update()).not.toThrow();
+      expect(JSON.stringify(w)).toBe(before);
+    });
+  });
+
   describe('draw', () => {
     it('fills the road surface and strokes both borders', () => {
       const w = new SimpleWorld(200, 180, 3);
