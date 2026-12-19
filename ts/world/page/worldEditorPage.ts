@@ -14,7 +14,8 @@ import {
   type WorldEditorPersistence,
   type WorldLayerVisibility,
 } from '../types.js';
-import { World } from '../world.js';
+import type { World } from '../world.js';
+import { loadWorldOrEmpty } from '../loader/loadWorld.js';
 import { WorldGenerator } from '../generation/worldGenerator.js';
 import { GraphEditor } from '../editors/graphEditor.js';
 import { MarkingEditor } from '../editors/markingEditor.js';
@@ -32,7 +33,6 @@ import {
   segmentToMetadata,
   applyMetadataToSegment,
 } from '../editors/segmentMetadata.js';
-import { Graph } from '../../math/graph/graph.js';
 import { scale } from '../../math/utils.js';
 import { Viewport } from '../../viewport/viewport.js';
 import { MiniMap, wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
@@ -315,7 +315,7 @@ export class WorldEditor {
 
   /* Initializes or re-initializes the world, viewport, minimap, and tools. */
   #initializeWorldEditor(worldInfo: World | null): void {
-    this.#world = worldInfo ? World.load(worldInfo) : new World(new Graph());
+    this.#world = loadWorldOrEmpty(worldInfo);
 
     this.#viewport = new Viewport(
       this.#canvas,
@@ -631,6 +631,10 @@ export class WorldEditor {
     if (this.#animationFrameId !== -1) {
       cancelAnimationFrame(this.#animationFrameId);
     }
+    // One world step per animation frame (traffic-light clock). Only here:
+    // the extra `draw()` calls from resize / UI events / `pause()` must not
+    // advance time.
+    this.#world.update();
     this.draw();
     this.#animationFrameId = requestAnimationFrame(this.animate.bind(this));
   }

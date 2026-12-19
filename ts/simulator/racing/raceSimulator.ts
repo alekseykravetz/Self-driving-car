@@ -3,7 +3,7 @@ import type { SimulatorPageHost } from '../views/simulatorPageHost.js';
 import { RacePanel } from './racePanel.js';
 import { SpatialHashGrid } from '../../math/spatialGrid.js';
 import { TrafficControlGrid } from '../../math/trafficControlGrid.js';
-import { World } from '../../world/world.js';
+import type { World } from '../../world/world.js';
 import { Graph } from '../../math/graph/graph.js';
 import type { CarInfo } from '../../car/car.js';
 import { Car } from '../../car/car.js';
@@ -15,6 +15,7 @@ import { Viewport } from '../../viewport/viewport.js';
 import { MiniMap, wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
 import { Camera } from '../../camera/camera.js';
 import { StoreManager } from '../../store/storeManager.js';
+import { loadWorldOrEmpty } from '../../world/loader/loadWorld.js';
 import { getRandomColor } from '../../math/color.js';
 import { buildRoadBorders, queryBordersNearCar } from '../spatialGridUtils.js';
 import {
@@ -140,7 +141,7 @@ export class RaceSimulator extends SimulatorShell {
   }
 
   #initializeRace(worldInfo: World | null): void {
-    this.#world = worldInfo ? World.load(worldInfo) : new World(new Graph());
+    this.#world = loadWorldOrEmpty(worldInfo);
 
     this.resetHeatmap();
 
@@ -276,6 +277,9 @@ export class RaceSimulator extends SimulatorShell {
 
   protected update(): void {
     if (!this.#cars || !this.viewport || !this.#myCar) return;
+
+    // One world step per simulation step (traffic-light clock).
+    this.#world.update();
 
     const borderMode = this.racePanel.borderMode;
 

@@ -7,12 +7,12 @@ import type { Car } from '../../../car/car.js';
 import type { SensorTrafficControl } from '../../../car/sensors/sensor.js';
 import type { Segment } from '../../../math/primitives/segment.js';
 import type { Point } from '../../../math/primitives/point.js';
-import { World } from '../../../world/world.js';
-import { Graph } from '../../../math/graph/graph.js';
+import type { World } from '../../../world/world.js';
 import { Viewport } from '../../../viewport/viewport.js';
 import { MiniMap } from '../../../mini-map/miniMap.js';
 import { Camera } from '../../../camera/camera.js';
 import { StoreManager } from '../../../store/storeManager.js';
+import { loadWorldOrEmpty } from '../../../world/loader/loadWorld.js';
 import { queryBordersNearCar } from '../../spatialGridUtils.js';
 import {
   buildTrafficControls,
@@ -112,9 +112,7 @@ export class WorldTrainingStrategy {
   }
 
   initializeSimulator(worldInfo: World | null): void {
-    this.#parent.world = worldInfo
-      ? World.load(worldInfo)
-      : new World(new Graph());
+    this.#parent.world = loadWorldOrEmpty(worldInfo);
     this.#worldGraphHash = this.#parent.world.graph.hash();
 
     this.#parent.viewport = new Viewport(
@@ -151,6 +149,9 @@ export class WorldTrainingStrategy {
   }
 
   update(): void {
+    // One world step per simulation step (traffic-light clock).
+    this.#parent.world?.update();
+
     const cars = this.#parent.trainingManager.cars;
     const bestCar = this.#parent.trainingManager.bestCar;
 

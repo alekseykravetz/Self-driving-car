@@ -11,6 +11,8 @@ import {
   DEFAULT_TREE_PROTOTYPE_COUNT,
 } from './items/tree.js';
 import { loadMarking } from './markings/markingLoader.js';
+import type { WorldFileInfo } from './worldSchema.js';
+import { WORLD_SCHEMA_VERSION } from './worldSchema.js';
 import type { Marking } from './markings/marking.js';
 import { Start } from './markings/start.js';
 import { Corridor } from './corridor.js';
@@ -51,6 +53,33 @@ interface LegacyWorldInfo {
   buildingSource?: BuildingSource;
 }
 
+/**
+ * Upgrade steps for saved worlds, oldest first. A step runs on the freshly
+ * loaded world when the file's version is below `toVersion`. To change the
+ * saved format: bump `WORLD_SCHEMA_VERSION` and append a step here — never
+ * edit an existing one (old files still need it).
+ */
+const WORLD_MIGRATIONS: { toVersion: number; apply(world: World): void }[] = [
+  {
+    // Before v3, a marking's directionVector was stored opposite to the
+    // canonical travel direction: negate it and recompute anchor.flipped so
+    // reanchoring reproduces the corrected direction.
+    toVersion: 3,
+    apply(world) {
+      for (const m of world.markings) {
+        m.directionVector = new Point(
+          -m.directionVector.x,
+          -m.directionVector.y,
+        );
+        if (m.anchor) {
+          const segDir = normalize(subtract(m.anchor.p2, m.anchor.p1));
+          m.anchor.flipped = dot(m.directionVector, segDir) < 0;
+        }
+      }
+    },
+  },
+];
+
 /** Reconstructs corridors from a saved world, accepting both the new
  * `corridors` array and the legacy single `corridor` field.
  * @internal Exported for testing only. */
@@ -84,7 +113,7 @@ export class World implements IWorld {
   // Schema version of a live instance. Marks an already-loaded World as
   // canonical (v3) so re-loading one via World.load() does not re-run the
   // legacy marking-direction migration (which would flip every marking 180°).
-  readonly version = 3;
+  readonly version = WORLD_SCHEMA_VERSION;
   graph: Graph;
   roadWidth: number;
   roadRoundness: number;
@@ -169,25 +198,40 @@ export class World implements IWorld {
     this.generate();
   }
 
-  static load(info: World): World {
+  static load(input: World | WorldFileInfo): World {
+    // A validated file (`parseWorldInfo`) and a live World share the fields
+    // read below; the rest of this method treats both as the saved shape.
+    const info = input as World;
+    // Oldest saves carry no version at all.
+    const infoVersion = (info as LegacyWorldInfo).version ?? 1;
+    if (infoVersion > WORLD_SCHEMA_VERSION) {
+      throw new Error(
+        `World format ${infoVersion} is newer than this build reads (${WORLD_SCHEMA_VERSION}).`,
+      );
+    }
+
     // Create a world with default graph, properties will be overwritten
     const world = new World(new Graph());
     // Load graph structure first
     world.graph = Graph.load(info.graph);
 
     // Load world parameters
-    world.roadWidth = info.roadWidth;
-    world.roadRoundness = info.roadRoundness;
-    world.buildingWidth = info.buildingWidth;
-    world.buildingMinLength = info.buildingMinLength;
-    world.spacing = info.spacing;
-    world.treeSize = info.treeSize;
+    // Load world parameters (a file that omits one keeps the default).
+    world.roadWidth = info.roadWidth ?? world.roadWidth;
+    world.roadRoundness = info.roadRoundness ?? world.roadRoundness;
+    world.buildingWidth = info.buildingWidth ?? world.buildingWidth;
+    world.buildingMinLength = info.buildingMinLength ?? world.buildingMinLength;
+    world.spacing = info.spacing ?? world.spacing;
+    world.treeSize = info.treeSize ?? world.treeSize;
 
     // Load authored, must-have data.
-    world.markings = (info.markings ?? []).map((m) => loadMarking(m)!);
+    // A marking of an unknown type loads as null: skip it, keep the rest.
+    world.markings = (info.markings ?? [])
+      .map((m) => loadMarking(m))
+      .filter((m): m is Marking => m !== null);
     world.corridors = loadWorldCorridors(info);
-    world.zoom = info.zoom;
-    world.offset = info.offset;
+    world.zoom = info.zoom ?? world.zoom;
+    world.offset = info.offset ?? world.offset;
     // Building provenance (additive; absent → generated for legacy saves).
     world.buildingSource =
       (info as LegacyWorldInfo).buildingSource ?? 'generated';
@@ -240,21 +284,9 @@ export class World implements IWorld {
       world.buildings = (info.buildings ?? []).map((b) => Building.load(b));
     }
 
-    // Legacy saves (version < 3) stored marking directionVector opposite to
-    // the canonical travel direction — negate it and recompute anchor.flipped
-    // so reanchoring reproduces the corrected direction.
-    const infoVersion = (info as LegacyWorldInfo).version;
-    if (infoVersion !== 3) {
-      for (const m of world.markings) {
-        m.directionVector = new Point(
-          -m.directionVector.x,
-          -m.directionVector.y,
-        );
-        if (m.anchor) {
-          const segDir = normalize(subtract(m.anchor.p2, m.anchor.p1));
-          m.anchor.flipped = dot(m.directionVector, segDir) < 0;
-        }
-      }
+    // Upgrade an older save: run, in order, every step it has not had yet.
+    for (const migration of WORLD_MIGRATIONS) {
+      if (infoVersion < migration.toVersion) migration.apply(world);
     }
 
     WorldGenerator.reanchorMarkings(world);
@@ -272,7 +304,7 @@ export class World implements IWorld {
    */
   toJSON(): object {
     return {
-      version: 3,
+      version: WORLD_SCHEMA_VERSION,
       graph: this.graph,
       roadWidth: this.roadWidth,
       roadRoundness: this.roadRoundness,
@@ -352,6 +384,16 @@ export class World implements IWorld {
     return borders;
   }
 
+  /**
+   * Advances the world's simulation state by one step (today: the
+   * traffic-light clock). Callers that step a world call this exactly once per
+   * simulation step; `draw()` never advances time, so render throttling,
+   * pausing or drawing twice cannot change how fast lights cycle.
+   */
+  update(): void {
+    this.trafficManager.step();
+  }
+
   draw(ctx: CanvasRenderingContext2D, options: WorldDrawOptions): void {
     const {
       viewPoint,
@@ -379,8 +421,9 @@ export class World implements IWorld {
     this.#frameGraphHash = graphHash;
     this.#signageRenderer.setFrameHash(graphHash);
 
-    // Update traffic light states before drawing
-    this.trafficManager.update(graphHash);
+    // Keep the traffic manager's hash-keyed caches (crossroads, control
+    // centers) current. Light states advance in `update()`, not here.
+    this.trafficManager.syncControlCenters(graphHash);
 
     if (layers.roads) {
       this.#drawRoadLayer(ctx, graphHash, screenBounds);

@@ -1,9 +1,18 @@
 import type { UnifiedWorldEntry } from '../../store/types.js';
 import { StoreManager } from '../../store/storeManager.js';
 import type { CarInfo } from '../../car/car.js';
-import { CarLoader } from '../../car/loader/carLoader.js';
+import { readCarFile } from '../../car/loader/carLoader.js';
 import { stripFileExtension } from '../../math/serialization.js';
-import { parseWorldFileContent } from '../../world/loader/worldLoader.js';
+import { html, setHtml } from '../atoms/html.js';
+
+/** Shown when a loaded file does not fit in browser storage. */
+function sessionOnlyMessage(fileName: string): string {
+  return (
+    `"${fileName}" is too large to keep in browser storage. ` +
+    'You can use it now, but it will be gone when this page reloads.'
+  );
+}
+import { readWorldFile } from '../../world/loader/worldLoader.js';
 
 export class ToolbarAssetSelectors {
   #carSelectMode: 'multi' | 'single' = 'multi';
@@ -79,18 +88,24 @@ export class ToolbarAssetSelectors {
       return;
     }
 
-    list.innerHTML = worlds
-      .map(
-        (w) => `
-        <label class="asset-item">
-          <input type="radio" name="wt-world" value="${w.id}" ${
-            w.id === activeId ? 'checked' : ''
-          } />
-          <span class="asset-item-name" title="${w.name}">${stripFileExtension(w.name)}</span>
-          <span class="asset-item-src">${w.source}</span>
-        </label>`,
-      )
-      .join('');
+    setHtml(
+      list,
+      html`${worlds.map(
+        (w) =>
+          html` <label class="asset-item">
+            <input
+              type="radio"
+              name="wt-world"
+              value="${w.id}"
+              ${w.id === activeId ? 'checked' : ''}
+            />
+            <span class="asset-item-name" title="${w.name}"
+              >${stripFileExtension(w.name)}</span
+            >
+            <span class="asset-item-src">${w.source}</span>
+          </label>`,
+      )}`,
+    );
 
     list
       .querySelectorAll<HTMLInputElement>('input[name="wt-world"]')
@@ -113,18 +128,24 @@ export class ToolbarAssetSelectors {
       return;
     }
 
-    list.innerHTML = cars
-      .map(
-        (c) => `
-        <label class="asset-item">
-          <input type="${inputType}" name="wt-car" value="${c.id}" ${
-            activeIds.has(c.id) ? 'checked' : ''
-          } />
-          <span class="asset-item-name" title="${c.name}">${stripFileExtension(c.name)}</span>
-          <span class="asset-item-src">${c.source}</span>
-        </label>`,
-      )
-      .join('');
+    setHtml(
+      list,
+      html`${cars.map(
+        (c) =>
+          html` <label class="asset-item">
+            <input
+              type="${inputType}"
+              name="wt-car"
+              value="${c.id}"
+              ${activeIds.has(c.id) ? 'checked' : ''}
+            />
+            <span class="asset-item-name" title="${c.name}"
+              >${stripFileExtension(c.name)}</span
+            >
+            <span class="asset-item-src">${c.source}</span>
+          </label>`,
+      )}`,
+    );
 
     list
       .querySelectorAll<HTMLInputElement>('input[name="wt-car"]')
@@ -208,15 +229,16 @@ export class ToolbarAssetSelectors {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        const data = parseWorldFileContent(reader.result as string);
-        if (!data) {
-          alert('Could not parse world file. Ensure it is valid JSON.');
+        const parsed = readWorldFile(reader.result as string);
+        if (!parsed.ok) {
+          alert(`"${file.name}" was not loaded: ${parsed.error}.`);
         } else {
           const entry = StoreManager.getInstance()?.addLoadedWorld(
             file.name,
-            data,
+            parsed.value,
           );
           this.refreshWorldList();
+          if (entry?.persisted === false) alert(sessionOnlyMessage(file.name));
           if (entry && this.#selectOnWorldFileLoad) {
             this.#selectWorld(entry.id);
           }
@@ -239,9 +261,16 @@ export class ToolbarAssetSelectors {
       for (const file of files) {
         const reader = new FileReader();
         reader.onload = () => {
-          const data = CarLoader.parseCarFile(reader.result as string);
-          if (data) {
-            StoreManager.getInstance()?.addLoadedCar(file.name, data);
+          const parsed = readCarFile(reader.result as string);
+          if (!parsed.ok) {
+            alert(`"${file.name}" was not loaded: ${parsed.error}.`);
+          } else {
+            const entry = StoreManager.getInstance()?.addLoadedCar(
+              file.name,
+              parsed.value,
+            );
+            if (entry?.persisted === false)
+              alert(sessionOnlyMessage(file.name));
           }
           if (--pending === 0) {
             this.refreshCarList();

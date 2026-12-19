@@ -1,5 +1,6 @@
 import { StoreManager } from '../store/storeManager.js';
-import { World } from '../world/world.js';
+import { loadWorld } from '../world/loader/loadWorld.js';
+import type { World } from '../world/world.js';
 import { Car } from '../car/car.js';
 import type { CarInfo } from '../car/car.js';
 import type { SensorTrafficControl } from '../car/sensors/sensor.js';
@@ -140,7 +141,14 @@ export class PreviewSimulatorEngine {
     const worldInfo = this.#pickWorld();
     if (!worldInfo) return;
 
-    this.#world = World.load(worldInfo as World);
+    // A world that fails to load leaves the preview empty; the landing page
+    // itself (with the Store panel that can remove the world) still works.
+    const loaded = loadWorld(worldInfo);
+    if (!loaded.ok) {
+      console.error(`Preview: world not loaded: ${loaded.error}.`);
+      return;
+    }
+    this.#world = loaded.value;
     this.#configs = this.#pickCarConfigs();
 
     this.#viewport = new Viewport(
@@ -255,6 +263,9 @@ export class PreviewSimulatorEngine {
 
   #update(): void {
     if (!this.#world || !this.#viewport) return;
+
+    // One world step per simulation step (traffic-light clock).
+    this.#world.update();
 
     for (let i = 0; i < this.#cars.length; i++) {
       const car = this.#cars[i];

@@ -15,7 +15,7 @@
 /** Layer names, lowest first. The index is the layer number. */
 export const LAYER_NAMES = [
   'math', // 0 — pure math, geometry, graph, OSM parsing
-  'base', // 1 — primitive renderers, input utilities
+  'base', // 1 — primitive renderers, input utilities, browser storage
   'domain', // 2 — car, world, neural network, audio
   'view', // 3 — viewport, mini-map, 3D camera
   'services', // 4 — store, DOM-free simulation services
@@ -37,7 +37,7 @@ export const CLASSIFY = [
   [/^simulator\/(spatialGridUtils|trafficControlUtils|types)\.ts$/, 4],
 
   [/^math\//, 0],
-  [/^(rendering|input)\//, 1],
+  [/^(rendering|input|storage)\//, 1],
   [/^(neural-network|audio|car|world)\//, 2],
   [/^(viewport|mini-map|camera)\//, 3],
   [/^store\//, 4],

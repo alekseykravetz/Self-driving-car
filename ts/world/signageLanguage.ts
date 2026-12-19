@@ -8,9 +8,9 @@
  * `worldSignageRenderer.ts` folds it so a language change invalidates the cache.
  */
 
-export type SignageLanguage = 'native' | 'en' | 'he' | 'ar' | 'ru';
+import { LS_KEYS, readString, writeString } from '../storage/localStore.js';
 
-const SIGNAGE_LANGUAGE_KEY = 'sim:signageLanguage';
+export type SignageLanguage = 'native' | 'en' | 'he' | 'ar' | 'ru';
 
 const VALID: readonly SignageLanguage[] = ['native', 'en', 'he', 'ar', 'ru'];
 
@@ -21,13 +21,8 @@ function isValid(v: string | null): v is SignageLanguage {
 let current: SignageLanguage = load();
 
 function load(): SignageLanguage {
-  try {
-    const stored = localStorage.getItem(SIGNAGE_LANGUAGE_KEY);
-    if (isValid(stored)) return stored;
-  } catch {
-    // localStorage unavailable (e.g. tests / private mode) — use default.
-  }
-  return 'native';
+  const stored = readString(LS_KEYS.signageLanguage);
+  return isValid(stored) ? stored : 'native';
 }
 
 /** The current signage display language (default `native`). */
@@ -38,9 +33,6 @@ export function getSignageLanguage(): SignageLanguage {
 /** Set and persist the signage display language. */
 export function setSignageLanguage(lang: SignageLanguage): void {
   current = lang;
-  try {
-    localStorage.setItem(SIGNAGE_LANGUAGE_KEY, lang);
-  } catch {
-    // Ignore persistence failures (quota / unavailable).
-  }
+  // A display preference: losing it when storage is unavailable is harmless.
+  writeString(LS_KEYS.signageLanguage, lang);
 }

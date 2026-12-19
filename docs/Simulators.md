@@ -671,6 +671,8 @@ animate(time: number): void {
   // --- UPDATE PHASE (skipped when paused) ---
   if (!animationLoopToolbar.paused) {
     // #updateSimple() or #updateWorld() depending on mode:
+    //   0. world.update() — one simulation step of the traffic-light clock
+    //      (world mode; never called from draw)
     //   1. Update traffic / AI cars (physics + sensors)
     //   2. Update training metrics (distance, alive/dead/frozen)
     //   3. Update viewport offset (camera tracking)

@@ -1,6 +1,10 @@
 import type { ShortcutDef, ToolbarUpdater } from '../../input/types.js';
 import { makeToolbarCollapsible } from './collapsibleToolbar.js';
+import type { SafeHtml } from '../atoms/html.js';
+import { html, setHtml } from '../atoms/html.js';
 import { SHORTCUTS_TOOLBAR_TEMPLATE } from './shortcutsToolbarTemplate.js';
+
+const SEPARATOR = html`<div class="controls-separator"></div>`;
 
 /**
  * <shortcuts-toolbar> — a reusable, floating toolbar that visualizes the
@@ -53,20 +57,19 @@ export class ShortcutsToolbarElement
       group.defs.push(def);
     }
 
-    const html = groups
-      .map(
-        (g) => `
-        <div class="controls-group">
-          <span class="controls-group-label">${g.name}</span>
-          <div class="shortcuts-keys">
-            ${g.defs.map((d) => this.#indicatorHtml(d)).join('')}
-          </div>
-        </div>`,
-      )
-      .join('<div class="controls-separator"></div>');
+    const markup = html`${groups.map(
+      (g, i) =>
+        html`${i > 0 ? SEPARATOR : ''}
+          <div class="controls-group">
+            <span class="controls-group-label">${g.name}</span>
+            <div class="shortcuts-keys">
+              ${g.defs.map((d) => this.#indicatorHtml(d))}
+            </div>
+          </div>`,
+    )}`;
 
     const container = this.querySelector('.shortcuts-groups');
-    if (container) container.innerHTML = html;
+    if (container) setHtml(container, markup);
 
     this.querySelectorAll<HTMLElement>('.key-indicator.clickable').forEach(
       (el) => {
@@ -77,9 +80,14 @@ export class ShortcutsToolbarElement
     );
   }
 
-  #indicatorHtml(def: ShortcutDef): string {
+  #indicatorHtml(def: ShortcutDef): SafeHtml {
     const clickable = def.kind === 'toggle' ? ' clickable' : '';
-    return `<span class="key-indicator${clickable}" id="${def.id}" data-tooltip="${def.title}">${def.label}</span>`;
+    return html`<span
+      class="key-indicator${clickable}"
+      id="${def.id}"
+      data-tooltip="${def.title}"
+      >${def.label}</span
+    >`;
   }
 
   /** Briefly highlight an indicator to acknowledge a one-shot action. */

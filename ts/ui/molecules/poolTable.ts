@@ -1,7 +1,7 @@
 import type { Car } from '../../car/car.js';
 import type { CarInfo } from '../../car/car.js';
 import { CarLoader } from '../../car/loader/carLoader.js';
-import { safeJsonParse } from '../../math/serialization.js';
+import { LS_KEYS, readJson } from '../../storage/localStore.js';
 import {
   formatMetersFromWorldPixels,
   formatKmhFromPxPerFrame,
@@ -115,8 +115,7 @@ export class PoolTable {
 
   updateStatusDots(settings: { poolSize: number }, carSettings: CarInfo): void {
     if (!this.#cachedStoredPoolValid) {
-      const stored = localStorage.getItem('bestPool');
-      this.#cachedStoredPool = safeJsonParse<CarInfo[]>(stored);
+      this.#cachedStoredPool = readJson<CarInfo[]>(LS_KEYS.bestPool);
       this.#cachedStoredPoolValid = true;
     }
     const storedPool = this.#cachedStoredPool;

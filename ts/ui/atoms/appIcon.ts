@@ -1,4 +1,5 @@
 import { ICON_REGISTRY, isIconName, type IconName } from './iconRegistry.js';
+import { html, setHtml, trustedHtml } from './html.js';
 
 /**
  * `<app-icon>` — the single custom element used to render every icon in the
@@ -50,7 +51,19 @@ export class AppIconElement extends HTMLElement {
       this.setAttribute('aria-hidden', 'true');
     }
 
-    this.innerHTML = `<svg class="app-icon-svg${animated}" viewBox="0 0 24 24" width="1em" height="1em" focusable="false">${inner}</svg>`;
+    // `inner` comes from ICON_REGISTRY, a constant of this codebase.
+    setHtml(
+      this,
+      html`<svg
+        class="app-icon-svg${animated}"
+        viewBox="0 0 24 24"
+        width="1em"
+        height="1em"
+        focusable="false"
+      >
+        ${trustedHtml(inner)}
+      </svg>`,
+    );
   }
 }
 

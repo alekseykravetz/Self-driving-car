@@ -36,6 +36,12 @@ const GUARD = {
     message:
       'Only UI components (ts/ui/**) may write HTML strings into the DOM. Domain and page code builds DOM through a custom element instead.',
   },
+  dynamicHtml: {
+    selector:
+      "AssignmentExpression[left.property.name=/^(innerHTML|outerHTML)$/][operator!='='], AssignmentExpression[left.property.name=/^(innerHTML|outerHTML)$/][right.type='TemplateLiteral'][right.expressions.length>0], AssignmentExpression[left.property.name=/^(innerHTML|outerHTML)$/][right.type=/^(CallExpression|BinaryExpression|ConditionalExpression|TaggedTemplateExpression)$/], CallExpression[callee.property.name='insertAdjacentHTML']",
+    message:
+      'Do not build markup from data by hand: file contents reach these sinks. Use setHtml(element, html`...`) from ts/ui/atoms/html.ts, which escapes every interpolation. Plain innerHTML is only for a static string or a template constant.',
+  },
 };
 
 /** Documented exceptions (see the AGENTS.md "Known exception" bullets). */
@@ -53,16 +59,32 @@ function syntaxGuardBlocks() {
     files,
     rules: { 'no-restricted-syntax': ['error', ...guards] },
   });
-  const { privateKeyword, rawKeyListener, rawTouchListener, htmlSink } = GUARD;
+  const {
+    privateKeyword,
+    rawKeyListener,
+    rawTouchListener,
+    htmlSink,
+    dynamicHtml,
+  } = GUARD;
   return [
     block(
       ['ts/**/*.ts'],
       [privateKeyword, rawKeyListener, rawTouchListener, htmlSink],
     ),
-    block(HTML_SINK_FILES, [privateKeyword, rawKeyListener, rawTouchListener]),
+    block(HTML_SINK_FILES, [
+      privateKeyword,
+      rawKeyListener,
+      rawTouchListener,
+      dynamicHtml,
+    ]),
     block(RAW_LISTENER_FILES, [privateKeyword, htmlSink]),
     // Global tooltip dismissal: a UI atom with a sanctioned Escape listener.
-    block(['ts/ui/atoms/tooltip.ts'], [privateKeyword]),
+    block(['ts/ui/atoms/tooltip.ts'], [privateKeyword, dynamicHtml]),
+    // The escaping helper itself: the one place data reaches innerHTML.
+    block(
+      ['ts/ui/atoms/html.ts'],
+      [privateKeyword, rawKeyListener, rawTouchListener],
+    ),
   ];
 }
 
@@ -323,30 +345,18 @@ export default defineConfig([
   // the blocks go from general to specific).
   ...syntaxGuardBlocks(),
   {
-    // localStorage ratchet. These ten files are today's access points; the
-    // goal is ONE storage module (review roadmap item 20). Until then: no new
-    // access points — go through StoreManager or an existing storage module,
-    // and never write to storage without handling a refused write.
+    // One storage module: ts/storage/localStore.ts holds the key registry and
+    // is the only file that may touch the `localStorage` global. Its writes
+    // report a refused write instead of throwing.
     files: ['ts/**/*.ts'],
-    ignores: [
-      'ts/car/controls/markerDetector.ts',
-      'ts/simulator/core/simulatorShell.ts',
-      'ts/simulator/humanTraining/humanBackpropSimulator.ts',
-      'ts/simulator/training/genetics/storageManager.ts',
-      'ts/store/storeManager.ts',
-      'ts/ui/molecules/collapsibleToolbar.ts',
-      'ts/ui/molecules/poolTable.ts',
-      'ts/ui/organisms/trainingInitModal.ts',
-      'ts/world/page/storeWorldEditorPersistence.ts',
-      'ts/world/signageLanguage.ts',
-    ],
+    ignores: ['ts/storage/localStore.ts'],
     rules: {
       'no-restricted-globals': [
         'error',
         {
           name: 'localStorage',
           message:
-            'Do not add a new localStorage access point. Use StoreManager or an existing storage module (the allowed files are listed in eslint.config.mjs).',
+            'Use ts/storage/localStore.ts (readJson / writeJson / remove with a key from LS_KEYS). It is the only module that may touch localStorage.',
         },
         {
           name: 'sessionStorage',
@@ -359,7 +369,7 @@ export default defineConfig([
           object: 'window',
           property: 'localStorage',
           message:
-            'Do not add a new localStorage access point. Use StoreManager or an existing storage module.',
+            'Use ts/storage/localStore.ts. It is the only module that may touch localStorage.',
         },
       ],
     },

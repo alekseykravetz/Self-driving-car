@@ -3,9 +3,11 @@ import { DEFAULT_CAR_CONFIG, DEFAULT_HIDDEN_LAYERS } from '../../car/config.js';
 import type { CarInfo } from '../../car/car.js';
 import { StoreManager } from '../../store/storeManager.js';
 import { CarLoader } from '../../car/loader/carLoader.js';
-import { safeJsonParse, stripFileExtension } from '../../math/serialization.js';
+import { stripFileExtension } from '../../math/serialization.js';
 import { inferHiddenLayers } from '../../simulator/training/genetics/poolManager.js';
 import { wireNumInputRows } from '../molecules/numInputRow.js';
+import { html, setHtml } from '../atoms/html.js';
+import { LS_KEYS, readJson } from '../../storage/localStore.js';
 import type { KeyboardManager } from '../../input/keyboardManager.js';
 
 export interface TrainingInitDefaults {
@@ -168,8 +170,7 @@ export class TrainingInitModalElement extends HTMLElement {
 
   /** Re-read the available brain sources and enable/disable the radios. */
   #refreshSources(): void {
-    this.#storedPool =
-      safeJsonParse<CarInfo[]>(localStorage.getItem('bestPool')) ?? [];
+    this.#storedPool = readJson<CarInfo[]>(LS_KEYS.bestPool) ?? [];
     this.#selectedCars = StoreManager.getActiveCars();
 
     const poolAvailable = this.#storedPool.length > 0;
@@ -221,18 +222,24 @@ export class TrainingInitModalElement extends HTMLElement {
       return;
     }
 
-    list.innerHTML = cars
-      .map(
-        (c) => `
-        <label class="asset-item">
-          <input type="checkbox" name="tiCarPick" value="${c.id}" ${
-            activeIds.has(c.id) ? 'checked' : ''
-          } />
-          <span class="asset-item-name" title="${c.name}">${stripFileExtension(c.name)}</span>
-          <span class="asset-item-src">${c.source}</span>
-        </label>`,
-      )
-      .join('');
+    setHtml(
+      list,
+      html`${cars.map(
+        (c) =>
+          html` <label class="asset-item">
+            <input
+              type="checkbox"
+              name="tiCarPick"
+              value="${c.id}"
+              ${activeIds.has(c.id) ? 'checked' : ''}
+            />
+            <span class="asset-item-name" title="${c.name}"
+              >${stripFileExtension(c.name)}</span
+            >
+            <span class="asset-item-src">${c.source}</span>
+          </label>`,
+      )}`,
+    );
 
     list
       .querySelectorAll<HTMLInputElement>('input[name="tiCarPick"]')

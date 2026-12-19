@@ -1,5 +1,6 @@
 import { Point } from '../../math/primitives/point.js';
 import { distance } from '../../math/utils.js';
+import { LS_KEYS, readString, writeString } from '../../storage/localStore.js';
 
 export interface PointWithBlueness extends Point {
   blueness: number;
@@ -22,13 +23,13 @@ export class MarkerDetector {
     this.threshold.type = 'range';
     this.threshold.min = '0';
     this.threshold.max = '255';
-    this.threshold.value = localStorage.getItem('markerThreshold') || '50';
+    this.threshold.value = readString(LS_KEYS.markerThreshold) || '50';
     this.thresholdValue = Number(this.threshold.value);
 
     // Add event listener to update numeric value when range changes
     this.threshold.addEventListener('input', () => {
       this.thresholdValue = Number(this.threshold.value);
-      localStorage.setItem('markerThreshold', this.threshold.value);
+      writeString(LS_KEYS.markerThreshold, this.threshold.value);
     });
   }
 
@@ -38,7 +39,7 @@ export class MarkerDetector {
       Math.min(255, this.thresholdValue + delta),
     );
     this.threshold.value = String(this.thresholdValue);
-    localStorage.setItem('markerThreshold', this.threshold.value);
+    writeString(LS_KEYS.markerThreshold, this.threshold.value);
   }
 
   #averagePoints(points: Point[]): Point {

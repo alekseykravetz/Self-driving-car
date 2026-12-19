@@ -8,14 +8,14 @@ import {
 } from '../../input/simulatorShortcuts.js';
 import type { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
 import { StoreManager } from '../../store/storeManager.js';
+import { loadWorldOrEmpty } from '../../world/loader/loadWorld.js';
 import { Point } from '../../math/primitives/point.js';
 import type { CarInfo } from '../../car/car.js';
 import type { NeuralNetwork } from '../../neural-network/network.js';
 import { Car as CarClass } from '../../car/car.js';
 import { CarBrainAdapter } from '../../car/brain/carBrainAdapter.js';
 import type { Controls } from '../../car/controls/controls.js';
-import { World } from '../../world/world.js';
-import { Graph } from '../../math/graph/graph.js';
+import type { World } from '../../world/world.js';
 import { SimpleWorld } from '../../world/simple/simpleWorld.js';
 import { Start } from '../../world/markings/start.js';
 import { Viewport } from '../../viewport/viewport.js';
@@ -41,7 +41,7 @@ import {
 } from '../training/modes/simpleModeBehavior.js';
 import { generateInitialTraffic } from '../training/modes/trafficFactory.js';
 import { downloadCarFiles } from '../training/genetics/storageManager.js';
-import { safeJsonParse } from '../../math/serialization.js';
+import { readJson, remove, writeString } from '../../storage/localStore.js';
 import { pxPerFrameToKmh } from '../../math/worldUnits.js';
 import type { IWorld } from '../../world/types.js';
 import type { HumanTrainingPanelElement } from '../../ui/organisms/humanTrainingPanel.js';
@@ -68,7 +68,14 @@ export class HumanBackpropSimulator extends SimulatorShell {
   // looked up lazily, so it always saves whichever car is current.
   #brainAutoSave = new BrainAutoSave({
     getCarInfo: () => this.#car?.toInfo() ?? null,
-    storage: localStorage,
+    storage: {
+      // BrainAutoSave reports a thrown write through onSaveFailed.
+      setItem: (_key, value) => {
+        if (!writeString(HUMAN_TRAINED_CAR_KEY, value)) {
+          throw new Error('browser storage refused the write');
+        }
+      },
+    },
     onSaved: () => {
       this.#brainSaveFailed = false;
       this.#panel.setSaveState(true);
@@ -170,7 +177,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
   }
 
   #initWorld(worldInfo: World | null): void {
-    this.world = worldInfo ? World.load(worldInfo) : new World(new Graph());
+    this.world = loadWorldOrEmpty(worldInfo);
     this.viewport = new Viewport(
       this.gameCanvas,
       this.world.zoom ?? 1,
@@ -192,9 +199,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
   }
 
   #openConfigModal(context: 'entry' | 'new-brain'): void {
-    const savedInfo = safeJsonParse<CarInfo>(
-      localStorage.getItem(HUMAN_TRAINED_CAR_KEY),
-    );
+    const savedInfo = readJson<CarInfo>(HUMAN_TRAINED_CAR_KEY);
     let defaults: CarInfo;
     if (context === 'new-brain') {
       defaults = this.#defaultCarInfo();
@@ -373,6 +378,10 @@ export class HumanBackpropSimulator extends SimulatorShell {
     if (!this.#car || !this.world || !this.viewport || !this.roadBorders)
       return;
 
+    // One world step per simulation step (traffic-light clock; a no-op for
+    // the simple road).
+    this.world.update();
+
     if (this.#mode === 'simple') {
       const simpleWorld = this.world as SimpleWorld;
       updateSimpleTraffic(
@@ -465,35 +474,14 @@ export class HumanBackpropSimulator extends SimulatorShell {
   #updateBrainInspector(): void {
     if (!this.#car?.brain) return;
     const nn = this.#car.brain as NeuralNetwork;
-    let html = '';
-    for (let i = 0; i < nn.levels.length; i++) {
-      const level = nn.levels[i];
-      html += '<div class="ht-brain-layer">';
-      html += `<div class="ht-brain-layer-title">Layer ${i + 1}: ${level.inputs.length}\u2192${level.outputs.length}</div>`;
-      html +=
-        '<div class="ht-brain-row"><span class="ht-brain-label">biases:</span> ';
-      html += level.biases
-        .map(
-          (b) =>
-            `<span class="ht-brain-val ${b > 0 ? 'pos' : 'neg'}">${b.toFixed(2)}</span>`,
-        )
-        .join(' ');
-      html += '</div>';
-      html +=
-        '<div class="ht-brain-row"><span class="ht-brain-label">weights:</span></div>';
-      html += '<div class="ht-brain-weights">';
-      for (let j = 0; j < level.weights.length; j++) {
-        html += '<div class="ht-brain-weight-row">';
-        for (let k = 0; k < level.weights[j].length; k++) {
-          const w = level.weights[j][k];
-          html += `<span class="ht-brain-val ${w > 0 ? 'pos' : 'neg'}">${w.toFixed(2)}</span>`;
-        }
-        html += '</div>';
-      }
-      html += '</div>';
-      html += '</div>';
-    }
-    this.#panel.setBrainInfo(html);
+    this.#panel.setBrainInfo(
+      nn.levels.map((level) => ({
+        inputCount: level.inputs.length,
+        outputCount: level.outputs.length,
+        biases: level.biases,
+        weights: level.weights,
+      })),
+    );
   }
 
   protected draw(time: number): void {
@@ -630,7 +618,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
       if (this.#brainAutoSave.saveNow()) this.#panel.setStatus('Brain: saved');
     };
     panel.onClear = () => {
-      localStorage.removeItem(HUMAN_TRAINED_CAR_KEY);
+      remove(HUMAN_TRAINED_CAR_KEY);
       this.#panel.setStatus('Brain: not saved (cleared)');
       this.#panel.setSaveState(false);
     };

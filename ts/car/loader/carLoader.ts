@@ -1,8 +1,11 @@
 import type { CarInfo } from '../car.js';
+import { parseCarInfo } from '../carSchema.js';
+import type { ParseResult } from '../../math/serialization.js';
 
 /**
  * Parse a .car file content string into a CarInfo object.
- * Expects pure JSON `{...}`. Returns null if the content cannot be parsed.
+ * Expects pure JSON `{...}`. Returns null if the content cannot be parsed or
+ * is not a car (see `parseCarInfo` in `ts/car/carSchema.ts`).
  *
  * Defined as a top-level (global) function rather than a static class method so
  * that callers never reference it through the class name. TypeScript compiles an
@@ -10,12 +13,24 @@ import type { CarInfo } from '../car.js';
  * across the classic (non-module) script files this project loads via <script>.
  */
 export function parseCarFileContent(content: string): CarInfo | null {
+  const result = readCarFile(content);
+  if (result.ok) return result.value;
+  console.error(`Error parsing car file: ${result.error}.`);
+  return null;
+}
+
+/**
+ * Parse AND validate a .car file's text. Unlike {@link parseCarFileContent}
+ * it says why a file was refused, so the UI can tell the user.
+ */
+export function readCarFile(content: string): ParseResult<CarInfo> {
+  let raw: unknown;
   try {
-    return JSON.parse(content.trim());
-  } catch (err) {
-    console.error('Error parsing car file:', err);
-    return null;
+    raw = JSON.parse(content.trim());
+  } catch {
+    return { ok: false, error: 'the file is not valid JSON' };
   }
+  return parseCarInfo(raw);
 }
 
 /**

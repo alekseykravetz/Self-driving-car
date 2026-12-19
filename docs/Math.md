@@ -320,28 +320,34 @@ class Graph {
 
 ### Shortest Path — Dijkstra's Algorithm
 
+`Graph.getShortestPath` builds an adjacency list for the call (nodes keyed by
+exact `"x,y"`, a one-way segment contributing only its p1→p2 edge) and runs
+Dijkstra over a binary min-heap (`ts/math/minHeap.ts`), so the cost is
+`O((points + segments) · log points)` instead of the earlier quadratic scan.
+Equal-distance candidates settle in `graph.points` order. The graph is only
+read; an unreachable target returns `[]`.
+
 ```
 1. Initialize:
    - All distances = Infinity
-   - start.distance = 0
-   - All nodes unvisited
+   - start.distance = 0; push start on the heap
 
-2. While unvisited nodes exist:
-   - current = unvisited node with minimum distance
-   - Mark current as visited
-   - For each neighbor of current:
-     - Get edge weight (segment length)
-     - newDist = current.distance + edge.weight
+2. While the heap is not empty:
+   - current = pop the entry with minimum distance (skip if already settled)
+   - Mark current as settled; stop when it is the end node
+   - For each edge leaving current:
+     - newDist = current.distance + edge.length
      - If newDist < neighbor.distance:
        - neighbor.distance = newDist
        - neighbor.previous = current
+       - push neighbor on the heap
 
 3. Trace path from end back to start via .previous links
 4. Return as Segment[] array
 
 One-way enforcement:
-   - getSegmentsLeavingFromPoint() only returns segments
-     where current is p1 (respecting direction)
+   - a one-way segment adds an edge only from its p1
+     (the same rule as getSegmentsLeavingFromPoint())
    - Bidirectional segments work in both directions
 ```
 

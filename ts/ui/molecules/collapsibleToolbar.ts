@@ -1,3 +1,10 @@
+import type { LocalStoreKey } from '../../storage/localStore.js';
+import {
+  TOOLBAR_COLLAPSED_PREFIX,
+  readString,
+  writeString,
+} from '../../storage/localStore.js';
+
 /**
  * makeToolbarCollapsible — shared helper that turns any floating toolbar
  * custom element into a collapsible panel.
@@ -39,7 +46,7 @@ export function makeToolbarCollapsible(host: HTMLElement, name: string): void {
   host.appendChild(body);
   host.appendChild(summary);
 
-  const storageKey = `toolbar-collapsed:${host.id || name}`;
+  const storageKey: LocalStoreKey = `${TOOLBAR_COLLAPSED_PREFIX}${host.id || name}`;
 
   const updateSummary = (): void => {
     summary.textContent = '';
@@ -74,11 +81,8 @@ export function makeToolbarCollapsible(host: HTMLElement, name: string): void {
       'aria-label',
       `${collapsed ? 'Expand' : 'Collapse'} ${name} toolbar`,
     );
-    try {
-      localStorage.setItem(storageKey, collapsed ? '1' : '0');
-    } catch {
-      /* localStorage unavailable (e.g. tests) — ignore */
-    }
+    // A UI preference: losing it when storage is unavailable is harmless.
+    writeString(storageKey, collapsed ? '1' : '0');
   };
 
   btn.addEventListener('click', (e) => {
@@ -89,11 +93,5 @@ export function makeToolbarCollapsible(host: HTMLElement, name: string): void {
   // Clicking the collapsed summary re-expands the toolbar.
   summary.addEventListener('click', () => setCollapsed(false));
 
-  let initialCollapsed = false;
-  try {
-    initialCollapsed = localStorage.getItem(storageKey) === '1';
-  } catch {
-    /* ignore */
-  }
-  setCollapsed(initialCollapsed);
+  setCollapsed(readString(storageKey) === '1');
 }

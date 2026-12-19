@@ -70,6 +70,11 @@ export interface IWorld {
   zoom?: number;
   offset?: Point;
   generateCorridor(start: Point, end: Point): void;
+  /**
+   * Advances the world's own simulation state (e.g. traffic lights) by one
+   * step. Called exactly once per simulation step, never from `draw()`.
+   */
+  update(): void;
   draw(ctx: CanvasRenderingContext2D, options: WorldDrawOptions): void;
 }
 

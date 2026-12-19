@@ -100,10 +100,10 @@ export class RacePanel {
       }
       stat.style.backgroundColor = cars[i].type === 'AI' ? 'black' : 'white';
       if (cars[i].finishTime) {
-        stat.innerHTML +=
-          '<span style="float: right;">' +
-          (cars[i].finishTime! / 60).toFixed(1) +
-          's </span>';
+        const time = document.createElement('span');
+        time.style.float = 'right';
+        time.textContent = `${(cars[i].finishTime! / 60).toFixed(1)}s `;
+        stat.appendChild(time);
       }
     }
   }

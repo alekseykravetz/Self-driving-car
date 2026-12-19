@@ -1,11 +1,6 @@
 import { StoreManager } from '../../store/storeManager.js';
-import { safeJsonParse } from '../../math/serialization.js';
+import { LS_KEYS, readJson, writeJson } from '../../storage/localStore.js';
 import type { WorldEditorPersistence, WorldLayerVisibility } from '../types.js';
-
-/** localStorage key holding the world last saved by the editor. */
-const EDITOR_WORLD_KEY = 'editorWorld';
-/** localStorage key for the editor's per-layer visibility preference. */
-const EDITOR_LAYERS_KEY = 'editor:worldLayers';
 
 /**
  * Production {@link WorldEditorPersistence}: the editor's only direct
@@ -13,7 +8,7 @@ const EDITOR_LAYERS_KEY = 'editor:worldLayers';
  */
 export class StoreWorldEditorPersistence implements WorldEditorPersistence {
   getEditorWorld(): object | null {
-    return safeJsonParse<object>(localStorage.getItem(EDITOR_WORLD_KEY));
+    return readJson<object>(LS_KEYS.editorWorld);
   }
 
   getActiveWorld(): object | null {
@@ -29,12 +24,10 @@ export class StoreWorldEditorPersistence implements WorldEditorPersistence {
   }
 
   loadLayerVisibility(): Partial<WorldLayerVisibility> | null {
-    return safeJsonParse<Partial<WorldLayerVisibility>>(
-      localStorage.getItem(EDITOR_LAYERS_KEY),
-    );
+    return readJson<Partial<WorldLayerVisibility>>(LS_KEYS.editorWorldLayers);
   }
 
   saveLayerVisibility(visibility: WorldLayerVisibility): void {
-    localStorage.setItem(EDITOR_LAYERS_KEY, JSON.stringify(visibility));
+    writeJson(LS_KEYS.editorWorldLayers, visibility);
   }
 }

@@ -198,6 +198,24 @@ describe('ToolbarAssetSelectors', () => {
       expect(items).toHaveLength(2);
     });
 
+    it('renders a hostile file name as text, not markup', () => {
+      const attack = '"><img src=x onerror="window.pwned = 1">.car';
+      const cars: UnifiedCarEntry[] = [
+        { id: 'c1', name: attack, source: 'loaded', data: SAMPLE_CAR_DATA },
+      ];
+      vi.spyOn(StoreManager, 'getAllCars').mockReturnValue(cars);
+      vi.spyOn(StoreManager, 'getActiveCarIds').mockReturnValue([]);
+
+      selectors.refreshCarList();
+
+      const list = host.querySelector('#carPickerList')!;
+      expect(list.querySelector('img')).toBeNull();
+      expect(list.querySelectorAll('.asset-item')).toHaveLength(1);
+      expect(
+        list.querySelector('.asset-item-name')!.getAttribute('title'),
+      ).toBe(attack);
+    });
+
     it('uses radio inputs in single mode', () => {
       const cars: UnifiedCarEntry[] = [
         { id: 'c1', name: 'Car1.car', source: 'store', data: SAMPLE_CAR_DATA },
