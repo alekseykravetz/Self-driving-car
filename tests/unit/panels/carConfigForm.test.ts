@@ -207,7 +207,8 @@ describe('CarConfigForm', () => {
           { inputs: [0, 0, 0, 0, 0], outputs: [0, 0, 0] },
           { inputs: [0, 0, 0], outputs: [0, 0, 0, 0] },
         ],
-      },
+        // Only the layer sizes matter here; a saved brain is typed `Brain`.
+      } as unknown as CarInfo['brain'],
     };
     form.write(legacy);
     expect(form.input('HiddenLayers')?.value).toBe('5, 3');

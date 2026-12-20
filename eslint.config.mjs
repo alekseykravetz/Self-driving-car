@@ -316,6 +316,19 @@ export default defineConfig([
       ...js.configs.recommended.rules,
       ...ts.configs.recommended.rules,
       'prettier/prettier': 'error',
+      // Globbing `ts/` sources through Vite marks every globbed file as
+      // loaded for the coverage provider: a file no test runs then drops out
+      // of the report instead of counting as 0 %, and the total rises with no
+      // line newly covered (it inflated the number by 7 points once).
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.object.type='MetaProperty'][callee.property.name='glob'] Literal[value=/(^|\\/)ts\\//]",
+          message:
+            'Do not read ts/ sources with import.meta.glob: it hides untested files from coverage. Use readTsSources() from scripts/sources.mjs.',
+        },
+      ],
     },
   },
   {

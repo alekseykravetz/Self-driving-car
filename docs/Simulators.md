@@ -1606,22 +1606,22 @@ the tracked car from `getBestTrackingCar` (or the KEYS car when tracking keys).
 ```
 Layer 1: Regular AI cars
   - globalAlpha set to 0.2 ONCE for the whole batch (not per car)
-  - car.draw(ctx, { showMask: drawMasks })
+  - drawCar(ctx, data, { showMask: drawMasks })
   - Skip pool cars and KEYS car
   - Viewport culled on BOTH axes (only draw if x AND y within visible bounds)
 
 Layer 2: Previous pool cars (from last generation)
-  - car.draw(ctx, { colorOverride: prevPoolColor, showMask: true, showName: true })
+  - drawCar(ctx, data, { colorOverride: prevPoolColor, showMask: true, showName: true })
     (`prevPoolColor` defaults to 'deepskyblue')
   - Skip cars that are also in current pool
 
 Layer 3: Current pool cars
-  - car.draw(ctx, { colorOverride: 'gold', showMask: true, showName: true, showSensor })
+  - drawCar(ctx, data, { colorOverride: 'gold', showMask: true, showName: true, showSensor })
   - Sensor rays on `sensorCar` when provided, else only rank #1
   - Drawn lowest-rank first so best is on top
 
 Layer 4: KEYS car (if present)
-  - car.draw(ctx, { showMask: drawMasks, showSensor: keysShowSensor })
+  - drawCar(ctx, data, { showMask: drawMasks, showSensor: keysShowSensor })
   - Always visible; sensor rays render only when the toolbar tracking mode is
     "keys" (so the user can debug driving with the sensor visible)
 ```

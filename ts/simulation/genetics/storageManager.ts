@@ -10,6 +10,7 @@ import {
   remove,
   writeJson,
 } from '../../storage/localStore.js';
+import type { Brain } from '../../car/brain/carBrainAdapter.js';
 
 function removeLegacyPoolKeys(): void {
   remove(LEGACY_LS_KEYS.bestBrain);
@@ -33,11 +34,11 @@ export function loadPoolFromStorage(fallbackConfig?: CarInfo): CarInfo[] {
   const legacyConfig = readString(LEGACY_LS_KEYS.bestCarInfo);
 
   if (legacyBrains || legacyBrain) {
-    let brains: unknown[] = [];
+    let brains: Brain[] = [];
     if (legacyBrains) {
-      brains = safeJsonParse<unknown[]>(legacyBrains) ?? [];
+      brains = safeJsonParse<Brain[]>(legacyBrains) ?? [];
     } else if (legacyBrain) {
-      const brain = safeJsonParse<unknown>(legacyBrain);
+      const brain = safeJsonParse<Brain>(legacyBrain);
       brains = brain ? [brain] : [];
     }
 

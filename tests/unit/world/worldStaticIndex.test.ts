@@ -3,7 +3,8 @@
  * same items, in the same order, as scanning the lists — and `draw()` with the
  * frame's rectangle touches only what is near it.
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { CarRenderer } from '../../../ts/car/rendering/carRenderer.js';
 import { Graph } from '../../../ts/math/graph/graph.js';
 import { Point } from '../../../ts/math/primitives/point.js';
 import type { VisibleWorldRect } from '../../../ts/math/primitives/rect.js';
@@ -359,12 +360,17 @@ describe('World static-geometry index', () => {
     it('skips cars outside the frame, never the highlighted one', () => {
       const world = makeGridWorld(3);
       const rect = rectAround(0, 0, 400);
+      // Cars are drawn from plain data by the shared renderer: record which
+      // car each draw call was for.
       const drawn: string[] = [];
+      const drawSpy = vi
+        .spyOn(CarRenderer.prototype, 'draw')
+        .mockImplementation((_ctx, data) => {
+          drawn.push(data.name ?? '');
+        });
       const car = (name: string, x: number, y: number) => {
         const c = makeCar({ x, y, controlType: 'AI' });
-        c.draw = () => {
-          drawn.push(name);
-        };
+        c.name = name;
         return c;
       };
       const options = {
@@ -389,6 +395,7 @@ describe('World static-geometry index', () => {
         'outside',
         'best, far away',
       ]);
+      drawSpy.mockRestore();
     });
   });
 });

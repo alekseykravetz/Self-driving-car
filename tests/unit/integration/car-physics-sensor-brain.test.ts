@@ -19,7 +19,7 @@ function makeWallY(yStart: number, yEnd: number, xSpan = 15): Point[] {
   ];
 }
 
-function makeKnownForwardBrain(): unknown {
+function makeKnownForwardBrain(): NeuralNetwork {
   return makeKnownNetwork(
     [6, 6, 4],
     [
@@ -30,7 +30,7 @@ function makeKnownForwardBrain(): unknown {
   );
 }
 
-function makeKnownReverseBrain(): unknown {
+function makeKnownReverseBrain(): NeuralNetwork {
   return makeKnownNetwork(
     [6, 6, 4],
     [
@@ -41,7 +41,7 @@ function makeKnownReverseBrain(): unknown {
   );
 }
 
-function makeAllZeroBrain(): unknown {
+function makeAllZeroBrain(): NeuralNetwork {
   return makeKnownNetwork(
     [6, 6, 4],
     [

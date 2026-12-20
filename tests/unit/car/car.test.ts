@@ -14,9 +14,9 @@ import type { Point } from '../../../ts/math/primitives/point.js';
 import type { Controls } from '../../../ts/car/controls/controls.js';
 
 /**
- * `Car.controls` is typed as the `CarControls` union (keyboard / phone /
- * camera). Cars built from a `controlType` always get the keyboard-style
- * `Controls`, the only member with `left` / `right` / `frozen`.
+ * `Car.controls` is typed as a `ControlSource` (keyboard / phone / camera).
+ * Cars built from a `controlType` always get the keyboard-style `Controls`,
+ * the only source with `frozen` and `humanControls`.
  */
 function controlsOf(car: Car): Controls {
   return car.controls as Controls;
@@ -41,7 +41,7 @@ function makeCarInfo(overrides: Partial<CarInfo> = {}): CarInfo {
   };
 }
 
-function makeKnownForwardBrain(): unknown {
+function makeKnownForwardBrain(): NeuralNetwork {
   return makeKnownNetwork(
     [6, 6, 4],
     [

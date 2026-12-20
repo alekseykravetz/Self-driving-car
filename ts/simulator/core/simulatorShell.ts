@@ -330,7 +330,7 @@ export abstract class SimulatorShell {
    */
   drawNetworkVisualizer(
     time: number,
-    brain: unknown,
+    brain: NeuralNetwork | null | undefined,
     stateAware?: boolean,
     match?: (boolean | null)[],
   ): void {
@@ -344,7 +344,7 @@ export abstract class SimulatorShell {
     if (brain) {
       this.networkVisualizer.draw(
         this.networkCtx,
-        brain as NeuralNetwork,
+        brain,
         time,
         stateAware,
         match,

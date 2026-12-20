@@ -669,9 +669,9 @@ to read its exact learned values.
 
 Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each one supports as one line; the reasoning, the names and the history are here.
 
-### `Brain = unknown` opaque type
+### `Brain` is the adapter's alias of the network
 
-Car stores brain as opaque type. Consumers cast `as NeuralNetwork` when they need network API.
+`export type Brain = NeuralNetwork` lives in `ts/car/brain/carBrainAdapter.ts`, the one file under `ts/car/` allowed to import the network (`scripts/layers.mjs`). `Car.brain` and `CarInfo.brain` are typed `Brain`, so consumers read `brain.levels` directly: the `as NeuralNetwork` casts in the adapter, the pool manager, the shell, the human-training simulator and the Store panel are gone. A brain read from a file or from storage is plain JSON with the same shape — `parseCarInfo` checks it — and `NeuralNetwork` has no instance methods, so the alias is true for saved brains too. It was `Brain = unknown` before; the runtime import graph is unchanged. The two compatibility checks stay because they answer different questions: `CarBrainAdapter.brainsCompatible(brain, rayCount, stateAware)` (does this brain fit this sensor?) and `poolManager.brainsCompatible(a, b)` (do two brains have the same layers?).
 
 ### `trainStep` per-output LR
 

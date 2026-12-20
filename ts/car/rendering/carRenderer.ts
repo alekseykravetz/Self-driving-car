@@ -25,6 +25,22 @@ export interface CarDrawOptions {
   showName?: boolean;
 }
 
+let shared: CarRenderer | null = null;
+
+/**
+ * Draw one car from plain data with the page's one renderer. It is created on
+ * first use, so building a `Car` — or importing this module — never touches
+ * `Image` and works outside a browser.
+ */
+export function drawCar(
+  ctx: CanvasRenderingContext2D,
+  data: CarDrawData,
+  options: CarDrawOptions = {},
+): void {
+  shared ??= new CarRenderer();
+  shared.draw(ctx, data, options);
+}
+
 export class CarRenderer {
   image: HTMLImageElement;
 

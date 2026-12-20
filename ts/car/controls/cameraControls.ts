@@ -1,4 +1,5 @@
 import { MarkerDetector, type Marker } from './markerDetector.js';
+import type { ControlSource } from './controlSource.js';
 import type { Point } from '../../math/primitives/point.js';
 import { average, distance } from '../../math/utils.js';
 
@@ -18,7 +19,7 @@ interface DetectionOverlay {
   reverse: boolean;
 }
 
-export class CameraControls {
+export class CameraControls implements ControlSource {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   tempCanvas: HTMLCanvasElement;
@@ -28,6 +29,9 @@ export class CameraControls {
   tilt: number;
   forward: boolean;
   reverse: boolean;
+  // The wheel has no steering keys: it steers by its tilt only.
+  readonly left = false;
+  readonly right = false;
 
   initializing: boolean;
   expectedSize: number;
@@ -55,6 +59,11 @@ export class CameraControls {
 
     this.#initializeCamera();
     this.#addListeners();
+  }
+
+  /** The wheel always steers by its tilt. */
+  analogSteering(): number {
+    return this.tilt;
   }
 
   #initializeCamera(): void {

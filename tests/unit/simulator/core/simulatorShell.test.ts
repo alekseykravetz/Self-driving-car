@@ -9,6 +9,7 @@ import type { WorldLayerVisibility } from '../../../../ts/world/types.js';
 import { DEFAULT_LAYER_VISIBILITY } from '../../../../ts/world/types.js';
 import { Graph } from '../../../../ts/math/graph/graph.js';
 import { SIMULATION_FPS } from '../../../../ts/math/worldUnits.js';
+import type { NeuralNetwork } from '../../../../ts/neural-network/network.js';
 import { Point } from '../../../../ts/math/primitives/point.js';
 import { Segment } from '../../../../ts/math/primitives/segment.js';
 import { Light } from '../../../../ts/world/markings/light.js';
@@ -959,7 +960,7 @@ describe('SimulatorShell', () => {
       layoutToolbar.showVisualizer = false;
 
       const clearSpy = vi.spyOn(shell.exposedNetworkCtx, 'clearRect');
-      shell.drawNetworkVisualizer(42, {});
+      shell.drawNetworkVisualizer(42, {} as NeuralNetwork);
 
       expect(clearSpy).not.toHaveBeenCalled();
       clearSpy.mockRestore();

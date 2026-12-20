@@ -70,6 +70,11 @@ export const RESTRICTIONS = [
     why: 'Car code must not import the neural network or audio. Bridge through car/brain/carBrainAdapter.ts and CarCallbacks.',
   },
   {
+    from: /^(?!race\/|simulator\/racing\/|car\/controls\/)/,
+    to: /^car\/controls\/(cameraControls|phoneControls|markerDetector)\.ts$/,
+    why: 'Only the race page builds the phone and webcam controls: every other module reads a ControlSource (car/controls/controlSource.ts), so no other page loads the webcam marker detector.',
+  },
+  {
     from: /^simulator\/training\/rendering\/simulatorCars\.ts$/,
     to: /^car\/car\.ts$/,
     why: 'simulatorCars.ts is the pure renderer: it walks a SimulatorCarDrawPlan and must not import Car.',

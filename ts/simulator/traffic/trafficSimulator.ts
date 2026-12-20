@@ -38,6 +38,7 @@ import { BODY_MARGIN_RATIO } from '../../car/config.js';
 import { Light } from '../../world/markings/light.js';
 import { getWorldStartInfo } from '../../world/startInfo.js';
 import type { Segment } from '../../math/primitives/segment.js';
+import { drawCar } from '../../car/rendering/carRenderer.js';
 
 /**
  * TrafficSimulator — the "Live Traffic Jam" simulator.
@@ -528,9 +529,9 @@ export class TrafficSimulator extends SimulatorShell {
       if (car !== selected && !pointInView(car, visible)) continue;
       if (car.damaged) {
         // Grey polygon (showMask:false renders damaged cars in grey).
-        car.draw(this.gameCtx, { showMask: false });
+        drawCar(this.gameCtx, car.toDrawData(), { showMask: false });
       } else {
-        car.draw(this.gameCtx, {
+        drawCar(this.gameCtx, car.toDrawData(), {
           showMask: true,
           showName: true,
           showSensor: car === selected,
@@ -615,7 +616,7 @@ export class TrafficSimulator extends SimulatorShell {
     car.angle = heading;
 
     // Body: sprite draws straight from x/y/angle, so a stale polygon is fine.
-    car.draw(this.gameCtx, { showMask: true, alpha: 0.5 });
+    drawCar(this.gameCtx, car.toDrawData(), { showMask: true, alpha: 0.5 });
 
     // Forward-direction arrow (forward unit vector = (-sin a, -cos a)).
     const fx = -Math.sin(heading);

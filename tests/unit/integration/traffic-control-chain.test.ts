@@ -14,8 +14,9 @@ import { encodeTrafficState } from '../../../ts/car/sensors/sensor.js';
 import { makeKnownNetwork } from '../../helpers/makeKnownNetwork.js';
 import type { TrafficControlEntry } from '../../../ts/math/trafficControlGrid.js';
 import type { SensorTrafficControl } from '../../../ts/car/sensors/sensor.js';
+import type { NeuralNetwork } from '../../../ts/neural-network/network.js';
 
-function makeAllZeroBrain(): unknown {
+function makeAllZeroBrain(): NeuralNetwork {
   return makeKnownNetwork(
     [6, 6, 4],
     [

@@ -1,4 +1,3 @@
-/// <reference types="vite/client" />
 /**
  * Simulation randomness is injected (AGENTS.md): the code that creates and
  * evolves brains, spawns training traffic and places trees draws from a
@@ -7,19 +6,17 @@
  * escape the seed; this test finds one by reading the sources.
  */
 import { describe, expect, it } from 'vitest';
+import { readTsSources } from '../../../scripts/sources.mjs';
 
 /** The seeded modules, as source text keyed by path. */
-const SOURCES = import.meta.glob<string>(
-  [
-    '../../../ts/neural-network/**/*.ts',
-    '../../../ts/car/brain/**/*.ts',
-    '../../../ts/car/car.ts',
-    '../../../ts/simulation/genetics/**/*.ts',
-    '../../../ts/simulator/training/**/*.ts',
-    '../../../ts/world/generation/**/*.ts',
-  ],
-  { query: '?raw', import: 'default', eager: true },
-);
+const SOURCES = readTsSources([
+  'ts/neural-network',
+  'ts/car/brain',
+  'ts/car/car.ts',
+  'ts/simulation/genetics',
+  'ts/simulator/training',
+  'ts/world/generation',
+]);
 
 /** Source text without comments, so prose may mention the call. */
 function code(source: string): string {

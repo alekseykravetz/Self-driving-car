@@ -1,13 +1,8 @@
 import { Sensor, type SensorTrafficControl } from './sensors/sensor.js';
 import { Controls } from './controls/controls.js';
-import { PhoneControls } from './controls/phoneControls.js';
-import { CameraControls } from './controls/cameraControls.js';
+import type { ControlSource } from './controls/controlSource.js';
 import { CarPhysics } from './physics/carPhysics.js';
-import {
-  CarRenderer,
-  type CarDrawOptions,
-  type CarDrawData,
-} from './rendering/carRenderer.js';
+import type { CarDrawData } from './rendering/carRenderer.js';
 import { CarBrainAdapter, type Brain } from './brain/carBrainAdapter.js';
 import { CarLearningManager } from './brain/carLearningManager.js';
 import {
@@ -22,10 +17,8 @@ import type { Point } from '../math/primitives/point.js';
 import type { RandomSource } from '../math/utils.js';
 import type { ControlsState } from './carState.js';
 
-export type CarControls = Controls | PhoneControls | CameraControls;
-
 export interface CarInfo {
-  brain?: unknown;
+  brain?: Brain;
   maxSpeed: number;
   friction: number;
   acceleration: number;
@@ -98,14 +91,14 @@ export class Car {
 
   sensor?: Sensor;
   brain?: Brain;
-  controls: CarControls;
+  /** Who drives: the built-in `Controls`, or a source a page assigns. */
+  controls: ControlSource;
 
   // Race-only fields, absent for training/traffic cars.
   finishTime?: number;
   progress?: number;
 
   physics: CarPhysics;
-  renderer: CarRenderer;
 
   #callbacks?: CarCallbacks;
 
@@ -157,7 +150,6 @@ export class Car {
     this.controls = new Controls(opts.controlType);
 
     this.physics = new CarPhysics();
-    this.renderer = new CarRenderer();
 
     this.polygon = this.physics.createPolygon(this);
   }
@@ -261,17 +253,15 @@ export class Car {
         ? REALISTIC_STEER_RATE * Math.abs(this.speed)
         : STEERING_SPEED;
 
-    if (
-      this.controls instanceof CameraControls ||
-      (this.controls instanceof PhoneControls && this.controls.tilt !== 0)
-    ) {
-      this.angle -= this.controls.tilt * turnRate;
+    const tilt = this.controls.analogSteering();
+    if (tilt !== null) {
+      this.angle -= tilt * turnRate;
     } else {
       const flip = this.speed > 0 ? 1 : -1;
-      if ((this.controls as Controls).left) {
+      if (this.controls.left) {
         this.angle += turnRate * flip;
       }
-      if ((this.controls as Controls).right) {
+      if (this.controls.right) {
         this.angle -= turnRate * flip;
       }
     }
@@ -414,10 +404,6 @@ export class Car {
       width: this.width,
       height: this.height,
     };
-  }
-
-  draw(ctx: CanvasRenderingContext2D, options: CarDrawOptions = {}): void {
-    this.renderer.draw(ctx, this.toDrawData(), options);
   }
 
   setCallbacks(cb: CarCallbacks): void {
