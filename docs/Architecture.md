@@ -104,6 +104,7 @@ import { Envelope } from '../math/primitives/envelope.js';
 | `html/race.html`           | `ts/race/entry.ts`                    |
 | `html/world.html`          | `ts/world/entry.ts`                   |
 | `html/human-training.html` | `ts/simulator/humanTraining/entry.ts` |
+| `html/gallery.html`        | `ts/gallery/entry.ts`                 |
 | `index.html`               | `ts/landing/entry.ts`                 |
 
 ### Dependency Graph (Import Order)
@@ -619,13 +620,14 @@ The repository retains one raw OSM import fixture in this folder:
 
 ## HTML Entry Points
 
-| File                       | Key Modules                                                                                       | Purpose                                             |
-| -------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `index.html`               | `ts/landing/entry.ts`                                                                             | Landing page mode selection + live preview showcase |
-| `simulator.html`           | Full stack + SimpleWorld + TrafficFactory + SimpleModeBehavior                                    | AI training (both modes)                            |
-| `race.html`                | Full stack + RaceSimulator + SimulatorShell + Sound + WorldLoader + CarLoader + Controls          | All race modes via URL params                       |
-| `world.html`               | World + Editors + Viewport + WorldLoader + OSM importer                                           | Map creation & editing                              |
-| `html/human-training.html` | Full stack + HumanBackpropSimulator + SimulatorShell + NetworkVisualizer + ConfigModal + Controls | Human Backpropagation training                      |
+| File                       | Key Modules                                                                                       | Purpose                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `index.html`               | `ts/landing/entry.ts`                                                                             | Landing page mode selection + live preview showcase                                    |
+| `simulator.html`           | Full stack + SimpleWorld + TrafficFactory + SimpleModeBehavior                                    | AI training (both modes)                                                               |
+| `race.html`                | Full stack + RaceSimulator + SimulatorShell + Sound + WorldLoader + CarLoader + Controls          | All race modes via URL params                                                          |
+| `world.html`               | World + Editors + Viewport + WorldLoader + OSM importer                                           | Map creation & editing                                                                 |
+| `html/human-training.html` | Full stack + HumanBackpropSimulator + SimulatorShell + NetworkVisualizer + ConfigModal + Controls | Human Backpropagation training                                                         |
+| `html/gallery.html`        | `ts/gallery/` exhibits + every custom element of `ts/ui/` + PreviewSimulatorEngine + StoreManager | Component gallery: one UI element at a time (`?show=<id>`); see `docs/DesignSystem.md` |
 
 ---
 
@@ -826,7 +828,7 @@ There is no bundler, so nothing else catches these. Fix the code; do not weaken 
 | 3   | view     | `viewport/`, `mini-map/`, `camera/`                                                                    |
 | 4   | services | `store/`, `simulation/` (DOM-free simulation services: genetics, spatial/traffic-control grids, types) |
 | 5   | ui       | `ui/`                                                                                                  |
-| 6   | pages    | `simulator/`, `landing/`, `race/`, `traffic/`, `world/page/`, every `entry.ts`                         |
+| 6   | pages    | `simulator/`, `landing/`, `race/`, `traffic/`, `gallery/`, `world/page/`, every `entry.ts`             |
 
 - A new top-level directory must be added to `CLASSIFY` in `scripts/layers.mjs` (unclassified files fail the repo check). `ALLOWED_UPWARD` there is empty and `check:repo` fails if it is not: there is no tolerated upward import. When a lower module needs something from above, add a port in the lower layer and inject the implementation from the page (`<preview-simulator>` exports `PreviewEngine`; `ts/landing/entry.ts` hands it a `PreviewSimulatorEngine` factory).
 - **UI tiers** (same rule, same source). A `ts/ui/` file's tier is its folder, checked by what it imports: an **atom** imports only atoms; a **molecule** imports atoms, molecules and VALUES from the math / base / domain layers — never browser storage, `store/`, `simulation/`, the view layer or an organism (a type-only import from a lower layer is fine; the single exception is `ts/ui/molecules/collapsibleToolbar.ts` reading a toolbar's collapsed flag); an **organism** imports anything the layer rule allows. A molecule that needs more is an organism — move the file, do not widen the rule.

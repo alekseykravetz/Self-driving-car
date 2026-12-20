@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { watch } from './pageProblems.js';
 
 /**
  * Boot smoke test — the check a bundler would otherwise give us for free.
@@ -50,42 +51,9 @@ const PAGES: PageCase[] = [
     url: '/html/human-training.html?mode=simple',
     start: click('#htcStartBtn'),
   },
+  // The gallery shows one component at a time; this one draws on a canvas.
+  { name: 'gallery', url: '/html/gallery.html?show=preview-simulator' },
 ];
-
-interface Problems {
-  errors: string[];
-  failedRequests: string[];
-}
-
-function watch(page: Page): Problems {
-  const problems: Problems = { errors: [], failedRequests: [] };
-  const sameOrigin = (url: string): boolean =>
-    url.startsWith('http://localhost:9090');
-
-  page.on('pageerror', (err) =>
-    problems.errors.push(`uncaught: ${err.message}`),
-  );
-  page.on('console', (msg) => {
-    if (msg.type() !== 'error') return;
-    // A blocked web-font CDN must not fail the suite; our own files must.
-    const from = msg.location().url;
-    if (from && !sameOrigin(from)) return;
-    problems.errors.push(`console.error: ${msg.text()}`);
-  });
-  page.on('requestfailed', (req) => {
-    if (sameOrigin(req.url())) {
-      problems.failedRequests.push(
-        `${req.url()} (${req.failure()?.errorText})`,
-      );
-    }
-  });
-  page.on('response', (res) => {
-    if (sameOrigin(res.url()) && res.status() >= 400) {
-      problems.failedRequests.push(`${res.url()} (HTTP ${res.status()})`);
-    }
-  });
-  return problems;
-}
 
 for (const { name, url, start } of PAGES) {
   test(`${name} boots cleanly`, async ({ page }) => {

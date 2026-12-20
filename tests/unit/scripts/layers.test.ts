@@ -18,6 +18,8 @@ describe('layer model (scripts/layers.mjs)', () => {
     expect(layerOf('simulator/training/trainingSimulator.ts')).toBe(6);
     expect(layerOf('landing/previewSimulatorEngine.ts')).toBe(6);
     expect(layerOf('landing/entry.ts')).toBe(6);
+    expect(layerOf('gallery/entry.ts')).toBe(6);
+    expect(layerOf('gallery/elementExhibits.ts')).toBe(6);
     expect(layerOf('world/page/worldEditorPage.ts')).toBe(6);
   });
 

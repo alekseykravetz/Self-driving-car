@@ -39,7 +39,7 @@ export const CLASSIFY = [
   [/^(viewport|mini-map|camera)\//, 3],
   [/^(store|simulation)\//, 4],
   [/^ui\//, 5],
-  [/^(simulator|landing|race|traffic)\//, 6],
+  [/^(simulator|landing|race|traffic|gallery)\//, 6],
 ];
 
 /** Layer index of a `ts/`-relative path, or -1 when the file is unlayered. */

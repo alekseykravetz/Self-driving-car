@@ -211,7 +211,6 @@ Measured on 2026-12-18 at commit `b3435e9` with a crude regex-based import scan.
 - No Shadow DOM; about 40 `innerHTML` writes; about 290 `getElementById`/`querySelector` calls; `localStorage` is referenced in about 20 files across `ui/`, `simulator/`, `world/`, `store/`, and `car/`.
 - `AGENTS.md` defines atoms as having "no UI of their own", while `ts/ui/atoms/appIcon.ts` is a rendering custom element; CSS atoms (button, input, badge…) have no TypeScript counterpart.
 - `docs/Architecture.md` reports different test counts and visual-spec counts than `AGENTS.md`, and `tests/visual/` holds 12 spec files where `AGENTS.md` says 7.
-- Dev dependencies include Storybook, Vite, and Lit; `stories/` imports Lit.
 
 ## Mindset
 

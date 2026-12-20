@@ -20,6 +20,7 @@ styles/
   landing.css             ← Landing page entry (index.html)
   race.css                ← Race page entry
   world.css               ← World editor page entry
+  gallery.css             ← Component gallery page entry
 ```
 
 Each page HTML loads a page-specific entry CSS (e.g. `/styles/simulator.css`),
@@ -342,6 +343,7 @@ Page-level layout shells — define the grid/flex arrangement for each page type
 | `_landing-page.css`     | index.html          | Centered hero with mode cards and landing layout |
 | `_race-layout.css`      | race.html           | Canvases + toolbar + race HUD                    |
 | `_world-editor.css`     | world.html          | Full-screen canvas + editor toolbar              |
+| `_gallery.css`          | gallery.html        | Header + exhibit list + one-exhibit stage        |
 
 ---
 
@@ -366,10 +368,47 @@ Each page loads a single entry CSS that imports the shared core plus its templat
 | `landing.css`   | index.html                    | `index.css` + landing template, preview organism, and mobile overrides |
 | `race.css`      | race.html                     | `index.css` + `_race-layout.css`                                       |
 | `world.css`     | world.html                    | `index.css` + `_world-editor.css`                                      |
+| `gallery.css`   | gallery.html                  | `index.css` + preview molecule + `_gallery.css`                        |
 
 `index.css` is the shared core — it imports tokens (first), then all atoms,
 all molecules, all common organisms, and page overrides. The template CSS is
 loaded separately by each page entry to keep layout concerns isolated.
+
+---
+
+## Component gallery (`html/gallery.html`)
+
+The gallery is the place to look at a component on its own. Run `npm start`
+and open `http://localhost:9090/html/gallery.html`. It is an ordinary page of
+this app: it loads the same compiled modules (`/js/ui/…`) and the same
+stylesheets as every other page, so what it shows is what the pages get. It
+replaced Storybook, which built the sources a second way and was checked by
+nothing.
+
+- **One exhibit at a time.** The list on the left picks it; the URL is
+  `gallery.html?show=<id>`. Several panels reuse the same element ids, so two
+  of them cannot share a document — and one exhibit per URL is what lets a
+  test visit each of them.
+- **What is shown:** the design tokens (read at runtime from the `:root` rules
+  of the loaded stylesheets, so the list cannot drift from `tokens.css`), every
+  icon with an animation reference and a playground, the CSS-only atoms as
+  static markup, and each custom element of `ts/ui/` constructed with
+  `new Class()` and fed sample data through its public methods.
+- **Real services.** `<store-panel>` and `<world-setup>` talk to the real
+  store and `localStorage`: deleting or selecting there affects the other
+  pages.
+- **Code:** `ts/gallery/` (page layer). `exhibit.ts` is the `Exhibit` shape,
+  `galleryPage.ts` the list and the stage, `exhibits.ts` the ordered list;
+  `atomExhibits.ts`, `iconExhibits.ts` (+ `iconMeta.ts`), `tokenExhibit.ts`
+  and `elementExhibits.ts` hold the exhibits. Layout: `styles/templates/_gallery.css`.
+
+**Adding a component.** Add an `Exhibit` to the matching file: an `id`, the
+`group` (the element's tier), a `title`, a `note`, the `tag` when it shows a
+custom element, `backdrop: 'canvas'` for a toolbar that floats over the
+simulator canvas, and `mount(stage)`, which may return a cleanup. A custom
+element registered under `ts/ui/` without an exhibit fails
+`tests/unit/gallery/gallery.test.ts`; `tests/e2e/gallery.spec.ts` then opens
+the new exhibit in Chrome and fails on any error, failed request or empty stage.
 
 ---
 

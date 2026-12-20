@@ -1,4 +1,4 @@
-import { ICON_REGISTRY, type IconName } from '../ts/ui/atoms/iconRegistry.js';
+import { ICON_REGISTRY, type IconName } from '../ui/atoms/iconRegistry.js';
 
 /**
  * How an icon animates.

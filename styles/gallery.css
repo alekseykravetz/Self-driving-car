@@ -1,0 +1,8 @@
+/* ═══════════════════════════════════════════════════════════════════
+   Component gallery (html/gallery.html)
+   ═══════════════════════════════════════════════════════════════════ */
+
+@import './index.css';
+/* Styles of components that only some pages load. */
+@import './molecules/_preview-simulator.css';
+@import './templates/_gallery.css';

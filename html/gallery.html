@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Component gallery — Self-driving car</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Every UI component of the Self-Driving Car Simulator, one at a time: design tokens, icons, atoms and the real custom elements."
+    />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles/gallery.css" />
+  </head>
+  <body class="gallery-page">
+    <header class="gallery-header">
+      <h1>Component gallery</h1>
+      <p>
+        The real elements from <code>ts/ui/</code>, one at a time, on the
+        compiled modules every page loads.
+      </p>
+      <nav class="gallery-pages" aria-label="Pages">
+        <a href="/">Landing</a>
+        <a href="/html/simulator.html">Training</a>
+        <a href="/html/traffic.html">Traffic</a>
+        <a href="/html/race.html">Race</a>
+        <a href="/html/world.html">World editor</a>
+        <a href="/html/human-training.html">Human training</a>
+      </nav>
+    </header>
+
+    <nav id="galleryNav" class="gallery-nav" aria-label="Components"></nav>
+
+    <main class="gallery-main">
+      <div class="gallery-caption">
+        <h2 id="galleryTitle"></h2>
+        <p id="galleryNote"></p>
+      </div>
+      <div id="galleryStage" class="gallery-stage"></div>
+    </main>
+
+    <script type="module" src="/js/gallery/entry.js"></script>
+  </body>
+</html>

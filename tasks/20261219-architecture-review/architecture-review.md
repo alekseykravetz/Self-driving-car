@@ -920,6 +920,15 @@ Each item is independently shippable and written to be handed to the planner. Or
 - **Deviations.** No `getVisibleBounds` was added to the `EditorViewport` port: the page host passes the rectangle to `display(visible)` instead, so the tools still depend on nothing new. Markings and signage placements are still culled by a linear pass (few items; markings move in the editors). The collision grids (`SpatialHashGrid` per simulator) stay where they were. The simple road's car cull, and the y-only cull of pool and KEYS cars, are unchanged. The `[review]` tag in `AGENTS.md` marks 10 rules that nothing enforces yet.
 - **Open in this group:** 34 (waits for the Storybook decision).
 
+**Status (2026-12-20, sixth batch):** item 34 is applied on branch `architecture-structural-6` (uncommitted). The owner confirmed Storybook is not used.
+
+- **Removed.** `.storybook/`, `stories/` (9 files), the `storybook` and `build:storybook` scripts, and seven dev dependencies: the four Storybook packages, `lit`, `playwright` (the runner and its CLI come from `@playwright/test`) and `eslint-config-prettier`. The lockfile went from 509 to 362 packages. The Storybook entries left `eslint.config.mjs`, `.gitignore` and `DOC_ROOTS` in `scripts/check-repo.mjs`.
+- **Deviation: `vite` stays declared.** `tests/unit/world/worldSchema.test.ts` and `worldSerialization.test.ts` (and now the gallery test) read files with `import.meta.glob` and reference `vite/client` types, so `vite` is used directly. Its range moved from `^5.4.21` to `^8.2.0`, the copy vitest already installed and runs on, so the tree holds one Vite instead of two; no package version in the lockfile is new.
+- **Replacement.** `html/gallery.html` + `ts/gallery/` (page layer, added to `CLASSIFY`): a static page on the compiled `/js/` modules that shows one exhibit at a time (`?show=<id>`): design tokens read at runtime from the loaded `:root` rules, the icon gallery, playground and animation reference (`iconMeta.ts` moved from `stories/`), the CSS atoms, and all 16 custom elements built with `new Class()` and fed sample data.
+- **Checked by the gate.** `tests/e2e/gallery.spec.ts` opens every exhibit on a fresh page and then swaps through all of them in one document, forward and back (connect, disconnect, reconnect), failing on any error, failed request, undefined element or empty stage; the gallery is also a row in `boot-smoke.spec.ts`. `tests/unit/gallery/gallery.test.ts` fails when an element registered under `ts/ui/` has no exhibit. `check:repo` applies the page contract and the CSS token rules to the new page, and `AGENTS.md` lists it.
+- **Not ported.** The Storybook controls panel (only the icon playground keeps live controls), the "Templates" stories (landing feature cards, which had been copied by hand) and the "Project Views" iframes; the gallery header links to the six real pages instead.
+- **Open in this group:** nothing. Items 35–40 are long-term options.
+
 ### Long-term options
 
 | #   | Item                                                                    | Size | Finding |

@@ -293,7 +293,7 @@ function checkCss() {
 
 // ─────────────────────────────────── docs ──────────────────────────────────
 
-const DOC_ROOTS = /^(ts|tests|styles|scripts|html|docs|store|assets|stories)\//;
+const DOC_ROOTS = /^(ts|tests|styles|scripts|html|docs|store|assets)\//;
 
 function checkDocs() {
   const docs = ['AGENTS.md', 'README.md', ...walk('docs', '.md')];
