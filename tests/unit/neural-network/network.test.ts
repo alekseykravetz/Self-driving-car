@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { NeuralNetwork, Level } from '../../../ts/neural-network/network.js';
 import { makeKnownNetwork } from '../../helpers/makeKnownNetwork.js';
+import { mulberry32 } from '../../../ts/math/utils.js';
 
 describe('NeuralNetwork', () => {
   describe('constructor', () => {
@@ -350,5 +351,84 @@ describe('NeuralNetwork edge cases', () => {
     expect(nn.levels.length).toBe(1);
     expect(nn.levels[0].inputs.length).toBe(2);
     expect(nn.levels[0].outputs.length).toBe(4);
+  });
+});
+
+describe('NeuralNetwork with an injected random source', () => {
+  const json = (nn: NeuralNetwork): string =>
+    JSON.stringify(nn.levels.map((l) => [l.biases, l.weights]));
+
+  it('builds the same network twice from the same seed', () => {
+    const a = new NeuralNetwork([4, 6, 3], mulberry32(7));
+    const b = new NeuralNetwork([4, 6, 3], mulberry32(7));
+    expect(json(a)).toBe(json(b));
+    expect(json(a)).not.toBe(json(new NeuralNetwork([4, 6, 3], mulberry32(8))));
+  });
+
+  it('draws every initial weight and bias from the source', () => {
+    const nn = new NeuralNetwork([2, 3, 1], () => 0.75);
+    for (const level of nn.levels) {
+      for (const bias of level.biases) expect(bias).toBe(0.5);
+      for (const row of level.weights) {
+        for (const weight of row) expect(weight).toBe(0.5);
+      }
+    }
+  });
+
+  it('mutates to the same network from the same seed', () => {
+    const base = new NeuralNetwork([4, 6, 3], mulberry32(1));
+    const a = NeuralNetwork.clone(base);
+    const b = NeuralNetwork.clone(base);
+    NeuralNetwork.mutate(a, 0.2, mulberry32(5));
+    NeuralNetwork.mutate(b, 0.2, mulberry32(5));
+    expect(json(a)).toBe(json(b));
+    expect(json(a)).not.toBe(json(base));
+  });
+
+  it('mutate moves each value toward 2r - 1 by the amount', () => {
+    const nn = makeKnownNetwork([1, 1], [[[0.2]]], [[-0.4]]);
+    NeuralNetwork.mutate(nn, 0.5, () => 1);
+    // target is 2 * 1 - 1 = 1; halfway from the old value
+    expect(nn.levels[0].biases[0]).toBeCloseTo(0.3, 10);
+    expect(nn.levels[0].weights[0][0]).toBeCloseTo(0.6, 10);
+  });
+
+  it('crossover takes every gene from the first parent when r < 0.5', () => {
+    const p1 = new NeuralNetwork([3, 4, 2], mulberry32(1));
+    const p2 = new NeuralNetwork([3, 4, 2], mulberry32(2));
+    expect(json(NeuralNetwork.crossover(p1, p2, () => 0.49))).toBe(json(p1));
+    expect(json(NeuralNetwork.crossover(p1, p2, () => 0.5))).toBe(json(p2));
+  });
+
+  it('crossover mixes the parents the same way for the same seed', () => {
+    const p1 = new NeuralNetwork([3, 4, 2], mulberry32(1));
+    const p2 = new NeuralNetwork([3, 4, 2], mulberry32(2));
+    const a = NeuralNetwork.crossover(p1, p2, mulberry32(9));
+    const b = NeuralNetwork.crossover(p1, p2, mulberry32(9));
+    expect(json(a)).toBe(json(b));
+    // Every gene comes from one of the two parents.
+    a.levels.forEach((level, li) => {
+      level.biases.forEach((bias, j) => {
+        expect([p1.levels[li].biases[j], p2.levels[li].biases[j]]).toContain(
+          bias,
+        );
+      });
+    });
+    expect(json(a)).not.toBe(json(p1));
+    expect(json(a)).not.toBe(json(p2));
+  });
+
+  it('mutateFromPool gives the same child for the same seed', () => {
+    const pool = [1, 2, 3].map(
+      (s) => new NeuralNetwork([3, 4, 2], mulberry32(s)),
+    );
+    const before = pool.map(json);
+    const a = NeuralNetwork.mutateFromPool(pool, 0.1, mulberry32(11));
+    const b = NeuralNetwork.mutateFromPool(pool, 0.1, mulberry32(11));
+    expect(json(a)).toBe(json(b));
+    expect(json(a)).not.toBe(
+      json(NeuralNetwork.mutateFromPool(pool, 0.1, mulberry32(12))),
+    );
+    expect(pool.map(json)).toEqual(before);
   });
 });

@@ -173,6 +173,15 @@ export class WorldGenerator {
     drainGenerator(wgGenerateRoadsGen(world));
   }
 
+  /**
+   * {@link generateRoads} as a generator yielding a `[0, 1]` progress
+   * fraction, for a caller that time-slices it (`World.loadGen`). Draining it
+   * is exactly `generateRoads`.
+   */
+  static generateRoadsGen(world: WorldGeneratable): Generator<number, void> {
+    return wgGenerateRoadsGen(world);
+  }
+
   /** Expensive building placement (O(n²) footprint collision filter). Skipped
    * for OSM worlds so imported real footprints are never overwritten. */
   static generateBuildings(world: WorldGeneratable): void {

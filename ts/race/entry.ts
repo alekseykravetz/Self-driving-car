@@ -57,6 +57,10 @@ void bootPage(async () => {
   statistics.style.width = `${rightPanelWidth}px`;
   statistics.style.height = `${window.innerHeight - 60 - rightPanelWidth}px`;
 
+  // Build the selected world in time slices first, so a city-sized world
+  // shows a progress bar instead of freezing the page.
+  await host.prebuildActiveWorld();
+
   const sim = new RaceSimulator(
     gameCanvas,
     networkCanvas,

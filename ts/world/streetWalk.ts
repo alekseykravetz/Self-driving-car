@@ -87,7 +87,10 @@ export function buildConnectedComponents(segments: Segment[]): Segment[][] {
  * `seg` referencing the original segment for its angle metadata.
  *
  * Endpoint lookups are O(1) via an index/degree map (identical output to the
- * previous O(component²) `includes` scan).
+ * previous O(component²) `includes` scan), and each new chain's start comes
+ * from a cursor rather than a rescan of the unvisited set — on a meshed street
+ * network (a city's one-way grid is one component with thousands of chains)
+ * that rescan was quadratic and froze the first draw for seconds.
  */
 export function orderSegmentWalk(component: Segment[]): WalkPiece[] {
   const unvisited = new Set(component);
@@ -103,24 +106,32 @@ export function orderSegmentWalk(component: Segment[]): WalkPiece[] {
   const isFreeEndpoint = (p: Point): boolean =>
     (degree.get(endpointKey(p)) ?? 0) === 1;
 
+  // A chain starts at the first unvisited segment (in component order) that
+  // has a free endpoint, else at the first unvisited segment. `degree` never
+  // changes and a visited segment stays visited, so both "first unvisited"
+  // searches only ever move forward: two cursors, O(n) over the whole walk.
+  const freeStarts = component.filter(
+    (seg) => isFreeEndpoint(seg.p1) || isFreeEndpoint(seg.p2),
+  );
+  let freeCursor = 0;
+  let anyCursor = 0;
+
   const walk: WalkPiece[] = [];
   while (unvisited.size > 0) {
-    let startSeg: Segment | undefined;
-    let startFrom: Point | undefined;
-    for (const seg of unvisited) {
-      if (isFreeEndpoint(seg.p1)) {
-        startSeg = seg;
-        startFrom = seg.p1;
-        break;
-      }
-      if (isFreeEndpoint(seg.p2)) {
-        startSeg = seg;
-        startFrom = seg.p2;
-        break;
-      }
+    let startSeg: Segment;
+    let startFrom: Point;
+    while (
+      freeCursor < freeStarts.length &&
+      !unvisited.has(freeStarts[freeCursor])
+    ) {
+      freeCursor++;
     }
-    if (!startSeg || !startFrom) {
-      startSeg = unvisited.values().next().value!;
+    if (freeCursor < freeStarts.length) {
+      startSeg = freeStarts[freeCursor];
+      startFrom = isFreeEndpoint(startSeg.p1) ? startSeg.p1 : startSeg.p2;
+    } else {
+      while (!unvisited.has(component[anyCursor])) anyCursor++;
+      startSeg = component[anyCursor];
       startFrom = startSeg.p1;
     }
     unvisited.delete(startSeg);

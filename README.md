@@ -90,6 +90,7 @@ Open [http://localhost:9090](http://localhost:9090) in your browser to see the l
 | -------------------- | ----------------------------- | ------------------------------------------------------------------------ |
 | **Simple Road**      | `/html/simulator?mode=simple` | 3-lane straight road with random traffic — ideal for initial training    |
 | **Simulator**        | `/html/simulator`             | Full world simulation with custom maps, corridors, and advanced training |
+| **Repeatable run**   | `/html/simulator?seed=42`     | Same seed, same first brains, mutations and simple-road traffic          |
 | **Live Traffic Jam** | `/html/traffic`               | Click a loaded world to spawn self-driving cars and watch traffic emerge |
 | **Race**             | `/html/race`                  | Competitive racing with keyboard controls vs AI                          |
 | **Race (Camera)**    | `/html/race?mode=camera`      | Race controlled via webcam marker detection                              |

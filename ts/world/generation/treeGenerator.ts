@@ -77,8 +77,9 @@ export function* wgGenerateTreesGen(
   // instead of scanning every previously placed tree.
   const treeGrid = new OwnerGrid(Math.max(world.treeSize, 1));
 
-  // Reproducible prototype set + a seeded RNG so instance variants/scales/types
-  // are deterministic for a given world seed.
+  // Reproducible prototype set + one seeded stream for the candidate positions
+  // AND the instance variants/scales/types, so the same roads, buildings and
+  // seed always give the same trees (and the sync and async paths agree).
   const prototypes = world.treePrototypes;
   const rand = mulberry32((world.treeSeed ^ 0x9e3779b9) >>> 0);
 
@@ -86,10 +87,7 @@ export function* wgGenerateTreesGen(
   let tryCount = 0;
   let iterations = 0;
   while (tryCount < 100) {
-    const p = new Point(
-      lerp(left, right, Math.random()),
-      lerp(bottom, top, Math.random()),
-    );
+    const p = new Point(lerp(left, right, rand()), lerp(bottom, top, rand()));
 
     // Only polygons with an edge within treeSize*2 of the candidate can affect
     // any of the checks below (inside/near/close), so gather them once.

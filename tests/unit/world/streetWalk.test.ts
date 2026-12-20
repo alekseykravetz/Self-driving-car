@@ -180,3 +180,132 @@ describe('orderSegmentWalk', () => {
     expect(walk[2].end).toBe(p4);
   });
 });
+
+/**
+ * The walk's definition, written the slow way: a new chain starts at the first
+ * unvisited segment (in component order) with a free endpoint, else at the
+ * first unvisited segment. `orderSegmentWalk` must give exactly this — it only
+ * finds those starts without rescanning.
+ */
+function referenceWalk(
+  component: Segment[],
+): ReturnType<typeof orderSegmentWalk> {
+  const unvisited = [...component];
+  const degree = (p: Point): number =>
+    component.filter((s) => s.p1.equals(p)).length +
+    component.filter((s) => s.p2.equals(p)).length;
+  const walk: ReturnType<typeof orderSegmentWalk> = [];
+  const take = (seg: Segment, from: Point): Point => {
+    unvisited.splice(unvisited.indexOf(seg), 1);
+    const end = seg.p1.equals(from) ? seg.p2 : seg.p1;
+    walk.push({ seg, start: from, end, length: seg.length() });
+    return end;
+  };
+  while (unvisited.length > 0) {
+    let startSeg = unvisited.find(
+      (s) => degree(s.p1) === 1 || degree(s.p2) === 1,
+    );
+    let startFrom: Point;
+    if (startSeg) {
+      startFrom = degree(startSeg.p1) === 1 ? startSeg.p1 : startSeg.p2;
+    } else {
+      startSeg = unvisited[0];
+      startFrom = startSeg.p1;
+    }
+    let end = take(startSeg, startFrom);
+    for (;;) {
+      const here = end;
+      const next = component.find(
+        (s) =>
+          unvisited.includes(s) && (s.p1.equals(here) || s.p2.equals(here)),
+      );
+      if (!next) break;
+      end = take(next, next.p1.equals(here) ? next.p1 : next.p2);
+    }
+  }
+  return walk;
+}
+
+/** Seeded PRNG so the random street networks are the same on every run. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * A k×k street mesh with some links removed, random segment direction and a
+ * shuffled segment order: dead ends, loops and branches all occur.
+ */
+function randomMesh(k: number, seed: number): Segment[] {
+  const rand = seeded(seed);
+  const at = (row: number, col: number): Point =>
+    new Point(col * 100, row * 100);
+  const segments: Segment[] = [];
+  const link = (a: Point, b: Point): void => {
+    if (rand() < 0.25) return;
+    segments.push(rand() < 0.5 ? new Segment(a, b) : new Segment(b, a));
+  };
+  for (let row = 0; row < k; row++) {
+    for (let col = 0; col < k; col++) {
+      if (col + 1 < k) link(at(row, col), at(row, col + 1));
+      if (row + 1 < k) link(at(row, col), at(row + 1, col));
+    }
+  }
+  for (let i = segments.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [segments[i], segments[j]] = [segments[j], segments[i]];
+  }
+  return segments;
+}
+
+describe('orderSegmentWalk on a meshed street network', () => {
+  it('matches the slow reference on seeded random meshes', () => {
+    let chains = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      for (const component of buildConnectedComponents(randomMesh(7, seed))) {
+        const walk = orderSegmentWalk(component);
+        const expected = referenceWalk(component);
+        expect(walk).toHaveLength(expected.length);
+        walk.forEach((piece, i) => {
+          expect(piece.seg).toBe(expected[i].seg);
+          expect(piece.start).toBe(expected[i].start);
+          expect(piece.end).toBe(expected[i].end);
+          expect(piece.length).toBe(expected[i].length);
+          if (i > 0 && !piece.start.equals(walk[i - 1].end)) chains++;
+        });
+      }
+    }
+    // The meshes really branch: most walks restart many times.
+    expect(chains).toBeGreaterThan(100);
+  });
+
+  it('matches the reference on a full grid, which has no free endpoint', () => {
+    const full: Segment[] = [];
+    for (let row = 0; row < 6; row++) {
+      for (let col = 0; col < 6; col++) {
+        const here = new Point(col * 100, row * 100);
+        if (col + 1 < 6)
+          full.push(new Segment(here, new Point(col * 100 + 100, row * 100)));
+        if (row + 1 < 6)
+          full.push(new Segment(here, new Point(col * 100, row * 100 + 100)));
+      }
+    }
+    const walk = orderSegmentWalk(full);
+    const expected = referenceWalk(full);
+    expect(walk.map((p) => p.seg)).toEqual(expected.map((p) => p.seg));
+    expect(walk.map((p) => p.start)).toEqual(expected.map((p) => p.start));
+  });
+
+  it('visits every segment exactly once', () => {
+    const component = buildConnectedComponents(randomMesh(12, 7))[0];
+    const walk = orderSegmentWalk(component);
+    expect(new Set(walk.map((p) => p.seg)).size).toBe(component.length);
+    expect(walk).toHaveLength(component.length);
+  });
+});

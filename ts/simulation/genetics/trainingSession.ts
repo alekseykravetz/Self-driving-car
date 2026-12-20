@@ -1,4 +1,5 @@
 import type { Car, CarInfo } from '../../car/car.js';
+import type { RandomSource } from '../../math/utils.js';
 import {
   applyPoolToCars,
   createCarsForTraining,
@@ -42,6 +43,11 @@ export interface TrainingSessionOptions {
   onCarsCreated?: (cars: Car[]) => void;
   settings: TrainingSettings;
   carConfig: CarInfo;
+  /**
+   * Source of the run's randomness: initial brains, crossover and mutation.
+   * Default `Math.random`; a seeded stream makes the generations repeatable.
+   */
+  rng?: RandomSource;
 }
 
 /** One row of the pool table: plain data, no `Car`. */
@@ -86,6 +92,7 @@ export class TrainingSession {
   #onCarsCreated: (cars: Car[]) => void;
 
   #settings: TrainingSettings;
+  #rng: RandomSource | undefined;
   #carConfig: CarInfo;
 
   #iteration = 0;
@@ -108,6 +115,7 @@ export class TrainingSession {
     this.#onCarsCreated = options.onCarsCreated ?? (() => {});
     this.#settings = { ...options.settings };
     this.#carConfig = options.carConfig;
+    this.#rng = options.rng;
   }
 
   // ── State (read-only from outside) ───────────────────
@@ -193,8 +201,9 @@ export class TrainingSession {
       'AI',
       config,
       start,
+      this.#rng,
     );
-    const keysCar = createCarsForTraining(1, 'KEYS', config, start);
+    const keysCar = createCarsForTraining(1, 'KEYS', config, start, this.#rng);
     this.#cars = [...keysCar, ...aiCars];
     this.#bestCar = this.#cars[0];
     this.#bestPool = [];
@@ -202,7 +211,12 @@ export class TrainingSession {
     // Apply pool brains (from current generation or loaded from storage)
     const effectivePool =
       pool.length > 0 ? pool : loadPoolFromStorage(this.#carConfig);
-    applyPoolToCars(this.#cars, effectivePool, settings.mutationRate);
+    applyPoolToCars(
+      this.#cars,
+      effectivePool,
+      settings.mutationRate,
+      this.#rng,
+    );
 
     // Track cars that inherited prev pool brains (first N AI cars)
     const poolCount = effectivePool.length;

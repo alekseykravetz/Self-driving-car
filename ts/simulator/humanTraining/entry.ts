@@ -12,6 +12,11 @@ void bootPage(async () => {
   // The manifest, the cars and the body of the selected world.
   await StoreManager.initWithActiveWorld();
   const host = new SimulatorPageHost();
+  // World mode opens the selected world: build it in time slices first, so a
+  // city-sized world shows a progress bar instead of freezing the page.
+  if (new URLSearchParams(window.location.search).get('mode') !== 'simple') {
+    await host.prebuildActiveWorld();
+  }
   const sim = new HumanBackpropSimulator(
     host.gameCanvas,
     host.networkCanvas,

@@ -14,13 +14,13 @@ export default defineConfig({
       // `include`, untested files are silently left out of the percentage.
       include: ['ts/**/*.ts'],
       exclude: ['ts/**/*.d.ts'],
-      // Floors, re-measured on 2026-12-20 over ALL of ts/ (71.0 / 61.4 /
-      // 70.4 / 71.5). Raise them when coverage rises; never lower them.
+      // Floors, re-measured on 2026-12-20 over ALL of ts/ (72.2 / 62.5 /
+      // 72.3 / 72.7). Raise them when coverage rises; never lower them.
       thresholds: {
-        statements: 70,
-        branches: 60,
-        functions: 69,
-        lines: 70,
+        statements: 71,
+        branches: 61,
+        functions: 71,
+        lines: 71,
       },
     },
   },

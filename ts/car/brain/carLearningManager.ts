@@ -1,3 +1,4 @@
+import type { RandomSource } from '../../math/utils.js';
 import { CarBrainAdapter, type Brain } from './carBrainAdapter.js';
 
 export interface ControlSnapshot {
@@ -37,6 +38,13 @@ export class CarLearningManager {
     reverse: false,
   };
   #brainChangedThisFrame: boolean = false;
+
+  /** Replay sampling and input noise draw from this (default `Math.random`). */
+  #rng: RandomSource;
+
+  constructor(rng: RandomSource = Math.random) {
+    this.#rng = rng;
+  }
 
   #replayBuffer: ReplayEntry[] = [];
   #replayBufferMaxSize: number = 4096;
@@ -166,8 +174,8 @@ export class CarLearningManager {
     if (sigma <= 0) return inputs;
     const out = new Array<number>(inputs.length);
     for (let i = 0; i < inputs.length; i++) {
-      const u1 = Math.random() || 1e-9;
-      const u2 = Math.random();
+      const u1 = this.#rng() || 1e-9;
+      const u2 = this.#rng();
       const g = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
       out[i] = inputs[i] + g * sigma;
     }
@@ -207,7 +215,7 @@ export class CarLearningManager {
 
     for (let i = 0; i < halfBatch && turnIdx.length > 0; i++) {
       selected.push(
-        turnIdx.splice(Math.floor(Math.random() * turnIdx.length), 1)[0],
+        turnIdx.splice(Math.floor(this.#rng() * turnIdx.length), 1)[0],
       );
     }
     for (
@@ -216,19 +224,16 @@ export class CarLearningManager {
       i++
     ) {
       selected.push(
-        straightIdx.splice(
-          Math.floor(Math.random() * straightIdx.length),
-          1,
-        )[0],
+        straightIdx.splice(Math.floor(this.#rng() * straightIdx.length), 1)[0],
       );
     }
     while (selected.length < this.#batchSize) {
-      const idx = Math.floor(Math.random() * bufferLen);
+      const idx = Math.floor(this.#rng() * bufferLen);
       if (!selected.includes(idx)) selected.push(idx);
     }
 
     for (let i = selected.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(this.#rng() * (i + 1));
       const tmp = selected[i];
       selected[i] = selected[j];
       selected[j] = tmp;

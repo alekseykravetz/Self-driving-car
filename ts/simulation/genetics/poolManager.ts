@@ -1,5 +1,6 @@
 import { Car } from '../../car/car.js';
 import type { CarInfo } from '../../car/car.js';
+import type { RandomSource } from '../../math/utils.js';
 import { NeuralNetwork } from '../../neural-network/network.js';
 
 export function createCarsForTraining(
@@ -7,6 +8,7 @@ export function createCarsForTraining(
   type: string,
   config: CarInfo,
   startInfo: { x: number; y: number; angle: number },
+  rng?: RandomSource,
 ): Car[] {
   const cars: Car[] = [];
   const color = type === 'AI' ? 'blue' : 'red';
@@ -25,6 +27,7 @@ export function createCarsForTraining(
       hiddenLayers: config.hiddenLayers,
       physicsModel: config.physicsModel,
       sensor: config.sensor,
+      rng,
     });
     car.name = type === 'KEYS' ? 'K' : String(i);
     cars.push(car);
@@ -59,6 +62,7 @@ export function applyPoolToCars(
   cars: Car[],
   pool: CarInfo[],
   mutationRate: number,
+  rng?: RandomSource,
 ): void {
   if (pool.length === 0) return;
   const brains = pool.filter((c) => c.brain).map((c) => c.brain!);
@@ -75,6 +79,7 @@ export function applyPoolToCars(
         const mutated = NeuralNetwork.mutateFromPool(
           brains as NeuralNetwork[],
           mutationRate,
+          rng,
         );
         if (brainsCompatible(mutated, cars[i].brain)) {
           cars[i].brain = mutated;

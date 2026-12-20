@@ -224,6 +224,47 @@ describe('WorldGenerator', () => {
     expect(centers()).toBe(centers());
   });
 
+  /** Every tree as `x,y,prototype,type,scale` — position AND variant. */
+  const treeList = (world: WorldGeneratable): string[] =>
+    world.trees.map((t) => JSON.stringify(t.toInstance()));
+
+  function plantedGrid(seed?: number): WorldGeneratable {
+    const world = createStreetGrid();
+    if (seed !== undefined) world.treeSeed = seed;
+    WorldGenerator.generateRoads(world);
+    WorldGenerator.generateBuildings(world);
+    WorldGenerator.generateTrees(world);
+    return world;
+  }
+
+  it('generateTrees is deterministic: same roads and seed, same trees', () => {
+    const first = treeList(plantedGrid());
+    expect(first.length).toBeGreaterThan(0);
+    expect(treeList(plantedGrid())).toEqual(first);
+  });
+
+  it('generateTrees gives the same trees when run again on one world', () => {
+    const world = plantedGrid();
+    const first = treeList(world);
+    WorldGenerator.generateTrees(world);
+    expect(treeList(world)).toEqual(first);
+  });
+
+  it('generateTrees places trees elsewhere for another seed', () => {
+    const centres = (world: WorldGeneratable): string[] =>
+      world.trees.map((t) => `${t.center.x},${t.center.y}`);
+    expect(centres(plantedGrid(1))).not.toEqual(centres(plantedGrid(2)));
+  });
+
+  it('generateAsync plants the same trees as the sync generator', async () => {
+    const sync = createStreetGrid();
+    WorldGenerator.generate(sync);
+    const sliced = createStreetGrid();
+    await WorldGenerator.generateAsync(sliced);
+    expect(treeList(sync).length).toBeGreaterThan(0);
+    expect(treeList(sliced)).toEqual(treeList(sync));
+  });
+
   it('generate trees creates tree instances', () => {
     const world = createWorldWithRoad();
 

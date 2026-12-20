@@ -55,6 +55,8 @@ export class RaceSimulator extends SimulatorShell {
     controls: CarControls | null = null,
   ) {
     super(gameCanvas, networkCanvas, miniMapCanvas, cameraCanvas, host);
+    // A human races here: one simulated second is one real second.
+    this.useRealTimePacing();
 
     // Scroll-to-zoom the mini-map (the main viewport already zooms on wheel).
     wireMiniMapWheelZoom(this.miniMapCanvas, () => this.miniMap);
@@ -65,7 +67,9 @@ export class RaceSimulator extends SimulatorShell {
     this.racePanel.configureToolbar({
       carMode: 'multi',
       onWorldSelected: (entry) =>
-        this.#initializeRace((entry?.data as World) ?? null),
+        this.switchWorld((entry?.data as World) ?? null, (world) =>
+          this.#initializeRace(world),
+        ),
       onViewportModeChange: (mode) => this.viewport?.setMode(mode),
     });
     this.racePanel.createPanel(() => this.#initializeRace(this.#world));

@@ -229,6 +229,11 @@ viewport offset) happens in `update()`, called every frame. Rendering (world
 draw, camera render, mini-map) happens in `draw(_time)`, called once per
 `renderInterval` frames (default: every frame).
 
+The race runs in real time: the constructor calls `useRealTimePacing()`, so
+the simulation takes 60 steps per second on any display (a 144 Hz monitor no
+longer makes every car 2.4× faster), and the elapsed-time clock counts real
+seconds. See "Animation loop contract" in [Simulators.md](Simulators.md).
+
 ```typescript
 protected update(): void {
   // 1. Car physics — update all cars against road borders

@@ -22,6 +22,8 @@ import {
   getIntersectionOffset,
   lerp,
   mulberry32,
+  parseSeed,
+  type RandomSource,
   lerp2D,
   invLerp,
   rotate,
@@ -383,5 +385,48 @@ describe('mulberry32', () => {
     const rng1 = mulberry32(1);
     const rng2 = mulberry32(2);
     expect(rng1()).not.toBe(rng2());
+  });
+});
+
+describe('parseSeed', () => {
+  it('reads a whole number', () => {
+    expect(parseSeed('42')).toBe(42);
+    expect(parseSeed(' 7 ')).toBe(7);
+    expect(parseSeed('0')).toBe(0);
+  });
+
+  it('keeps a seed as an unsigned 32-bit value', () => {
+    expect(parseSeed('-1')).toBe(4294967295);
+    expect(parseSeed('4294967296')).toBe(0);
+  });
+
+  it('returns null when there is no usable seed', () => {
+    expect(parseSeed(null)).toBeNull();
+    expect(parseSeed(undefined)).toBeNull();
+    expect(parseSeed('')).toBeNull();
+    expect(parseSeed('abc')).toBeNull();
+    expect(parseSeed('1.5')).toBeNull();
+    expect(parseSeed('12px')).toBeNull();
+  });
+});
+
+describe('mulberry32 as a RandomSource', () => {
+  it('repeats the same stream for the same seed', () => {
+    const a: RandomSource = mulberry32(99);
+    const b: RandomSource = mulberry32(99);
+    const drawsA = Array.from({ length: 50 }, () => a());
+    expect(drawsA).toEqual(Array.from({ length: 50 }, () => b()));
+    for (const v of drawsA) {
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(1);
+    }
+  });
+
+  it('gives a different stream for a different seed', () => {
+    const a = mulberry32(1);
+    const b = mulberry32(2);
+    expect(Array.from({ length: 5 }, () => a())).not.toEqual(
+      Array.from({ length: 5 }, () => b()),
+    );
   });
 });

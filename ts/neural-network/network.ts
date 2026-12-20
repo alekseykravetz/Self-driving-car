@@ -1,14 +1,15 @@
-import { lerp } from '../math/utils.js';
+import { lerp, type RandomSource } from '../math/utils.js';
 
 export class NeuralNetwork {
   public levels: Level[];
 
-  constructor(neuronCounts: number[]) {
+  /** `rng` supplies the initial weights and biases (default `Math.random`). */
+  constructor(neuronCounts: number[], rng: RandomSource = Math.random) {
     this.levels = [];
     // Create levels based on neuron counts
     // Each level connects neuronCounts[i] inputs to neuronCounts[i+1] outputs
     for (let i: number = 0; i < neuronCounts.length - 1; i++) {
-      this.levels.push(new Level(neuronCounts[i], neuronCounts[i + 1]));
+      this.levels.push(new Level(neuronCounts[i], neuronCounts[i + 1], rng));
     }
   }
 
@@ -25,14 +26,18 @@ export class NeuralNetwork {
   }
 
   // Static method to mutate the network's weights and biases
-  static mutate(network: NeuralNetwork, amount: number = 1): void {
+  static mutate(
+    network: NeuralNetwork,
+    amount: number = 1,
+    rng: RandomSource = Math.random,
+  ): void {
     // Iterate through each level in the network
     network.levels.forEach((level: Level) => {
       // Mutate biases
       for (let i: number = 0; i < level.biases.length; i++) {
         level.biases[i] = lerp(
           level.biases[i],
-          Math.random() * 2 - 1, // Target random value between -1 and 1
+          rng() * 2 - 1, // Target random value between -1 and 1
           amount, // Degree of mutation
         );
       }
@@ -41,7 +46,7 @@ export class NeuralNetwork {
         for (let j: number = 0; j < level.weights[i].length; j++) {
           level.weights[i][j] = lerp(
             level.weights[i][j],
-            Math.random() * 2 - 1, // Target random value between -1 and 1
+            rng() * 2 - 1, // Target random value between -1 and 1
             amount, // Degree of mutation
           );
         }
@@ -56,6 +61,7 @@ export class NeuralNetwork {
   static crossover(
     network1: NeuralNetwork,
     network2: NeuralNetwork,
+    rng: RandomSource = Math.random,
   ): NeuralNetwork {
     const architecture = [
       network1.levels[0].inputs.length,
@@ -70,14 +76,14 @@ export class NeuralNetwork {
       // Crossover biases
       for (let j = 0; j < childLevel.biases.length; j++) {
         childLevel.biases[j] =
-          Math.random() < 0.5 ? level1.biases[j] : level2.biases[j];
+          rng() < 0.5 ? level1.biases[j] : level2.biases[j];
       }
 
       // Crossover weights
       for (let j = 0; j < childLevel.weights.length; j++) {
         for (let k = 0; k < childLevel.weights[j].length; k++) {
           childLevel.weights[j][k] =
-            Math.random() < 0.5 ? level1.weights[j][k] : level2.weights[j][k];
+            rng() < 0.5 ? level1.weights[j][k] : level2.weights[j][k];
         }
       }
     }
@@ -274,16 +280,17 @@ export class NeuralNetwork {
   static mutateFromPool(
     networks: NeuralNetwork[],
     amount: number = 0.1,
+    rng: RandomSource = Math.random,
   ): NeuralNetwork {
     const parent1 = NeuralNetwork.clone(
-      networks[Math.floor(Math.random() * networks.length)],
+      networks[Math.floor(rng() * networks.length)],
     );
     const parent2 = NeuralNetwork.clone(
-      networks[Math.floor(Math.random() * networks.length)],
+      networks[Math.floor(rng() * networks.length)],
     );
 
-    const child = NeuralNetwork.crossover(parent1, parent2);
-    NeuralNetwork.mutate(child, amount);
+    const child = NeuralNetwork.crossover(parent1, parent2, rng);
+    NeuralNetwork.mutate(child, amount, rng);
 
     return child;
   }
@@ -295,7 +302,11 @@ export class Level {
   public biases: number[];
   public weights: number[][];
 
-  constructor(inputCount: number, outputCount: number) {
+  constructor(
+    inputCount: number,
+    outputCount: number,
+    rng: RandomSource = Math.random,
+  ) {
     this.inputs = new Array(inputCount);
     this.outputs = new Array(outputCount);
     this.biases = new Array(outputCount);
@@ -305,19 +316,19 @@ export class Level {
       this.weights[i] = new Array(outputCount);
     }
 
-    Level.#randomize(this);
+    Level.#randomize(this, rng);
   }
 
-  static #randomize(level: Level): void {
+  static #randomize(level: Level, rng: RandomSource): void {
     // Initialize weights with random values between -1 and 1
     for (let i: number = 0; i < level.inputs.length; i++) {
       for (let j: number = 0; j < level.outputs.length; j++) {
-        level.weights[i][j] = Math.random() * 2 - 1;
+        level.weights[i][j] = rng() * 2 - 1;
       }
     }
     // Initialize biases with random values between -1 and 1
     for (let i: number = 0; i < level.biases.length; i++) {
-      level.biases[i] = Math.random() * 2 - 1;
+      level.biases[i] = rng() * 2 - 1;
     }
   }
 

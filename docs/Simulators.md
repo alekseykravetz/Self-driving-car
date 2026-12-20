@@ -85,6 +85,30 @@ Pacing state lives in the shell's `loopState` (a plain `LoopState`: `paused`,
 only shows that state and reports clicks back, so a page without the toolbar
 (the race page) runs the same loop.
 
+**Real-time pacing (opt-in).** By default the loop steps the simulation once
+per animation frame, so a 144 Hz display runs the world 2.4× as fast as a
+60 Hz one. That is fine for training (faster is better) and wrong where a
+person drives. `RaceSimulator` and `HumanBackpropSimulator` call the shell's
+`useRealTimePacing()`, which is `loop.setStepRate(SIMULATION_FPS)`: the loop
+then owes `elapsed / (1000 / 60)` steps per frame. A frame that owes none is
+skipped whole (no step, no draw); a frame after a hitch runs at most
+`MAX_CATCH_UP_STEPS` (3) and drops the rest, so a background tab does not
+fast-forward. A frame within 10 % of one step counts as exactly one, so a
+60 Hz display steps once per frame as before. `elapsedFrames` counts steps,
+so the race clock is real seconds on any display.
+
+**Repeatable runs.** `html/simulator.html?seed=<n>` (an unsigned integer)
+builds one `mulberry32(n)` stream and hands it to the `TrainingSession` (first
+brains, crossover, mutation) and, in simple mode, to the traffic rows. Without
+the parameter everything uses `Math.random` as before. The stream is consumed
+in simulation order, so two runs agree only while their inputs agree (same
+world, cars, settings, and no keyboard car).
+
+**Opening a world.** Each simulator entry awaits `host.prebuildActiveWorld()`
+before constructing its simulator, and a world picked from the toolbar goes
+through `switchWorld(raw, apply)`; both build the world in time slices behind
+`<generation-progress>` (see [Performance.md](Performance.md)).
+
 **Errors are contained.** If `update()` or `draw()` throws, the loop stops, no
 further frame is scheduled, and the page shows a banner
 ("The simulator stopped on an error", via `showPageError`) instead of a
@@ -1619,7 +1643,7 @@ drawn before the sprite image has loaded) fall back to the plain car image.
 
 Pure functions for car population management:
 
-### `createCarsForTraining(count, type, config, startInfo): Car[]`
+### `createCarsForTraining(count, type, config, startInfo, rng?): Car[]`
 
 Creates N identical cars at the start position with given physics/sensor config. All cars start with randomly initialized brains.
 
@@ -1629,7 +1653,7 @@ Checks that two networks have identical topology (same number of levels; same
 input and output size at each level). Used as a guard in `applyPoolToCars` before
 any brain assignment.
 
-### `applyPoolToCars(cars, pool, mutationRate): void`
+### `applyPoolToCars(cars, pool, mutationRate, rng?): void`
 
 Applies saved brains to the car population. Before each assignment, topology
 compatibility is checked — if the stored brain does not match the freshly-created

@@ -73,6 +73,10 @@ refreshed continuously while expensive placement runs only on demand:
 - `generateBuildings(world)` — **expensive**: O(n²) footprint collision filter.
 - `generateTrees(world)` — **expensive**: rejection sampling; ensures the tree
   prototype set exists, then assigns each instance a prototype/type/scale.
+  Candidate positions and variants both come from one stream seeded by
+  `world.treeSeed`, so the same roads, buildings and seed always give the same
+  trees (regenerating an unchanged world no longer reshuffles them). Saved
+  files store the tree instances, so existing worlds load unchanged.
 - `reanchorMarkings(world)` — re-anchors markings to the (possibly edited) graph.
 - `generate(world, opts?)` — convenience that runs a chosen subset of stages
   (`{ roads?, buildings?, trees? }`, all default `true`) + `reanchorMarkings`.

@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { CarLearningManager } from '../../../ts/car/brain/carLearningManager.js';
 import { NeuralNetwork } from '../../../ts/neural-network/network.js';
 import { makeKnownNetwork } from '../../helpers/makeKnownNetwork.js';
+import { mulberry32 } from '../../../ts/math/utils.js';
 
 function makeBrain(): NeuralNetwork {
   // 6 inputs -> 4 outputs, weights all zero, biases near the decision boundary
@@ -191,5 +192,31 @@ describe('CarLearningManager', () => {
         true,
       );
     });
+  });
+});
+
+describe('CarLearningManager with an injected random source', () => {
+  /** Fill the replay buffer past one batch, then return the trained brain. */
+  function train(seed: number): string {
+    const manager = new CarLearningManager(mulberry32(seed));
+    const brain = makeBrain();
+    for (let i = 0; i < 40; i++) {
+      manager.resetFrame();
+      manager.learn({
+        brain,
+        // Vary the inputs so every frame is novel and gets stored.
+        inputs: INPUTS.map((v, k) => v + ((i * (k + 1)) % 7) * 0.05),
+        controls: i % 3 === 0 ? leftControls() : forwardControls(),
+      });
+    }
+    return JSON.stringify(brain.levels.map((l) => [l.biases, l.weights]));
+  }
+
+  it('trains to the same brain for the same seed', () => {
+    expect(train(4)).toBe(train(4));
+  });
+
+  it('samples differently for a different seed', () => {
+    expect(train(4)).not.toBe(train(5));
   });
 });
