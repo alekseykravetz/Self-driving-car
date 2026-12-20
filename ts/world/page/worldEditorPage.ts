@@ -14,6 +14,7 @@ import {
   type WorldEditorPersistence,
   type WorldLayerVisibility,
 } from '../types.js';
+import type { VisibleWorldRect } from '../../math/primitives/rect.js';
 import type { World } from '../world.js';
 import { loadWorldOrEmpty } from '../loader/loadWorld.js';
 import { WorldGenerator } from '../generation/worldGenerator.js';
@@ -55,7 +56,8 @@ import { showPageError } from '../../ui/atoms/pageError.js';
 export interface Editor {
   enable(): void;
   disable(): void;
-  display(): void;
+  /** `visible` is the frame's visible rectangle, for a tool that culls. */
+  display(visible?: VisibleWorldRect): void;
   dispose?(): void; // Optional dispose method (GraphEditor has it)
 }
 
@@ -616,11 +618,15 @@ export class WorldEditor {
     // Get the current viewpoint based on viewport offset
     const viewPoint = scale(this.#viewport.getOffset(), -1);
 
+    // The one visible rectangle of this frame: the world and the editor
+    // overlays are culled by it.
+    const visible = this.#viewport.getVisibleBounds();
+
     // Draw the world with the current per-layer visibility mask.
     this.#world.draw(this.#ctx, {
       viewPoint,
       layers: this.#layerVisibility,
-      screenBounds: this.#viewport.getVisibleBounds(),
+      screenBounds: visible,
       renderRadius: this.#viewport.getRenderRadius(),
     });
 
@@ -631,7 +637,7 @@ export class WorldEditor {
     this.#ctx.globalAlpha =
       this.#mode === 'graph' ? 0.5 : this.#mode === 'inspect' ? 0.06 : 0.2;
     for (const editor of Object.values(this.#editors ?? {})) {
-      editor.display();
+      editor.display(visible);
     }
     this.#ctx.globalAlpha = 1.0; // Reset alpha
 

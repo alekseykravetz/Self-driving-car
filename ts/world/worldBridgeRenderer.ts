@@ -18,7 +18,7 @@ export class WorldBridgeRenderer {
    */
   drawShadows(
     ctx: CanvasRenderingContext2D,
-    envelopes: Envelope[],
+    envelopes: readonly Envelope[],
     screenBounds?: VisibleWorldRect,
   ): void {
     const SHADOW_DX = 4;
@@ -58,7 +58,7 @@ export class WorldBridgeRenderer {
    */
   drawDetails(
     ctx: CanvasRenderingContext2D,
-    envelopes: Envelope[],
+    envelopes: readonly Envelope[],
     screenBounds?: VisibleWorldRect,
   ): void {
     const PARAPET_WIDTH = 6;

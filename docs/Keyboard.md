@@ -302,3 +302,37 @@ page.
    `TrafficSimulator`). `RaceSimulator` lacks a KeyboardManager and does not
    expose the binding. The old raw `keydown` listener in `simulatorShell.ts` was
    removed in favour of this centralised approach.
+
+---
+
+## Reference notes
+
+Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each one supports as one line; the reasoning, the names and the history are here.
+
+### Centralised keyboard manager
+
+`KeyboardManager` (`ts/input/keyboardManager.ts`) owns ALL key routing. No module registers `window` keydown/keyup directly — they call `km.setBindings()`, `km.pushBindings()`, or `km.popBindings()` instead. The manager syncs toolbar state via the `ToolbarUpdater` interface (decoupling the atom from the concrete molecule): `flash()` for momentary, `setActive()` for toggle/display. Display keys (Ctrl, arrows) have `kind: 'display'` + `keys[]`; the manager lights the indicator while the physical key is held. Toggle bindings support `latchOnly: true` for press-to-toggle (keydown calls `toggleLatch()`, keyup is a no-op); default is held/latched (keydown sets physical hold, keyup releases). `LatchedToggle` is the pure state machine in `ts/input/latchedToggle.ts`.
+
+`simulatorShell.ts` no longer registers a raw `v` key listener — the network-visualizer density toggle (`visDensity`) is a `momentary` binding in each subclass's KeyboardManager setup (`TrainingSimulator`, `HumanBackpropSimulator`, `TrafficSimulator`). `RaceSimulator` lacks a KeyboardManager and does not expose the binding.
+
+Modal dialogs (`TrainingInitModalElement`, `HumanTrainingConfigModalElement`) use `pushBindings`/`popBindings` for the Escape key: pushed when the modal opens, popped when it closes via `#start()` or `#cancel()`. The modal receives a `KeyboardManager` reference via a `setKeyboardManager()` setter.
+
+### Held/latched toggle extracted
+
+`LatchedToggle` (`ts/input/latchedToggle.ts`) replaces 4 copies of the held/latched state machine. Toggle bindings in `KeyboardManager` create a `LatchedToggle` internally; the binding's `toggle.onActivate`/`onDeactivate` fire when the effective state changes. Click-to-latch on the toolbar is wired automatically. `latchOnly` bindings call `toggleLatch()` on keydown only (no physical hold).
+
+### Editors use push/pop lifecycle
+
+`GraphEditor` and `CorridorEditor` call `km.pushBindings(bindings)` in `enable()` and `km.popBindings()` in `disable()`. World sets root bindings (Ctrl display) via `km.setBindings()` — editor shortcuts are registered only while active. No raw `window.addEventListener` for simulator shortcuts; sanctioned page-level exceptions are documented below.
+
+### Known exception — keyboard controls in `Controls`
+
+`ts/car/controls/controls.ts` retains direct `document` keydown/keyup listeners for the KEYS car's WASD/arrow controls. This is the last remaining site bypassing `KeyboardManager` — it was deferred because routing 8 keys through the manager would require either multi-key bindings (not supported by `ShortcutBinding`) or 8 separate bindings. The `Controls.frozen` flag bridges this gap for autopilot mode (the brain writes the effective controls, but the listeners still track raw human holds via `Controls.humanControls` for DAgger).
+
+- **Sanctioned global UI exception:** `ts/ui/atoms/tooltip.ts` uses a capture-phase Escape listener for global tooltip dismissal on every page, including the landing page where no `KeyboardManager` exists. It is accessibility behavior, not a simulator shortcut.
+- **Sanctioned landing-page exception:** `ts/landing/landingPreview.ts` uses a key listener to detect scroll-key input and cancel auto-slide animation. The landing page has no `KeyboardManager`, and this is not simulator shortcut routing.
+- Do not add new raw listeners; route new simulator keys through `KeyboardManager`.
+
+### `latchOnly` toggle bindings
+
+`ShortcutBinding.latchOnly?: boolean` (default `false`) controls press-to-toggle vs held/latched behavior. When `true`, keydown calls `toggleLatch()` and keyup is a no-op (state persists after key release — used by the L learning toggle and the P autopilot toggle in Human Backpropagation). When `false` (default), keydown sets physical hold and keyup releases it (used by graph editor one-way/reverse, traffic G toggle).

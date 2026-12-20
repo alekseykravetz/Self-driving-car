@@ -650,3 +650,33 @@ KEYS car's sensor rays on the main canvas). This shows:
 This provides immediate visual feedback during training — you can see the
 network "thinking" as it navigates obstacles, and hover any neuron or connection
 to read its exact learned values.
+
+---
+
+## Reference notes
+
+Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each one supports as one line; the reasoning, the names and the history are here.
+
+### `Brain = unknown` opaque type
+
+Car stores brain as opaque type. Consumers cast `as NeuralNetwork` when they need network API.
+
+### `trainStep` per-output LR
+
+`NeuralNetwork.trainStep` accepts `lr: number | number[]`. When an array `[f, l, r, rev]`, per-neuron LR applies **only to the last (output) level** — hidden levels always use `lr[0]` as a single scalar to avoid out-of-bounds `undefined` → `NaN`.
+
+### `trainStep` safety guards
+
+All weight/bias updates have `!isFinite(delta)` and `!isFinite(effectiveLR)` guards to skip corrupted values, and every updated weight/bias is clamped to `[-1, 1]` (the genetic cars' range) so backprop brains stay scale-consistent with evolved ones — the visualizer/inspector need no special handling.
+
+### Experience replay in `CarLearningManager`
+
+The human-backprop learning subsystem lives in `ts/car/brain/carLearningManager.ts` (`CarLearningManager`), not `Car`. It owns a ring buffer `#replayBuffer` (max 4096 entries) storing `{inputs, targets, isTurn}`, class-balanced batch sampling (`#trainBatch` samples a **balanced** 50/50 batch of turn vs straight entries, size `#batchSize = 16`), per-output learning rates (`[lr, lr*1.5, lr*1.5, lr]`), and **novelty-gated training** — `learn()` only stores AND trains when the frame is a **decision point** (control state changed vs `#prevControlState`) OR a **novel** sensor state (input differs from `#lastStoredInputs` by more than `#dedupThreshold` L∞); a non-novel, non-decision frame (holding a steady input, cruising straight, idling) skips both storing and training and reports no weight change. This fixes the "it breaks my brain when I do nothing" over-fit (holding forward to keep moving would otherwise retrain "go straight" every frame and erase turns). Replayed samples get small Gaussian input noise (`#inputNoiseSigma = 0.04`, via `#augment`) as data augmentation so the brain generalizes to slightly-off states (covariate-shift mitigation, works with DAgger). There is NO longer a "decision-point ×3 retrain" (removed — it over-weighted correlated transition frames). It trains exclusively through `CarBrainAdapter` (never imports `NeuralNetwork`). `Car` holds a `#learning = new CarLearningManager()` instance: `#processBrain` calls `this.#learning.resetFrame()` each frame, `setLastBrainOutput(output)` after inference, and (only when learning from a human) `this.#learning.learn({ brain, inputs, controls })` — in autopilot the label is `Controls.humanControls` (DAgger), otherwise the effective controls. `Car`'s public learning API (`get/set learningRate`, `setLearningRate`, `lastBrainOutput`, `brainChangedThisFrame`) is thin delegation to the manager. The manager is inert for all non-learning cars (AI/genetic/traffic/race) — `learn` is never called. Unit-tested in `tests/unit/car/carLearningManager.test.ts`.
+
+### `CarBrainAdapter.buildInput()` extracted
+
+A static method returning the raw input vector (offsets array) without running inference. Used by the replay buffer to store inputs. `computeControls()` delegates to it internally.
+
+### Neural network uses binary step activation
+
+(not sigmoid/ReLU) for inference. `NeuralNetwork.trainStep` (human-backprop only) trains a **sigmoid relaxation** of the same network — the logistic shares the step's decision boundary (`σ(z) > 0.5 ⟺ z > 0 ⟺ sum > bias`), giving real graded gradients and multi-layer credit assignment, while inference stays binary-step (compatible with the genetic/AI cars). It runs its own forward pass from the passed `inputs` and does not read the binary `level.outputs` left by `feedForward`. To keep weights in the genetic `[-1, 1]` range while still learning sharp decisions, training uses a **sigmoid gain** (`σ(GAIN·z)`, GAIN=2), **label smoothing** (targets 0.1/0.9 — prevents cross-entropy from driving weights unbounded), and a **strong L2 weight decay** (`WEIGHT_DECAY = 0.02`, keeps weights off the clamp so sustained online SGD doesn't saturate the sigmoid and collapse the brain), then clamps to `[-1, 1]`.

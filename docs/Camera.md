@@ -170,6 +170,18 @@ The same pattern was extended to the two remaining unfiltered inputs:
   `#withinRange(m.center, m.width)` before the frustum `intersectsPolygon`
   test, so thousands of city markings no longer each pay the polygon test.
 
+**The camera no longer visits the whole world.** The distance tests above are
+O(1) per item, but they still ran once per building, tree, envelope, border and
+segment in the world, every frame. `Camera#near(world, kind, radius)` now asks
+the world's static index (`world.queryNear`) for the items in the square
+around the camera and runs the same exact tests on those only — the result is
+identical, in the same order, and the cost follows the camera's range instead
+of the map's size (on the bundled city world a frame went from about 42 ms to
+2.5 ms in Node). A world without `queryNear` (the simple road) is scanned as
+before. Markings are still scanned: there are few, and the editors move them.
+Guarded by the per-frame operation count in
+`tests/unit/benchmark/complexity.test.ts`.
+
 ---
 
 ## 3D Projection (`CameraFrustum#projectPoint`)
@@ -515,3 +527,17 @@ draw(ctx: CanvasRenderingContext2D): void {
 ```
 
 This shows exactly what the camera can "see" — useful for understanding culling behavior.
+
+---
+
+## Reference notes
+
+Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each one supports as one line; the reasoning, the names and the history are here.
+
+### 3D pitched-roof building extrusion
+
+The 3D camera renders buildings as houses (grey walls + flat ceiling + red pitched gable roof) via `extrudeBuildingShape(base, height, wallRatio)` (`ts/camera/extrusion.ts`), mirroring the 2D `Building.draw()` recipe. Walls rise to `height * BUILDING_WALL_HEIGHT_RATIO` (0.6); the roof ridge (built from the midpoints of base edges 0→1 and 2→3) peaks at the FULL `height`, and is defined ONLY for 4-point footprints (any other footprint keeps the flat ceiling, matching the 2D fallback). `Camera#buildBuildingPolygons` uses the PER-building `building.height` (fallback `EXTRUDE_BUILDING_HEIGHT_PX = 200`), styles walls `BUILDING_WALL_FILL` and roof `BUILDING_ROOF_FILL`/`BUILDING_ROOF_STROKE`, and emits walls→roof so the roof paints on top (painter's order). OSM-sourced buildings (`world.buildingSource === 'osm'`) render flat-roofed (arbitrary outlines don't suit a gable). Footprints are frustum-filtered with `filter([base], false)` (no clip — preserves the point count so a rectangle still yields a pitched roof at the frustum edge) and only drawn when `CameraFrustum#fullyInFront(footprint)` is true (prevents a straddling footprint projecting off-view walls as a floating artifact). `CameraFrustum#filter(polygons, clip = true)` gained the `clip` param; `fullyInFront(poly)` is the shared whole-object visibility guard (also used by trees). Centroid distance pre-filters are preserved — do NOT reintroduce per-building `Polygon` math.
+
+### `Camera#getPolygons()` decomposed
+
+The ~180-line scene-assembly method is split into focused private builders (`#buildGroundPolygons`, `#buildRoadSurfacePolygons`, `#buildRoadBorderPolygons`, `#buildBuildingPolygons`, `#buildTreePolygons`, `#buildCarPolygons`, lane-marking/road-text builders); `#getPolygons()` is a short orchestrator that concatenates them in the original painter's-algorithm order. The 4-way car-styling duplication (keys/traffic/best/shadow) collapses to one parameterised `#buildCarPolygons` helper. Order is load-bearing — verified pixel-identical by visual tests.

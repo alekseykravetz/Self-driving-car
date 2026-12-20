@@ -16,7 +16,7 @@ import {
   queryTrafficControlsNearCar,
 } from '../../../simulation/trafficControlUtils.js';
 import { handleCollisionWithRoadBorders } from './borderCollision.js';
-import { drawSimulatorCars } from '../simulatorCarDrawPlan.js';
+import { carCullBounds, drawSimulatorCars } from '../simulatorCarDrawPlan.js';
 import { scale } from '../../../math/utils.js';
 
 export function updateWorldCars(
@@ -210,23 +210,28 @@ export class WorldTrainingStrategy {
 
     this.#parent.viewport.reset();
     const viewPoint = scale(this.#parent.viewport.getOffset(), -1);
+    // The one visible rectangle of this frame: the world, the cars and the
+    // heatmap are all culled by it.
+    const visible = this.#parent.viewport.getVisibleBounds();
 
     this.#parent.world.draw(this.#parent.gameCtx, {
       viewPoint,
       showStartMarkings: false,
       layers: this.#parent.worldLayers,
-      screenBounds: this.#parent.viewport.getVisibleBounds(),
+      screenBounds: visible,
       renderRadius: this.#parent.viewport.getRenderRadius(),
     });
     this.#parent.viewport.drawScaleIndicator(this.#parent.gameCtx);
 
-    // Cull cars around the tracked view centre (which follows the key car when
-    // tracking keys), not the best car — otherwise cars near the key car but
-    // far from the best car vanish while you drive it.
-    const viewportTop = viewPoint.y - this.#parent.gameCanvas.height * 2;
-    const viewportBottom = viewPoint.y + this.#parent.gameCanvas.height * 2;
-    const viewportLeft = viewPoint.x - this.#parent.gameCanvas.width * 2;
-    const viewportRight = viewPoint.x + this.#parent.gameCanvas.width * 2;
+    // Cull cars by what is on screen (plus a margin for a car straddling the
+    // edge). The rectangle follows the zoom: zoomed out, every visible car is
+    // drawn; zoomed in, cars far off screen are not converted at all.
+    const {
+      top: viewportTop,
+      bottom: viewportBottom,
+      left: viewportLeft,
+      right: viewportRight,
+    } = carCullBounds(visible);
     const settings = this.#parent.session.settings;
     const drawMasks = settings.carCount <= 5000;
 
@@ -252,7 +257,7 @@ export class WorldTrainingStrategy {
       trackedCar,
     );
 
-    this.#parent.drawHeatmap(viewPoint);
+    this.#parent.drawHeatmap(visible);
 
     const floatingMiniMap =
       this.#parent.layoutToolbar.showMiniMap &&

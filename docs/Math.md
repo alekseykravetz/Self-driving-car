@@ -602,6 +602,44 @@ The matching renderer (`ts/rendering/heatmapRenderer.ts`) lives in
 
 ---
 
+## Cell index and static index (`ts/math/cellIndex.ts`, `ts/math/staticIndex.ts`)
+
+Every uniform grid in the project is one class, `CellIndex`: a `Map` from a
+cell key to the ids whose box touches that cell, plus a per-query stamp array
+so a query returns each id once without allocating a `Set`.
+
+```typescript
+class CellIndex {
+  constructor(cellSize: number);
+  insertBounds(minX, minY, maxX, maxY, id): void; // every cell the box overlaps
+  insertPoint(x, y, id): void;
+  queryRect(minX, minY, maxX, maxY, out?): number[]; // unique ids, cell-visit order
+  query(x, y, radius, out?): number[]; // the square around a point
+  clear(): void;
+}
+```
+
+`SpatialHashGrid` (ids are segment numbers), `TrafficControlGrid` (ids are
+light entries) and `OwnerGrid` (ids are polygon or tree numbers) are thin
+wrappers over it, so there is one place to fix a grid bug.
+
+`StaticIndex<T>` is the fourth user, for a list that does not change between
+queries (road borders, envelopes, graph segments, buildings, trees). It stores
+one box per item and answers `queryRect` with **exactly** the items whose box
+overlaps the rectangle, **in list order** — the same result as
+`items.filter(overlaps)`, without the scan. A rectangle that covers more cells
+than there are items is answered by testing every box, so zooming all the way
+out never costs more than the scan it replaced. `World` owns one per kind and
+exposes them as `world.queryVisible(kind, rect)` and
+`world.queryNear(kind, x, y, radius)`; see
+[Performance § Static-geometry index](Performance.md#static-geometry-index).
+
+Tested against brute force with seeded random boxes in
+`tests/unit/math/staticIndex.test.ts` and on a generated road grid in
+`tests/unit/world/worldStaticIndex.test.ts`.
+
+---
+
 ## Owner Grid — tree placement (`ts/world/generation/ownerGrid.ts`)
 
 A fourth member of the spatial-grid family, private to world generation. Tree
@@ -639,7 +677,9 @@ class OwnerGrid {
 so it cannot tell which polygon an edge belongs to (yielding duplicate hits per
 polygon) and cannot index points (placed trees). `OwnerGrid` is the same uniform
 hash-grid + stamp-dedup technique generalized to return **owner ids**, so a
-candidate can map nearby edges back to whole polygons and dedup by owner.
+candidate can map nearby edges back to whole polygons and dedup by owner. Both
+are built on the shared `CellIndex` (above); `OwnerGrid` is that class under
+its generation-time name.
 
 The result set is behaviour-preserving for all realistic geometry: any point
 that matters to the inside/near/close checks has a polygon edge within

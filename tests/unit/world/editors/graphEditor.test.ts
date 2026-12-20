@@ -217,6 +217,31 @@ describe('GraphEditor', () => {
   });
 
   describe('display', () => {
+    it('with the frame rectangle, draws only the segments and points near it', () => {
+      const near = [new Point(0, 0), new Point(100, 0)];
+      const far = [new Point(5000, 5000), new Point(5100, 5000)];
+      for (const p of [...near, ...far]) graph.addPoint(p);
+      graph.addSegment(new Segment(near[0], near[1]));
+      graph.addSegment(new Segment(far[0], far[1]));
+      const visible = { minX: -200, minY: -200, maxX: 200, maxY: 200 };
+
+      editor.display();
+      expect(ctx.arc).toHaveBeenCalledTimes(4);
+      expect(ctx.moveTo).toHaveBeenCalledTimes(2);
+
+      vi.mocked(ctx.arc).mockClear();
+      vi.mocked(ctx.moveTo).mockClear();
+      editor.display(visible);
+      expect(ctx.arc).toHaveBeenCalledTimes(2);
+      expect(ctx.moveTo).toHaveBeenCalledTimes(1);
+      expect(ctx.moveTo).toHaveBeenCalledWith(0, 0);
+
+      // A point just outside the rectangle is still drawn (it is 18 px wide).
+      vi.mocked(ctx.arc).mockClear();
+      editor.display({ minX: -200, minY: -200, maxX: -10, maxY: 200 });
+      expect(ctx.arc).toHaveBeenCalledTimes(1);
+    });
+
     it('renders graph segments and points without error', () => {
       const p1 = new Point(0, 0);
       const p2 = new Point(100, 0);

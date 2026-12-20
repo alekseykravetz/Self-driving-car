@@ -852,3 +852,69 @@ const topPool = getTopCarInfoPool(cars, evaluateFitness, poolSize);
 ```
 
 This pool becomes the breeding stock for the next generation.
+
+---
+
+## Reference notes
+
+Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each one supports as one line; the reasoning, the names and the history are here.
+
+### Layer isolation
+
+Car must never import NeuralNetwork, audio, or explode. Bridge through `CarBrainAdapter` and `CarCallbacks`.
+
+### Sensor decoupled
+
+Sensor holds no Car reference — receives `(x, y, angle, polygons)` via `update()`.
+
+### Physics stateless
+
+`CarPhysics.update(carState, controlsState)` mutates state but knows nothing of Car or control subtypes.
+
+### Audio via callbacks
+
+RaceSimulator injects `SoundEngine`/`explode` through `car.setCallbacks({onDamaged, onEngineUpdate})` instead of Car owning a sound engine.
+
+### Renderer decoupled
+
+`CarRenderer.draw(ctx, data, options)` receives `CarDrawData` (plain shape with polygon/color/sensor draw data) instead of a `Car` instance. `Car` has `toDrawData(): CarDrawData` to bridge the gap. No circular coupling between car and renderer.
+
+### Sensor renderer consumes plain data
+
+`ts/rendering/sensorRenderer.ts` must NOT import `Sensor` (or anything from `car/`). It defines and draws `SensorDrawData` (`{ stateAware, rays, readings, sensorReadings }`); `Sensor.toDrawData()` builds that shape and `CarDrawData.sensor` carries it (a fresh plain object per call — never the live `Sensor` instance).
+
+### Config constants centralised
+
+`ts/car/config.ts` holds `NN_OUTPUT_COUNT` (4), `DEFAULT_HIDDEN_LAYERS` ([6]), and `DEFAULT_CAR_CONFIG`. Magic numbers in sensor/physics files use named constants (e.g. `TRAFFIC_STATE_RED_THRESHOLD`, `BASIC_RAY_DOT_RADIUS`).
+
+### `Car.update()` decomposed
+
+Steering, physics, brain inference, and engine-sync are split into `#applySteering()`, `this.physics.update()`, `#processBrain(polygons, trafficControls, otherCars)`, and `#syncEngine()` — no constructor calls `this.update()`.
+
+### Brain desync guard in `load()`
+
+After deserialization, `Car.load()` checks `brainsCompatible(brain, rayCount, stateAware)` and clears the brain if dimensions don't match the current sensor config.
+
+### Traffic-light perception
+
+`TrafficControlGrid` (`ts/math/trafficControlGrid.ts`) indexes `Light` polygons (150px cells, mirrors `SpatialHashGrid`); rebuilt only when world markings change, light _state_ read live at query time via a `getState` closure. `ts/simulation/trafficControlUtils.ts` exposes `buildTrafficControls(world)` + `queryTrafficControlsNearCar(grid, car)`.
+
+### Unified state-aware sensor
+
+`Sensor.stateAware: boolean` replaces the old `sophistication` enum. When `stateAware=true`, each ray produces two brain inputs: `[1-distance, state]` where state encodes how blocking the nearest obstacle is (0=clear, 0.5=caution, 1=stop). Legacy mode (`stateAware=false`) uses `[1-distance]` per ray. Total input layer: `stateAware ? rayCount*2+1 : rayCount+1` (the +1 is self-speed). `brainsCompatible()` validates layer dimensions to reject cross-mode swaps.
+
+### Car angle
+
+0 = facing up, positive = clockwise. **Sensor readings** are `1 - offset` before feeding to network.
+
+### Traffic-aware sensors
+
+`Sensor.update()` and `Car.update()` take an optional `trafficControls` second param; only cars with `sensor.stateAware === true` consume it. Traffic-state encoding (`encodeTrafficState` in `ts/car/sensors/sensor.ts`): red=1, yellow=0.5, green/off/absent=0 — how blocking the control is. Lights advance in `World.update()` (→ `TrafficManager.step()`), which every host calls once per simulation step BEFORE the cars update, so perception reads the current step's state. The flag is exposed in the UI via the "State Aware" checkbox in the training init modal (`#tiCarStateAware`) and the live training panel (`#carStateAware`); both default to off (legacy behavior).
+
+### Traffic-state ray rendering
+
+`Sensor.draw()` renders a single ray from the car to the nearest obstacle `(sr.x, sr.y)`, colored by `sr.type` (yellow for border, red for car, colored by state for traffic control) with a dot at the endpoint. Traffic-control rays use a larger dot (r=4, white 1.5px border). No continuation ray is drawn past the nearest hit — the brain only sees the closest obstacle. See `docs/Physics.md#sensor-visualization`.
+
+### Controls frozen flag
+
+`Controls.frozen: boolean` (default `false`) stops the `document` keydown/keyup listeners from writing the _effective_ `forward/left/right/reverse` controls when `true`, but the listeners still update the raw human key holds exposed by `Controls.humanControls`. Used by `Car.setAutopilot(true)` so the brain drives the effective controls while DAgger can still read the human's live corrections. Disengaging autopilot resets all controls to `false` so the car stops immediately. Existing KEYS cars are unaffected (frozen defaults to `false`).

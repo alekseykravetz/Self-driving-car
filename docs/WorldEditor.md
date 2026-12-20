@@ -1345,3 +1345,35 @@ panels:
 The OSM text-area panel (`#osmPanel`) stays in `world.html`; only its open button
 moved into the shared toolbar. The landing page can also open it directly via the
 `html/world.html?import=osm` deep link (see [OSM Import](#osm-import--lane-metadata)).
+
+---
+
+## Reference notes
+
+Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each one supports as one line; the reasoning, the names and the history are here.
+
+### World editor page host vs. editor tools
+
+`ts/world/page/worldEditorPage.ts` (class `WorldEditor`) is the Layer-4 page host — the ONLY world-editor module allowed to construct `Viewport`, `MiniMap`, `KeyboardManager`, UI elements, and to touch the store. The tools in `ts/world/editors/**` are Layer 2 and depend only on structural ports: `EditorViewport` and `WorldEditorPersistence` (in `ts/world/types.ts`, alongside `BrushState`/`SegmentMetadata`), `KeyboardBindingManager` (`ts/input/types.ts`, next to `ShortcutBinding`), and `OsmImportLayersView`/`OsmImportProgressView` (`worldEditorOsmImport.ts`). Persistence goes through `StoreWorldEditorPersistence` (`ts/world/page/storeWorldEditorPersistence.ts`, keys `editorWorld` / `editor:worldLayers`), injectable via the `WorldEditor` constructor's 3rd argument for tests. An ESLint `no-restricted-imports` block for `ts/world/editors/**/*.ts` (in `eslint.config.mjs`) forbids importing `viewport/`, `mini-map/`, `store/`, `ui/`, `input/keyboardManager.js`, and `input/viewShortcuts.js` — add a port instead of weakening the guard.
+
+### Traffic control override
+
+`Light` has `#overridden` flag + `override(state)`/`releaseOverride()` methods. `TrafficManager.step()` skips overridden lights (pauses automatic cycling). Left-click a placed light in the world editor: first click pauses cycling (state='off'), then cycles off→green→yellow→red→release (back to regular cycling). Press `G` in the traffic simulator or training simulator (world mode) to force all lights green / restore normal cycling. Override state is ephemeral (not persisted). `LightEditor` uses `stopImmediatePropagation()` on mousedown to intercept clicks on existing lights before the base `MarkingEditor` places a new one.
+
+### World editor road panel & inspect mode
+
+`<world-editor-panel>` (`ts/ui/organisms/worldEditorPanel.ts`, top-right corner, CSS `styles/organisms/_world-editor-panel.css`) is the organism that owns road-drawing metadata. It exposes a **brush state** (`highwayType`, `lanes`, `oneWay`, `separated`, `name`, `nameEn`, `nameHe`, `nameAr`, `nameRu`, `maxSpeed`, `ref`, `bridge`, `laneMarkings`) that `GraphEditor.setBrushState()` consumes to stamp metadata onto hand-drawn `Segment`s (5th constructor arg). The Properties section has a collapsible **Localized names** sub-block with `name:en`/`name:he`/`name:ar`/`name:ru` text inputs (wired into `BrushState`/`SegmentMetadata` like the existing `name` field). The Road Type section also holds a global **Labels** display-language dropdown (Native / EN / HE / AR / RU) that calls `setSignageLanguage()` and fires `setSignageLanguageChangeListener()` (wired by `WorldEditor` to a redraw) — this is NOT routed through the brush/metadata flow. Road-type selection auto-sets defaults via `applyRoadTypeDefaults()` (extracted with `defaultLaneCount`/`getRoadFillColor`/`ROAD_TYPES` into the pure-data module `ts/math/roadTypes.ts`). The `O`/`H`/`T` toggles moved from `<shortcuts-toolbar>` into the panel's Path Tools section: their `ShortcutBinding`s carry `hidden: true` so `KeyboardManager` still routes/toggles them but `#rebuild()` filters them out of `setShortcuts()`. `EditorType 'inspect'` (`ts/world/editors/inspectEditor.ts`) lets the user click an existing segment to view/edit its metadata (including localized names) in the panel. In `editor-toolbar`, Inspect 🔍 sits next to Graph 🌐 (own group + separator); the generic Marking 🔲 editor lives with the other marking editors. Panel state is session-only (no persistence) except the signage language (persisted to `localStorage` under `sim:signageLanguage`). The panel wraps its content in `.wep-panel` (class-scoped CSS, `text-align: left`, overriding the global `label { justify-content: center }` base rule).
+
+### Auto-regen items toggle
+
+The ♻️ button in `<world-layers-toolbar>` is a toggle, not a momentary action. When ON (`.active`), buildings/trees regenerate automatically on every graph change (synchronously in the draw loop, only when the graph hash changes). When OFF, graph edits trigger the orange `.stale` pulse animation. `setStale(true)` is suppressed when auto-regen is ON; `setStale(false)` always works so that toggling ON mid-edit clears the stale indicator. The state is `#autoRegen: boolean` in both `WorldLayersToolbarElement` and `WorldEditor`, stored as an editor-only runtime preference (not persisted).
+
+### Frame rectangle in the editor
+
+`WorldEditor.draw()` computes `viewport.getVisibleBounds()` once and passes it
+to `world.draw` and to the active tool's `display(visible)`. The graph tool
+skips the segments and points outside the rectangle (plus 30 px, so a point on
+the edge keeps its full dot); a tool that ignores the argument draws
+everything, as before. The editor still hashes the graph once per frame
+(`world.syncGraphRevision()`), which is also what tells the world's static
+index that a dragged point moved its segments.

@@ -41,7 +41,7 @@ If a skill is not already loaded in this session, use the `skill` tool to load i
 
 - Source of truth: `ts/` (compiled to `js/` — never edit `js/`).
 - Conventions: read `AGENTS.md` at the project root before any planning.
-- Design system: `styles/` uses Atomic Design (tokens.css + atoms/molecules/organisms/templates/pages); see AGENTS.md § UI Architecture. Design brief in `DESIGN.md` (root); canonical token reference in `docs/DesignSystem.md`.
+- Design system: `styles/` uses Atomic Design (tokens.css + atoms/molecules/organisms/templates/pages); see AGENTS.md § Rules (CSS). Design brief in `DESIGN.md` (root); canonical token reference in `docs/DesignSystem.md`.
 - Tests live in `tests/` — run `npm test` (vitest) for unit tests. Always verify tests pass before archiving.
 - Knowledge graph: `graphify-out/` exists; use `graphify query "<question>"` for codebase understanding before reading files.
 - Task plans live in `tasks/<slug>.md`; completed plans move to `tasks/archive/YYYYMMDD-<slug>/`.

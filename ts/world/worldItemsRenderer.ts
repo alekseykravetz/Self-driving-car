@@ -5,8 +5,14 @@ import type { Tree } from './items/tree.js';
 
 /** Options for a single {@link WorldItemsRenderer.draw} pass. */
 export interface WorldItemsDrawOptions {
-  buildings: Building[];
-  trees: Tree[];
+  /** Buildings to render in pseudo-3D (those within `renderRadius` are). */
+  buildings: readonly Building[];
+  /** Trees to render in pseudo-3D (those within `renderRadius` are). */
+  trees: readonly Tree[];
+  /** Buildings to outline when `showItemBases`; default: `buildings`. */
+  baseBuildings?: readonly Building[];
+  /** Trees to outline when `showItemBases`; default: `trees`. */
+  baseTrees?: readonly Tree[];
   viewPoint: Point;
   renderRadius: number;
   /** Draw cheap flat outlines (inspection on big maps) instead of/around 3D. */
@@ -41,14 +47,14 @@ export class WorldItemsRenderer {
 
     // Flat item placeholders (cheap outlines) for inspection on big maps.
     if (showItemBases) {
-      for (const building of buildings) {
+      for (const building of opts.baseBuildings ?? buildings) {
         drawPolygon(ctx, building.base, {
           fill: 'rgba(150,150,150,0.25)',
           stroke: 'rgba(0,0,0,0.35)',
           lineWidth: 2,
         });
       }
-      for (const tree of trees) {
+      for (const tree of opts.baseTrees ?? trees) {
         drawPolygon(ctx, tree.base, {
           fill: 'rgba(30,150,70,0.2)',
           stroke: 'rgba(0,90,40,0.5)',

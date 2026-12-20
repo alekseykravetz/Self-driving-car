@@ -1,0 +1,42 @@
+# Testing
+
+`npm run check` is the gate CI runs: format check, lint with zero warnings,
+both type-checks, the repo invariants, the unit tests and the browser tests.
+The CI jobs are defined in `.github/workflows/test.yml`. Coverage floors live in
+`vitest.config.ts` and only ever rise; no test or coverage count is kept in
+prose.
+
+Tests live in these directories:
+
+| Directory        | Purpose                                                                                                                                                                                                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/`    | Pure-logic and integration unit tests (vitest, no browser APIs)                                                                                                                                                                                                               |
+| `tests/e2e/`     | Playwright boot smoke (`boot-smoke.spec.ts`: every page loads with no error, no failed request, every custom element defined, a canvas drawn) plus interaction-flow specs and `store-lazy.spec.ts` (which `.world` files each page downloads). No screenshots; blocking in CI |
+| `tests/visual/`  | Playwright visual regression tests (Chromium, full-page screenshots)                                                                                                                                                                                                          |
+| `tests/helpers/` | Shared test utilities (`makeKnownNetwork`, `setupImageMock`, `mockCanvas2D`, `makeCar`, `makeWorld`, `makeGraph`, etc.)                                                                                                                                                       |
+
+- **Vitest config** in `vitest.config.ts` includes all `tests/**/*.test.ts` files (excluding `tests/visual/` and `tests/e2e/`); tests are excluded from the main `tsconfig.json` compilation and type-checked by `tsconfig.test.json` (`npm run typecheck`). Coverage is measured over all of `ts/` (`coverage.include`), so an untested file lowers the number.
+- **ESLint treats test files as Node** — `eslint.config.mjs` has a separate rule block for `tests/**/*.ts` with `globals: { ...globals.node }`.
+- Run `npm test` (vitest) for a full single run.
+- Run `npm run test:fast` or `npm run test:changed` to run only tests for changed files.
+- Run `npm run test:dev` for watch mode with verbose output (changed files only).
+- Run `npm run test:watch` during development for TDD.
+- Run `npm run test:coverage` to view coverage (report in `coverage/`).
+- **No DOM/canvas in unit tests** — tests for pure-math, neural-network, physics, and brain-adapter modules must not depend on browser APIs.
+- **Deterministic tests** — seed PRNGs where possible; avoid `Math.random` in test assertions.
+- **Import paths use `.js` extension** — match the production code convention even though files are `.ts`.
+- **Format + lint** — `npm run fix:all` before commit covers all files including tests.
+- **Visual regression** tests live in `tests/visual/` using Playwright.
+- Run `npm run test:visual` to execute visual tests.
+- Run `npm run test:visual:update` to update baseline screenshots.
+- Baselines are stored in `tests/visual/baselines/` and must be committed.
+- Visual tests start a local server on `:9090` automatically (Playwright webServer config).
+- **Chromium only** — no cross-browser visual testing yet.
+- **Config:** `tests/visual/playwright.config.ts` — single-worker, retries 2 in CI, snapshot path template.
+- **Test hook:** Append `?paused=1` to the URL to freeze the animation loop for deterministic screenshots. All spec files use this and mask all `<canvas>` elements via `page.locator('canvas')` so the pixel comparison covers only the stable HTML/CSS UI chrome. `maxDiffPixelRatio: 0.03` accommodates the ~2% cross-platform font anti-aliasing variance between macOS (CoreText) and Linux (FreeType).
+- **Test files known to skip due to DOM dependencies:**
+  - `CarLoader` class (constructor creates DOM elements) — only pure functions tested
+  - `Controls` KEYS type (`document.addEventListener`) — tested that it throws in Node
+  - All `draw()` methods across all classes (Canvas-dependent — visual/Playwright tests deferred)
+- The retained `saves/tel-aviv-osm-data.json` file is raw Overpass OSM data, not a
+  serialized world; bundled world files live under `store/world/`.

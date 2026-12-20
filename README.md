@@ -154,6 +154,8 @@ Self-driving-car/
 │   │   │   └── graph.ts        # Road network graph with Dijkstra pathfinding
 │   │   ├── osm-importer/
 │   │   │   └── osm.ts          # OpenStreetMap parser (lat/lon → canvas + road markings)
+│   │   ├── cellIndex.ts        # The one uniform-grid core shared by every spatial index
+│   │   ├── staticIndex.ts      # Exact box queries over fixed geometry (what a frame draws)
 │   │   ├── spatialGrid.ts      # Uniform hash grid for fast range queries (segments)
 │   │   ├── trafficControlGrid.ts # Spatial hash grid indexing traffic-light polygons for AI perception
 │   │   └── heatmapGrid.ts      # Lazy grid-based congestion counter for the heatmap overlay
@@ -417,6 +419,9 @@ Detailed technical documentation is maintained in the `docs/` directory:
 | [Save & Load](docs/SaveLoad.md)         | File formats, localStorage, legacy migration, loaders      |
 | [Store](docs/Store.md)                  | Bundled store assets, active selection, landing-page panel |
 | [Sound](docs/Sound.md)                  | Web Audio API synthesis, beep, explosion, victory fanfare  |
+| [Performance](docs/Performance.md)      | Frame cost, spatial indexes, culling, time-sliced import   |
+| [Testing](docs/Testing.md)              | Test layout, the gate, visual baselines                    |
+| [Agent Workflow](docs/AgentWorkflow.md) | Agent harness, task branches, Graphify                     |
 
 ---
 

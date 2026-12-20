@@ -44,7 +44,7 @@ abstract class SimulatorShell {
   protected resizeLayout(): void;                       // responsive multi-panel resize
   protected drawNetworkVisualizer(time, brain): void;   // gated by the visualizer toggle
   recordHeatmap(cars: Car[]): void;                     // gated by the `heatmap` overlay toggle (no-op when off)
-  drawHeatmap(viewPoint: { x: number; y: number }): void; // viewport-culled colour overlay
+  drawHeatmap(visible: VisibleWorldRect): void;          // colour overlay, culled to the frame's rectangle
   resetHeatmap(): void;                                 // clear counters (restart / world change / toggle off)
   protected animate(time: number): void;                // render-throttled RAF loop
 
@@ -674,10 +674,15 @@ interface WorldDrawOptions {
 > that changes only when the graph is reported changed. A simulator loads a
 > world and never edits its graph, so no simulator computes `Graph.hash()` —
 > only the world editor does, once per frame, as its change detector
-> (`world.syncGraphRevision()`). The training strategy passes
-> `screenBounds: viewport.getVisibleBounds()` so off-screen roads/markings/
-> signage are culled (see
-> [Viewport § Viewport Culling](Viewport.md#viewport-culling-getvisiblebounds)).
+> (`world.syncGraphRevision()`). The training strategy computes
+> `const visible = viewport.getVisibleBounds()` once per frame and passes that
+> one rectangle to `world.draw` (`screenBounds`), to the car cull
+> (`carCullBounds(visible)`: the rectangle plus `WORLD_CULL_MARGIN_PX`) and to
+> `drawHeatmap(visible)`. `buildSimulatorCarDrawPlan` leaves a regular car
+> outside those bounds out before converting it to draw data; pool and KEYS
+> cars are always in the plan (see
+> [Viewport § Viewport Culling](Viewport.md#viewport-culling-getvisiblebounds)
+> and [Performance](Performance.md#one-visible-rectangle-per-frame)).
 
 ### Border Modes
 
@@ -887,7 +892,7 @@ helpers, all gated on `heatmapVisible` (zero overhead when the overlay is off):
 
 ```typescript
 recordHeatmap(cars: Car[]): void;                       // call from subclass update()
-drawHeatmap(viewPoint: { x: number; y: number }): void; // call from subclass draw()
+drawHeatmap(visible: VisibleWorldRect): void;           // call from subclass draw() with the frame's rectangle
 resetHeatmap(): void;                                   // call on restart / world change
 ```
 
@@ -1844,3 +1849,45 @@ The card follows the actual scroll position while input continues. After
 the normal gate/slide decision from that real release position. The glide and
 scroll-state updates share one RAF scheduler, so programmatic `window.scrollTo()`
 calls cannot fight a newer manual position.
+
+---
+
+## Reference notes
+
+Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each one supports as one line; the reasoning, the names and the history are here.
+
+### Simulator car drawing = plan builder + pure renderer
+
+`ts/simulator/training/simulatorCarDrawPlan.ts` holds the domain decisions (`buildSimulatorCarDrawPlan(...)`: classifies cars into regular / previous-pool / current-pool / KEYS layers, converts each `Car` to `CarDrawData` once, and picks which car shows its sensor) and exports the `drawSimulatorCars(ctx, ...)` wrapper the mode behaviors call. `ts/simulator/training/rendering/simulatorCars.ts` is the pure renderer: it only walks a `SimulatorCarDrawPlan` (layer order, the plan's viewport-bounds cull, batch alpha, pool colours) and calls `CarRenderer.draw` — it must not import `Car` or know about pool membership.
+
+### `ts/simulation/` vs `ts/simulator/`
+
+`ts/simulation/` is layer 4 — DOM-free services (`genetics/trainingSession.ts`, `genetics/poolManager.ts`, `genetics/storageManager.ts`, `spatialGridUtils.ts`, `trafficControlUtils.ts`, `types.ts`). `ts/simulator/` is page code (layer 6): shells, mode behaviours, page hosts. New DOM-free logic shared by simulators goes in `ts/simulation/`.
+
+### Simulation time is stepped in `update()`, never in `draw()`
+
+`World.update()` advances the world by one simulation step (today: `TrafficManager.step()`, the traffic-light clock; a light phase lasts `STEPS_PER_LIGHT_TICK = SIMULATION_FPS` steps). Every host calls it exactly once per step — training world mode, traffic, human-backprop, race, the landing preview, and the world editor's `animate()` — so the render-interval setting and repaints (resize, `pause()`) cannot change how long a light lasts, and a paused simulator freezes lights together with cars. `IWorld.update()` is part of the shared world interface (`SimpleWorld.update()` is a no-op). `World.draw()` must stay free of simulation state changes; lights are `'off'` until the first step.
+
+### Training state lives in `TrainingSession`, not in the panel
+
+`TrainingSession` (`ts/simulation/genetics/trainingSession.ts`, DOM-free, unit-tested in plain Node) owns the population (`cars`, KEYS car first), `bestCar`, `bestPool`, `prevPoolCars`, `iteration`, `maxDistancePassed`, the genetic step (`initializeCars` / `nextGeneration` / `newTraining`) and the stored pool (`storedPool()` cached until the session changes it, `save(selectedIndices)` → `{ persistFailed, selected }`, `storePool`, `discardPool`). Its state is read-only getters; settings come in as plain objects (`setSettings(TrainingSettings)`, `setCarConfig(CarInfo)`). `<training-panel>` is its view: `renderStats(stats)`, `renderPool({ rows, storedPool, poolSize, carConfig })`, `setIdleEnabled`, the parameter inputs (`getSettings` / `setTrainingParams(partial)` / `getCarSettings` / `setCarSettings`) and seven listeners (`setNextGenerationListener`, `setNewTrainingListener`, `setSaveListener`, `setDiscardListener`, `setIdleToggleListener`, `setSettingsChangeListener`, `setCarConfigChangeListener`); it wires itself on connect — there is no `configure()`. `TrainingSimulator` joins them: a mode strategy calls `startSession({ evaluateFitness, onCarsCreated })`; the simulator prefills the panel (`resolveInitialTrainingConfig`), copies the panel's settings and car config into the session before every new population, re-selects the pool every frame and renders the pool view every `POOL_VIEW_REFRESH_INTERVAL` (15) frames. Strategies read `this.#parent.session.*`. The alert on a refused save and the `.car` downloads are page code, not session code.
+
+### Human Backpropagation mode
+
+`html/human-training.html` is a standalone single-car simulator (`HumanBackpropSimulator extends SimulatorShell`) with no AI population/gene pool. The KEYS car's brain is trained online via `NeuralNetwork.trainStep(network, inputs, targets, lr)` (sigmoid-relaxation backprop, returns `boolean` indicating weight changes) to imitate human keypresses; `Car.#autopilot` toggles brain-driven driving. Press **P** (shortcuts-toolbar `latchOnly` toggle, NOT a checkbox — a checkbox stole canvas focus and broke the `L` shortcut) to engage autopilot; while it drives, any human drive key is a **DAgger correction** — it overrides the brain for that frame AND (when learning is ON) trains the brain on that state→action pair, so the brain learns to recover from the off-center states its own driving produces (the fix for behavioral-cloning covariate shift). `setAutopilot(true)` sets `Controls.frozen = true` so the keyboard no longer writes the _effective_ controls (the brain does), while `Controls.humanControls` still exposes the raw human key holds for DAgger; disengaging resets all controls to `false` so the car stops immediately. **Learning is novelty-gated** (see `CarLearningManager` below): training runs ONLY on a novel sensor state or a control change — holding a steady input (cruising straight / idling) does NOT retrain the same pattern every frame (fixes the "it breaks my brain when I do nothing" over-fit). The online learning subsystem lives in `CarLearningManager`, which `Car` delegates to — `Car.lastBrainOutput` exposes the brain's prediction for accuracy display; `Car.brainChangedThisFrame` exposes whether weights changed for the panel's brain-activity dot. Learning is ON by default; press **L** to toggle learning on/off (wired via `KeyboardManager` toggle binding with `latchOnly: true` + `KeyboardManager.setToggleActive` for initial state). The network visualizer draws green/red match rings on output neurons via the optional `match` parameter to `NetworkVisualizer.draw()` / `SimulatorShell.drawNetworkVisualizer()`. Accuracy uses a rolling 120-frame window with per-channel % (not cumulative); idle frames (no drive keys held) are skipped so the % freezes rather than decaying to 0 when you stop driving (accuracy compares the brain's output against the keys currently pressed, independent of the L learning toggle). The panel includes a brain inspector showing live weights/biases per layer. Brain persists to localStorage key `humanTrainedCar`. Car config is set via `<human-training-config-modal>` (pre-filled from the saved brain's `CarInfo`, editable — NOT locked; whose car-config layout mirrors the training-init modal), shown on entry and reopened by the panel's **New brain** button (which starts a fresh random brain, like the training simulator's "New Training"). Day-to-day tweaks use the panel's inline **Car Config** section (the shared `CarConfigPanel`), which rebuilds the car live and keeps the brain when the network topology is unchanged. The panel follows the standard sectioned design: a **Storage** section (Save / Clear / Download .car + a saved-green / unsaved-orange status dot; auto-save every ~60 frames is kept but now visible) and a **Session** section (**Restart drive** = respawn keeping the brain; **New brain** = reopen the modal for a fresh brain).
+
+### Human-backprop collaborators
+
+`HumanBackpropSimulator` delegates two pieces of bookkeeping to DOM-free classes in `ts/simulator/humanTraining/`. `AccuracyTracker` (`accuracyTracker.ts`) owns the rolling `ACCURACY_WINDOW_SIZE = 120` non-idle-sample window, the per-channel match flags (`currentMatch`, fed to the network visualizer's match rings) and returns an `AccuracyPanelUpdate | null` per frame; the simulator calls `resetWindow()` on new brain / autopilot change / crash / restart drive. `BrainAutoSave` (`brainAutoSave.ts`) owns the every-60-updates save cadence and the `HUMAN_TRAINED_CAR_KEY = 'humanTrainedCar'` key; it takes `{ getCarInfo, storage, onSaved, onSaveFailed? }` (storage is injected, so it is unit-testable without `localStorage`), `tick()` runs once per update, a refused write (quota exceeded / storage blocked) is caught and reported through `onSaveFailed` instead of throwing into the frame loop, and `saveNow()` (manual Save, crash, `beforeunload`) does not reset the cadence counter. Both are unit-tested in `tests/unit/simulator/humanTraining/`.
+
+### One-way car heading in traffic simulator
+
+`TrafficSimulator.#headingAt()` computes the segment's travel direction (one-way → `segDir`; two-way → the reverse, `-segDir`, matching legacy behavior) and converts it to a heading via `carAngleFromDirection()` (`ts/math/direction.ts`), so the car faces IN the traffic-flow direction. This matches the car spawn to the one-way road's intended direction.
+
+### Tracking car drives viewport/camera/sensors/NN viz
+
+toolbar tracking mode resolves a single tracked car each frame. **Keys**: KEYS car wins (`trackingKeys=true` → KEYS `showSensor`, its brain in the network visualizer). **Best**: `TrainingSimulator.getBestTrackingCar(bestCar)` returns `bestPool[toolbarPanel.trackingCarIndex] ?? bestCar` — used as viewport track target, 3D camera subject, network-visualizer brain, and `drawSimulatorCars(..., sensorCar)` so sensor rays follow the picked pool rank (not always #1). Prev/next picker (`#bestTrackingCarPicker`) lives in `<world-setup>` / `ToolbarModeControls`; label refreshed from the pool each stats update.
+
+### Blocking modals hold the simulation through the shell
+
+`TrainingInitModalElement` and `HumanTrainingConfigModalElement` are the two real blocking modals. Their simulators call the shell's `setModalOpen(true)` before `modal.open()` and `setModalOpen(false)` in `onStart`/`onCancel`; it maps to `FrameLoop.suspend()`/`resume()`, so no `update()` runs and the shell skips its world redraw while the modal is up. It is a boolean, not a counter, because the modal can be re-opened from the keyboard while already open. A new blocking modal uses the same call — do not add a private `#modalOpen` flag with `isPaused()`/`draw()` overrides. See [docs/Simulators.md](docs/Simulators.md) "Blocking modal pause pattern".

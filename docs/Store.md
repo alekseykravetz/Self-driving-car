@@ -217,3 +217,17 @@ radio button. The template (`storePanelTemplate.ts`) wraps each tab caption in a
 - The `/saves/` folder contains the retained `tel-aviv-osm-data.json` OSM import
   fixture; user-saved files can still be loaded manually via the file picker
 - The legacy `world` localStorage key is migrated to `editorWorld` on first init
+
+---
+
+## Reference notes
+
+Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each one supports as one line; the reasoning, the names and the history are here.
+
+### Bundled worlds are listed from the manifest and fetched on use
+
+`store/manifest.json` holds `{ file, bytes, roads, hasStart, hasTarget }` per world (written by `npm run store:manifest`, `scripts/store-manifest.mjs`; `check:repo` fails when it disagrees with the files; read by `parseStoreManifest` in `ts/store/storeManifest.ts`, which still accepts a bare file name — such a world is fetched at init to learn its flags). `StoreManager.init()` fetches the manifest and the cars, never a world. `getAllWorlds()` returns `WorldListEntry` rows WITHOUT a body; `loadWorldData(id)` / `loadWorldEntry(id)` fetch, validate and keep one body (concurrent callers share the request; a failure is `null` and can be retried); `getWorldData(id)` / `getActiveWorld()` are synchronous and answer only from memory. The five app entries start with `StoreManager.initWithActiveWorld()` so the selected world is in memory; the landing page uses `init()` and its preview fetches the one world it draws. The world picker (`assetSelectors.ts`) awaits the body before calling `onWorldSelected(entry)`, restores the previous selection and tells the user when it cannot be loaded, and lets a later pick win. `UnifiedWorldEntry` = `WorldListEntry` + `data`.
+
+### Tracked `localStorage` keys
+
+All `localStorage` keys (the table in `AGENTS.md`, declared in `LS_KEYS`) are tracked by the landing-page `<store-panel>` LocalStorage tab (`SM_TRACKED_LS_KEYS` in `ts/store/storeManager.ts`), where they can be exported or deleted. Array-backed keys (`bestPool`, `raceCars`, `loadedWorlds`, `loadedCars`, `store:activeCar`) show an item count via `SM_ARRAY_LS_KEYS`.
