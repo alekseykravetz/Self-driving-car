@@ -15,6 +15,12 @@ import {
 } from '../../math/utils.js';
 import { drawPoint } from '../../rendering/pointRenderer.js';
 import { drawSegment } from '../../rendering/segmentRenderer.js';
+import type { VisibleWorldRect } from '../../math/primitives/rect.js';
+import { pointInView, segmentInView } from '../worldViewCulling.js';
+
+/** World px kept around the visible rectangle when culling the graph overlay
+ * (a point is drawn 18 px wide, a segment 2 px). */
+const GRAPH_OVERLAY_CULL_MARGIN_PX = 30;
 import type {
   KeyboardBindingManager,
   ShortcutBinding,
@@ -348,11 +354,20 @@ export class GraphEditor {
   }
 
   // Renders the graph and editor-specific visuals (hovered, selected points, intent line) onto the canvas.
-  public display(): void {
+  /**
+   * Draws the graph overlay. With the frame's visible rectangle, the segments
+   * and points outside it are skipped — on an imported city that is nearly
+   * all of them.
+   */
+  public display(visible?: VisibleWorldRect): void {
     for (const seg of this.#graph.segments) {
+      if (visible && !segmentInView(seg, visible, GRAPH_OVERLAY_CULL_MARGIN_PX))
+        continue;
       drawSegment(this.#ctx, seg);
     }
     for (const point of this.#graph.points) {
+      if (visible && !pointInView(point, visible, GRAPH_OVERLAY_CULL_MARGIN_PX))
+        continue;
       drawPoint(this.#ctx, point);
     }
 

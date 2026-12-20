@@ -12,7 +12,7 @@ You own the full task lifecycle for this repo. Every user request that is more t
 Restate the user's request in one sentence in your head, then identify what is genuinely ambiguous. Common ambiguity axes in this codebase:
 
 - **Scope** — which entry point / simulator / panel is affected? (`simulator.html`, `traffic.html`, `race.html`, `world.html`, or shared `ts/`?)
-- **Layer** — is this a math primitive, a car/sensor/physics change, a neural-network change, a UI/panel change, or a simulator shell change? (See `AGENTS.md` "Architecture rules" for the layer hierarchy.)
+- **Layer** — is this a math primitive, a car/sensor/physics change, a neural-network change, a UI/panel change, or a simulator shell change? (See `AGENTS.md` "Layers" for the layer hierarchy.)
 - **Backward compatibility** — does this break existing `.car` / `.world` save files? Existing brains? localStorage keys?
 - **Persistence** — does the change need to survive reload? New localStorage key? New save-file field?
 - **Visual vs behavioral** — is this purely rendering, or does it change car/traffic/sensor behavior?

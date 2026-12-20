@@ -78,7 +78,7 @@ When called, the planner gives you:
    - The content described in the plan is present.
    - The edit matches the existing doc tone (heading depth, code-block style, table format).
 
-3. **If the plan says AGENTS.md needs a new convention**, verify it was added to the correct section (Architecture rules / Key gotchas / Persistence / Entry points / Key commands).
+3. **If the plan says AGENTS.md needs a new convention**, verify it was added to the correct section (a group under Rules / Gotchas / Pages and stored keys / Commands and the gate) as ONE line ending with what enforces it, with the explanation in the matching `docs/*.md` — AGENTS.md is capped at 150 lines.
 
 4. **If the plan says a new `docs/*.md` is warranted**, verify it exists, has the right filename (PascalCase), and has a one-line intro.
 

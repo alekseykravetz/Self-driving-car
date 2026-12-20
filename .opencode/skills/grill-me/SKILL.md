@@ -32,7 +32,7 @@ Before asking ANY questions, you MUST understand the codebase. Do this in parall
    - If audio: `docs/Sound.md`
    - If units/coordinates: `docs/Units.md`
 
-3. **Read `AGENTS.md`** — understand the Architecture rules, Key gotchas, Persistence table, and Key commands. These define the constraints the user's idea must fit into.
+3. **Read `AGENTS.md`** — understand the Fixed constraints, Layers, Rules, Gotchas, the stored-keys table, and the commands. These define the constraints the user's idea must fit into.
 
 4. **Quick-scan the relevant source files** using glob + read to understand current implementation boundaries. For example, if the idea touches traffic lights, read `ts/world/markings/light.ts` and `ts/world/trafficManager.ts` headers to understand the existing API.
 
@@ -234,10 +234,10 @@ The file MUST be **self-contained** and structured so a planner agent (task-plan
 
 <List every constraint this feature must respect. Use AGENTS.md section references. Example:>
 
-- **Sensor decoupled** (AGENTS.md § Architecture rules): Sensor must not hold Car reference.
-- **Layer isolation** (AGENTS.md § Math-layer type isolation): Pure-math files must not import car/ or neural-network/.
-- **Import paths** (AGENTS.md § key gotchas): Use `.js` extensions.
-- **KeyboardManager** (AGENTS.md § Centralised keyboard manager): No `window.addEventListener`.
+- **Sensor decoupled** (AGENTS.md § Rules, car and simulation boundaries): Sensor must not hold Car reference.
+- **Layer isolation** (AGENTS.md § Layers): Pure-math files must not import car/ or neural-network/.
+- **Import paths** (AGENTS.md § Fixed constraints): Use `.js` extensions.
+- **KeyboardManager** (AGENTS.md § Rules, input): No `window.addEventListener`.
 - ...
 
 ## Codebase References

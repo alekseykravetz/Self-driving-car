@@ -386,3 +386,40 @@ loaded separately by each page entry to keep layout concerns isolated.
    appropriate section so all pages pick it up
 6. **Template CSS is page-specific** — only import it from the page entry, not
    from `index.css`
+
+---
+
+## Reference notes
+
+Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each one supports as one line; the reasoning, the names and the history are here.
+
+### CSS Hierarchy (`styles/`)
+
+```
+styles/
+  index.css              ← page-specific entry point (e.g. simulator.css @import 'index.css')
+  tokens.css              ← design tokens (CSS custom properties for colors, spacing, typography, radii, shadows)
+  atoms/                  ← smallest reusable: _base.css, _button.css, _input.css, _label.css, _badge.css,
+  │                          _key-indicator.css, _toolbar-btn.css, _icon.css, _tooltip.css, _page-error.css
+  molecules/              ← compound groups: _stat-row.css, _toggle-row.css, _num-input-row.css, _btn-group.css,
+  │                          _param-grid.css, _controls-group.css, _asset-picker.css, _collapsible.css,
+  │                          _collapsible-toolbar.css, _view-toggles.css, _shortcuts-keys.css,
+  │                          _world-layers-keys.css, _generation-progress.css, _preview-simulator.css
+  organisms/              ← full feature panels: _toolbar-panel.css, _modals.css, _training-panel.css,
+  │                          _traffic-panel.css, _store-panel.css, _human-training.css, _world-layers.css,
+  │                          _world-editor-panel.css
+  templates/              ← page layouts: _simulator-layout.css, _landing-page.css, _race-layout.css, _world-editor.css
+  pages/                  ← page-specific overrides: _mobile.css
+  simulator.css           ← simulator entry (training, traffic, human-training)
+  landing.css             ← landing page entry (index.html)
+  race.css                ← race page entry
+  world.css               ← world editor entry
+```
+
+- **Never use raw hex/rgba values** — use `var(--color-*)` tokens from `tokens.css`
+- **Never use raw px for spacing/fonts/radii** — use `var(--space-*)`, `var(--text-*)`, `var(--radius-*)` tokens
+- Each HTML page loads its page-specific CSS entry (`/styles/simulator.css`, `/styles/landing.css`, etc.)
+
+### Google Fonts CDN required for font rendering
+
+all six HTML pages must include a `<link>` to `fonts.googleapis.com` loading Space Grotesk (weights 300–700) and JetBrains Mono (weights 400, 700). Without this link, pages fall back to system fonts (Arial/Courier New) which render differently on macOS vs Linux, breaking cross-platform visual tests. When adding a new HTML page, copy the `<link>` from any existing simulator page.

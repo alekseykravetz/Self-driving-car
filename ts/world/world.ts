@@ -21,6 +21,8 @@ import { WorldGenerator } from './generation/worldGenerator.js';
 import type { GenerationProgressCallback } from './generation/generationProgress.js';
 import type {
   IWorld,
+  StaticGeometry,
+  StaticGeometryKind,
   WorldDrawOptions,
   WorldDecoration,
   WorldLayerVisibility,
@@ -38,11 +40,65 @@ import { sortEnvelopesByTier } from './roadTiers.js';
 import { getRoadFillColor } from '../math/roadTypes.js';
 import {
   pointInView,
-  segmentInView,
   polygonBounds,
-  aabbInView,
-  type Aabb,
+  WORLD_CULL_MARGIN_PX,
 } from './worldViewCulling.js';
+import { StaticIndex, type Box } from '../math/staticIndex.js';
+import type { VisibleWorldRect } from '../math/primitives/rect.js';
+
+const segmentBox = (seg: Segment, out: Box): void => {
+  out.minX = Math.min(seg.p1.x, seg.p2.x);
+  out.minY = Math.min(seg.p1.y, seg.p2.y);
+  out.maxX = Math.max(seg.p1.x, seg.p2.x);
+  out.maxY = Math.max(seg.p1.y, seg.p2.y);
+};
+
+/**
+ * The box each kind of static geometry is indexed by. It must contain
+ * everything a consumer tests the item by: a query is a superset filter, the
+ * consumer's own exact test stays.
+ */
+const STATIC_BOX: {
+  [K in StaticGeometryKind]: (item: StaticGeometry[K], out: Box) => void;
+} = {
+  roadBorders: segmentBox,
+  segments: segmentBox,
+  // The polygon, plus the skeleton the 3D camera measures its distance to (a
+  // parking lane shifts the polygon sideways, not the skeleton).
+  envelopes: (env, out) => {
+    const b = polygonBounds(env.polygon);
+    const s = env.skeleton;
+    out.minX = Math.min(b.minX, s.p1.x, s.p2.x);
+    out.minY = Math.min(b.minY, s.p1.y, s.p2.y);
+    out.maxX = Math.max(b.maxX, s.p1.x, s.p2.x);
+    out.maxY = Math.max(b.maxY, s.p1.y, s.p2.y);
+  },
+  // The circle around the centroid that holds the whole footprint.
+  buildings: (b, out) => {
+    out.minX = b.center.x - b.boundingRadius;
+    out.minY = b.center.y - b.boundingRadius;
+    out.maxX = b.center.x + b.boundingRadius;
+    out.maxY = b.center.y + b.boundingRadius;
+  },
+  // The canopy outline, and the `size` circle the camera rejects trees by.
+  trees: (t, out) => {
+    const b = polygonBounds(t.base);
+    out.minX = Math.min(b.minX, t.center.x - t.size);
+    out.minY = Math.min(b.minY, t.center.y - t.size);
+    out.maxX = Math.max(b.maxX, t.center.x + t.size);
+    out.maxY = Math.max(b.maxY, t.center.y + t.size);
+  },
+};
+
+/** One kind's index and what its source looked like when it was built. */
+interface StaticLayer {
+  source: readonly unknown[];
+  count: number;
+  first: unknown;
+  last: unknown;
+  revision: number;
+  index: StaticIndex<unknown>;
+}
 
 /** Optional legacy/versioned fields a saved world may carry that are not part
  * of the live {@link World} shape. All optional, so a `World` is assignable. */
@@ -159,11 +215,13 @@ export class World implements IWorld {
     revision: number;
     count: number;
     envelopes: Envelope[];
-    // Envelope AABBs, parallel to `envelopes`, computed once per revision so
-    // per-frame viewport culling is an O(1) box test instead of re-walking
-    // every (rounded, many-point) envelope polygon each frame.
-    bounds: Aabb[];
+    // The tier-sorted envelopes by place, so a frame asks for the visible
+    // ones (in tier order) instead of testing every envelope's box.
+    index: StaticIndex<Envelope>;
   } | null = null;
+  // The static-geometry index: one `StaticIndex` per kind, built on first use
+  // and rebuilt when that kind's source changed (see `#staticLayer`).
+  #staticLayers: Partial<Record<StaticGeometryKind, StaticLayer>> = {};
   // The key every graph-derived cache uses (tier-sorted envelopes, signage
   // placements, crossroads / control centers). It changes only when someone
   // says the graph changed (`markGraphChanged()`), or the world editor's
@@ -398,6 +456,90 @@ export class World implements IWorld {
     this.#drawOrderCache = null;
   }
 
+  #staticSource<K extends StaticGeometryKind>(
+    kind: K,
+  ): readonly StaticGeometry[K][] {
+    const sources: {
+      [P in StaticGeometryKind]: readonly StaticGeometry[P][];
+    } = {
+      roadBorders: this.roadBorders,
+      envelopes: this.envelopes,
+      segments: this.graph.segments,
+      buildings: this.buildings,
+      trees: this.trees,
+    };
+    return sources[kind];
+  }
+
+  /**
+   * The index of one kind, built on first use. It is rebuilt when its source
+   * is another array, has another length, or starts or ends with another
+   * object — which is how generation changes roads, buildings and trees (it
+   * refills or replaces the arrays with new objects). Graph segments are
+   * edited in place, so their index also follows `graphRevision`.
+   */
+  #staticLayer<K extends StaticGeometryKind>(
+    kind: K,
+  ): StaticIndex<StaticGeometry[K]> {
+    const source = this.#staticSource(kind);
+    const count = source.length;
+    const revision = kind === 'segments' ? this.#graphRevision : 0;
+    const layer = this.#staticLayers[kind];
+    if (
+      layer &&
+      layer.source === source &&
+      layer.count === count &&
+      layer.first === source[0] &&
+      layer.last === source[count - 1] &&
+      layer.revision === revision
+    ) {
+      return layer.index as StaticIndex<StaticGeometry[K]>;
+    }
+    const index = new StaticIndex<StaticGeometry[K]>(source, STATIC_BOX[kind]);
+    this.#staticLayers[kind] = {
+      source,
+      count,
+      first: source[0],
+      last: source[count - 1],
+      revision,
+      index: index as StaticIndex<unknown>,
+    };
+    return index;
+  }
+
+  /**
+   * The items of one kind whose box overlaps the rectangle grown by `margin`,
+   * in their original order — the same answer as testing every item, without
+   * the scan. Used by `draw()` with the frame's visible rectangle.
+   */
+  queryVisible<K extends StaticGeometryKind>(
+    kind: K,
+    rect: VisibleWorldRect,
+    margin: number = 0,
+  ): StaticGeometry[K][] {
+    return this.#staticLayer(kind).queryRect(
+      rect.minX - margin,
+      rect.minY - margin,
+      rect.maxX + margin,
+      rect.maxY + margin,
+    );
+  }
+
+  /**
+   * The items of one kind whose box overlaps the square of half-width
+   * `radius` around a point, in their original order: a superset of
+   * everything within `radius`, for a caller with its own exact distance test
+   * (the 3D camera, the item render radius).
+   */
+  queryNear<K extends StaticGeometryKind>(
+    kind: K,
+    x: number,
+    y: number,
+    radius: number,
+  ): StaticGeometry[K][] {
+    return this.#staticLayer(kind).queryNear(x, y, radius);
+  }
+
   /** Back-compat accessor: the primary (first) corridor, or null. */
   get corridor(): Corridor | null {
     return this.corridors[0] ?? null;
@@ -478,8 +620,11 @@ export class World implements IWorld {
       }
     }
 
-    // Draw cars (draw-time input, always shown)
+    // Draw cars (draw-time input, always shown). Cars outside the frame's
+    // rectangle are skipped; the highlighted car below never is, because its
+    // sensor rays reach further than the cull margin.
     for (const car of cars) {
+      if (screenBounds && !pointInView(car, screenBounds)) continue;
       car.draw(ctx, { alpha: carAlpha, showName: showCarNames });
     }
     if (bestCar) {
@@ -487,9 +632,24 @@ export class World implements IWorld {
     }
 
     // Decorative items: flat placeholders and distance-sorted pseudo-3D.
+    // Only what can be within the render radius is handed over (the renderer
+    // keeps its exact distance test), and the flat placeholders are limited
+    // to the frame's rectangle.
+    const near = <K extends 'buildings' | 'trees'>(
+      kind: K,
+    ): StaticGeometry[K][] =>
+      this.queryNear(kind, viewPoint.x, viewPoint.y, renderRadius);
+    const inFrame = <K extends 'buildings' | 'trees'>(
+      kind: K,
+    ): readonly StaticGeometry[K][] =>
+      screenBounds
+        ? this.queryVisible(kind, screenBounds)
+        : this.#staticSource(kind);
     this.#itemsRenderer.draw(ctx, {
-      buildings: this.buildings,
-      trees: this.trees,
+      buildings: layers.buildings ? near('buildings') : [],
+      trees: layers.trees ? near('trees') : [],
+      baseBuildings: layers.itemBases ? inFrame('buildings') : [],
+      baseTrees: layers.itemBases ? inFrame('trees') : [],
       viewPoint,
       renderRadius,
       showItemBases: layers.itemBases,
@@ -509,13 +669,19 @@ export class World implements IWorld {
     const revision = this.#graphRevision;
     // Draw road envelopes (asphalt style, more wider then road borders itself)
     // Tier-sorted: higher-class roads paint on top of lower-class at overlaps.
-    const ordered = this.#getDrawOrderedEnvelopes();
-    const orderedBounds = this.#drawOrderCache!.bounds;
+    // Only the envelopes whose box overlaps the frame's rectangle, still in
+    // tier order.
+    const allOrdered = this.#getDrawOrderedEnvelopes();
+    const ordered: readonly Envelope[] = screenBounds
+      ? this.#drawOrderCache!.index.queryRect(
+          screenBounds.minX,
+          screenBounds.minY,
+          screenBounds.maxX,
+          screenBounds.maxY,
+        )
+      : allOrdered;
     for (let i = 0; i < ordered.length; i++) {
       const env = ordered[i];
-      if (screenBounds && !aabbInView(orderedBounds[i], screenBounds)) {
-        continue;
-      }
       const seg = env.skeleton;
       const fill = getRoadFillColor(seg.highwayType);
       drawEnvelope(ctx, env, { fill, stroke: fill, lineWidth: 15 });
@@ -525,24 +691,24 @@ export class World implements IWorld {
     this.#bridgeRenderer.drawShadows(ctx, ordered, screenBounds);
 
     // Draw road borders (solid white lines)
-    for (const seg of this.roadBorders) {
-      if (screenBounds && !segmentInView(seg, screenBounds)) continue;
+    const borders: readonly Segment[] = screenBounds
+      ? this.queryVisible('roadBorders', screenBounds, WORLD_CULL_MARGIN_PX)
+      : this.roadBorders;
+    for (const seg of borders) {
       drawSegment(ctx, seg, { color: 'white', width: 4 });
     }
 
+    // The graph segments near the frame, in graph order; the two renderers
+    // below keep their own exact test.
+    const segments: readonly Segment[] = screenBounds
+      ? this.queryVisible('segments', screenBounds, WORLD_CULL_MARGIN_PX)
+      : this.graph.segments;
+
     // Draw lane separators or direction arrows
-    this.#roadMarkingsRenderer.drawLaneMarkings(
-      ctx,
-      this.graph.segments,
-      screenBounds,
-    );
+    this.#roadMarkingsRenderer.drawLaneMarkings(ctx, segments, screenBounds);
 
     // Draw parking-lane 'P' markings (from segment metadata)
-    this.#roadMarkingsRenderer.drawParkingLanes(
-      ctx,
-      this.graph.segments,
-      screenBounds,
-    );
+    this.#roadMarkingsRenderer.drawParkingLanes(ctx, segments, screenBounds);
 
     // Draw one-way arrows
     this.#signageRenderer.drawOneWayArrows(
@@ -627,7 +793,13 @@ export class World implements IWorld {
         revision,
         count: this.envelopes.length,
         envelopes,
-        bounds: envelopes.map((e) => polygonBounds(e.polygon)),
+        index: new StaticIndex(envelopes, (env, out) => {
+          const b = polygonBounds(env.polygon);
+          out.minX = b.minX;
+          out.minY = b.minY;
+          out.maxX = b.maxX;
+          out.maxY = b.maxY;
+        }),
       };
     }
     return this.#drawOrderCache.envelopes;

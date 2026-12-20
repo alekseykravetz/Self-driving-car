@@ -327,6 +327,8 @@ export class RaceSimulator extends SimulatorShell {
 
     this.viewport.reset();
     const viewPoint = scale(this.viewport.getOffset(), -1);
+    // The one visible rectangle of this frame.
+    const visible = this.viewport.getVisibleBounds();
     this.#world.draw(this.gameCtx, {
       viewPoint,
       cars: this.#cars,
@@ -334,11 +336,11 @@ export class RaceSimulator extends SimulatorShell {
       showStartMarkings: false,
       carAlpha: 1,
       showCarNames: true,
-      screenBounds: this.viewport.getVisibleBounds(),
+      screenBounds: visible,
       renderRadius: this.viewport.getRenderRadius(),
     });
     this.viewport.drawScaleIndicator(this.gameCtx);
-    this.drawHeatmap(viewPoint);
+    this.drawHeatmap(visible);
     this.miniMap.draw({
       viewPoint,
       cars: this.#cars,

@@ -28,6 +28,9 @@ import {
 } from '../../../ts/world/streetWalk.js';
 import { Light } from '../../../ts/world/markings/light.js';
 import { TrafficManager } from '../../../ts/world/trafficManager.js';
+import { World } from '../../../ts/world/world.js';
+import { Camera } from '../../../ts/camera/camera.js';
+import { mockCanvas2D } from '../../helpers/mockCanvas2D.js';
 
 const SMALL = 8; // 8×8 grid: 64 points, 112 segments
 const LARGE = 16; // 16×16 grid: 256 points, 480 segments (~4.3× the segments)
@@ -179,5 +182,44 @@ describe('complexity: per-import routines stay near-linear', () => {
       graph.getShortestPath(new Point(10, 10), new Point(last.x - 10, last.y));
     });
     expect(ratio).toBeLessThanOrEqual(MAX_GROWTH);
+  });
+});
+
+/**
+ * Per-FRAME routines must not grow with the world at all: the same view of a
+ * world four times the size is the same work. They ask the world's static
+ * index (`world.queryNear` / `queryVisible`) instead of scanning its lists.
+ */
+describe('complexity: per-frame routines do not grow with the world', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Per-item primitives a world-wide scan calls once per item. */
+  function countFrameOps(run: () => void): number {
+    const spies = [
+      vi.spyOn(Segment.prototype, 'distanceToPoint'),
+      vi.spyOn(Polygon.prototype, 'intersectsPolygon'),
+      vi.spyOn(Polygon.prototype, 'containsPoint'),
+      vi.spyOn(Polygon.prototype, 'distanceToPoint'),
+    ];
+    run();
+    const total = spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0);
+    for (const spy of spies) spy.mockRestore();
+    return total;
+  }
+
+  it('Camera.render (3D view) looks only at what is near the camera', () => {
+    const frameOps = (k: number): number => {
+      const world = new World(makeGrid(k));
+      const camera = new Camera({ x: 620, y: 580, angle: 0.4 }, 1000);
+      const render = (): void => camera.render(mockCanvas2D().ctx, world, {});
+      render(); // builds the index
+      return countFrameOps(render);
+    };
+
+    const small = frameOps(SMALL);
+    const large = frameOps(LARGE);
+
+    expect(small).toBeGreaterThan(0); // the counter really sees the work
+    expect(large).toBeLessThanOrEqual(small * 1.25);
   });
 });

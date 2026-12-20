@@ -11,7 +11,11 @@ import { Point } from '../math/primitives/point.js';
 import type { Segment } from '../math/primitives/segment.js';
 import { Polygon } from '../math/primitives/polygon.js';
 
-import type { IWorld } from '../world/types.js';
+import type {
+  IWorld,
+  StaticGeometry,
+  StaticGeometryKind,
+} from '../world/types.js';
 import type { Corridor } from '../world/corridor.js';
 import {
   FLAT_ROOF_FILL,
@@ -203,6 +207,33 @@ export class Camera implements ICameraPoint {
    * `center` could reach within the frustum's range of the camera. Used to
    * reject far-away items before the expensive frustum intersection/clip math.
    */
+  /**
+   * The world's items of one kind that could be within `radius` of the
+   * camera, in their original order. A world with a static index answers
+   * without a scan; any other world hands over its whole list. Either way the
+   * builders below keep their exact tests, so the scene is the same.
+   */
+  #near<K extends StaticGeometryKind>(
+    world: IWorld,
+    kind: K,
+    radius: number,
+    // The point the caller's exact test measures from.
+    at: { x: number; y: number } = this.center,
+  ): readonly StaticGeometry[K][] {
+    if (world.queryNear) {
+      return world.queryNear(kind, at.x, at.y, radius);
+    }
+    const whole: { [P in StaticGeometryKind]?: readonly StaticGeometry[P][] } =
+      {
+        roadBorders: world.roadBorders,
+        envelopes: world.envelopes,
+        segments: world.graph?.segments,
+        buildings: world.buildings,
+        trees: world.trees,
+      };
+    return whole[kind] ?? [];
+  }
+
   #withinRange(center: Point, margin: number): boolean {
     const dx = center.x - this.x;
     const dy = center.y - this.y;
@@ -222,7 +253,7 @@ export class Camera implements ICameraPoint {
     // Imported OSM footprints keep a flat roof (their arbitrary outlines don't
     // suit the pitched gable), mirroring the 2D top view.
     const flatRoof = world.buildingSource === 'osm';
-    for (const b of world.buildings) {
+    for (const b of this.#near(world, 'buildings', this.range, this)) {
       if (!this.#withinRange(b.center, b.boundingRadius)) continue;
       // `clip: false` keeps the footprint's point count intact (like cars/trees)
       // so a rectangular base still yields a pitched roof at the frustum edge.
@@ -272,7 +303,7 @@ export class Camera implements ICameraPoint {
   #buildTreePolygons(world: IWorld, show: boolean): Polygon[] {
     if (!show) return [];
     const out: Polygon[] = [];
-    for (const t of world.trees) {
+    for (const t of this.#near(world, 'trees', this.range, this)) {
       if (!this.#withinRange(t.center, t.size)) continue;
       const filtered = this.#frustum.filter([t.base], false);
       if (!filtered.length) continue;
@@ -294,9 +325,9 @@ export class Camera implements ICameraPoint {
    * pre-rejecting by that distance is a correct superset (no popping).
    */
   #buildRoadBorderPolygons(world: IWorld): Polygon[] {
-    const roadSegments: Segment[] = world.corridors.length
+    const roadSegments: readonly Segment[] = world.corridors.length
       ? world.corridors.flatMap((c: Corridor) => c.borders)
-      : world.roadBorders || [];
+      : this.#near(world, 'roadBorders', this.range + 1);
     return extrudePolygons(
       this.#frustum.filter(
         roadSegments
@@ -399,7 +430,11 @@ export class Camera implements ICameraPoint {
    */
   #buildRoadSurfacePolygons(world: IWorld): Polygon[] {
     const out: Polygon[] = [];
-    for (const env of world.envelopes ?? []) {
+    for (const env of this.#near(
+      world,
+      'envelopes',
+      this.range + ROAD_SURFACE_CULL_MARGIN_PX,
+    )) {
       const poly = env.polygon;
       // Cheap single-segment distance check (env.skeleton) instead of
       // poly.distanceToPoint, which walks every edge of the (rounded,
@@ -434,7 +469,7 @@ export class Camera implements ICameraPoint {
    */
   #buildLaneMarkingPolygons(world: IWorld): Polygon[] {
     const out: Polygon[] = [];
-    for (const seg of world.graph?.segments ?? []) {
+    for (const seg of this.#near(world, 'segments', this.range)) {
       if (seg.distanceToPoint(this.center) > this.range) continue;
       if (!this.#frustum.inFront(seg.p1) && !this.#frustum.inFront(seg.p2))
         continue;

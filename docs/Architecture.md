@@ -196,18 +196,20 @@ graph TD
 
 The geometric engine powering all spatial operations.
 
-| Module                   | Responsibility                                                                                                                                                |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `primitives/point.ts`    | 2D/3D position, equality checks                                                                                                                               |
-| `primitives/segment.ts`  | Line segments, projection, distance, direction vectors                                                                                                        |
-| `primitives/polygon.ts`  | Closed shapes, union, intersection, containment (ray casting)                                                                                                 |
-| `primitives/envelope.ts` | Rounded rectangles around segments (road surfaces)                                                                                                            |
-| `graph/graph.ts`         | Point/segment network, Dijkstra shortest path                                                                                                                 |
-| `osm-importer/osm.ts`    | OpenStreetMap JSON → Point/Segment conversion + node-marking placement (lights, crossings, stops, give-ways)                                                  |
-| `spatialGrid.ts`         | Uniform spatial hash grid for fast range queries over segments                                                                                                |
-| `trafficControlGrid.ts`  | Spatial hash grid (150px cells) indexing `Light` polygons for AI traffic-light perception; rebuilt on markings change, state read live via `getState` closure |
-| `heatmapGrid.ts`         | Lazy grid-based congestion counter for the spatial heatmap overlay                                                                                            |
-| `utils.ts`               | Vector math, lerp, intersections, rotation, distance                                                                                                          |
+| Module                   | Responsibility                                                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `primitives/point.ts`    | 2D/3D position, equality checks                                                                                                                                     |
+| `primitives/segment.ts`  | Line segments, projection, distance, direction vectors                                                                                                              |
+| `primitives/polygon.ts`  | Closed shapes, union, intersection, containment (ray casting)                                                                                                       |
+| `primitives/envelope.ts` | Rounded rectangles around segments (road surfaces)                                                                                                                  |
+| `graph/graph.ts`         | Point/segment network, Dijkstra shortest path                                                                                                                       |
+| `osm-importer/osm.ts`    | OpenStreetMap JSON → Point/Segment conversion + node-marking placement (lights, crossings, stops, give-ways)                                                        |
+| `cellIndex.ts`           | The one uniform-grid core (`CellIndex`): cells → ids, each id returned once per query; under `SpatialHashGrid`, `TrafficControlGrid`, `OwnerGrid` and `StaticIndex` |
+| `staticIndex.ts`         | `StaticIndex<T>`: exact box-overlap queries over a fixed list, in list order; `World` keeps one per kind of static geometry (`queryVisible` / `queryNear`)          |
+| `spatialGrid.ts`         | Uniform spatial hash grid for fast range queries over segments                                                                                                      |
+| `trafficControlGrid.ts`  | Spatial hash grid (150px cells) indexing `Light` polygons for AI traffic-light perception; rebuilt on markings change, state read live via `getState` closure       |
+| `heatmapGrid.ts`         | Lazy grid-based congestion counter for the spatial heatmap overlay                                                                                                  |
+| `utils.ts`               | Vector math, lerp, intersections, rotation, distance                                                                                                                |
 
 ### 2. Car System (`ts/car/`)
 
@@ -803,3 +805,118 @@ were rewritten to allocate nothing per car/ray/segment:
 | Drawing                  | Math primitives (`Point`, `Segment`, `Polygon`, `Envelope`) are pure data — their draw logic lives in `ts/rendering/` as standalone renderer functions (`drawPoint`, `drawSegment`, `drawPolygon`, `drawEnvelope`). Higher-level classes (`World`, `Car`, editors) own their own `draw(ctx, options?)` and call renderers as needed. Options are typed interfaces (`CarDrawOptions`, `WorldDrawOptions`, etc.) |
 | Templates                | HTML template strings in `*Template.ts` files beside their custom element (`ts/ui/molecules/`, `ts/ui/organisms/`)                                                                                                                                                                                                                                                                                             |
 | Custom elements          | `connectedCallback()` renders template, `configure()` binds                                                                                                                                                                                                                                                                                                                                                    |
+
+---
+
+## Reference notes
+
+Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each one supports as one line; the reasoning, the names and the history are here.
+
+### Enforced rules in full
+
+There is no bundler, so nothing else catches these. Fix the code; do not weaken the check.
+
+**Layers.** A module may import only its own layer and lower ones. The single source is `scripts/layers.mjs` (consumed by the `local/layers` ESLint rule and `scripts/check-repo.mjs`); this table mirrors it.
+
+| #   | Layer    | Directories under `ts/`                                                                                |
+| --- | -------- | ------------------------------------------------------------------------------------------------------ |
+| 0   | math     | `math/`                                                                                                |
+| 1   | base     | `rendering/`, `input/`, `storage/`                                                                     |
+| 2   | domain   | `neural-network/`, `audio/`, `car/`, `world/` (except `world/page/`)                                   |
+| 3   | view     | `viewport/`, `mini-map/`, `camera/`                                                                    |
+| 4   | services | `store/`, `simulation/` (DOM-free simulation services: genetics, spatial/traffic-control grids, types) |
+| 5   | ui       | `ui/`                                                                                                  |
+| 6   | pages    | `simulator/`, `landing/`, `race/`, `traffic/`, `world/page/`, every `entry.ts`                         |
+
+- A new top-level directory must be added to `CLASSIFY` in `scripts/layers.mjs` (unclassified files fail the repo check). `ALLOWED_UPWARD` there is empty and `check:repo` fails if it is not: there is no tolerated upward import. When a lower module needs something from above, add a port in the lower layer and inject the implementation from the page (`<preview-simulator>` exports `PreviewEngine`; `ts/landing/entry.ts` hands it a `PreviewSimulatorEngine` factory).
+- **UI tiers** (same rule, same source). A `ts/ui/` file's tier is its folder, checked by what it imports: an **atom** imports only atoms; a **molecule** imports atoms, molecules and VALUES from the math / base / domain layers — never browser storage, `store/`, `simulation/`, the view layer or an organism (a type-only import from a lower layer is fine; the single exception is `ts/ui/molecules/collapsibleToolbar.ts` reading a toolbar's collapsed flag); an **organism** imports anything the layer rule allows. A molecule that needs more is an organism — move the file, do not widen the rule.
+- **Views do not load the training logic.** A `ts/ui/organisms/` file may name a TYPE from `ts/simulation/genetics/` but must not value-import it (a `valueOnly` entry of `RESTRICTIONS` in `scripts/layers.mjs`; atoms and molecules are already kept out by the tier rule). The panel shows what it is given and reports through listeners; the simulator drives the `TrainingSession`.
+- **Explicit type imports.** `import type` for anything used only as a type (`consistent-type-imports` + `verbatimModuleSyntax`). What is left in the import list is exactly what the browser loads. `import { type X }` alone is banned (it still emits a side-effect import).
+- **No bare specifiers** in `ts/` — nothing resolves them in the browser.
+- **No runtime import cycles** (`check:repo`). Type-only cycles are fine.
+- **Lint guards** (`no-restricted-syntax` / `no-restricted-globals` in `eslint.config.mjs`): no TypeScript `private` keyword; no raw `keydown`/`keyup`/`touch*` listeners outside the documented exception files; no HTML-string DOM writes (`innerHTML`, `insertAdjacentHTML`) outside `ts/ui/**`, and inside it no markup built from data by hand (an interpolated template, `.map().join()`, `+`/`+=`) — use `setHtml(el, html`…`)` from `ts/ui/atoms/html.ts`; no `localStorage` outside `ts/storage/localStore.ts`; no `requestAnimationFrame`/`cancelAnimationFrame` outside `ts/rendering/frameLoop.ts` (two documented exceptions: the webcam sampling loop in `ts/car/controls/cameraControls.ts` and the scroll-driven frames in `ts/landing/landingPreview.ts`); no side-effect import (`import './x.js'`) outside a page `entry.ts`; no ambient `declare const` for an element id; no attribute, class or child write in the constructor of a class that extends `HTMLElement`.
+- **Compiler** (`tsconfig.json`): `noImplicitOverride`, `noUnusedParameters` (prefix with `_`), `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noEmitOnError`, `types: []` (no Node types in browser code). Tests are type-checked too, by `tsconfig.test.json`.
+- **Repo invariants** (`scripts/check-repo.mjs`): each page has `<meta charset>` first, the web-font link, and exactly one module entry whose `ts/` source exists; no raw colours outside `styles/tokens.css`; backticked repo paths in `AGENTS.md`/`README.md`/`docs/` must exist; `store/manifest.json` describes the bundled world and car files as they are (after changing one: `npm run store:manifest`). Raw font sizes, selectors defined in more than one stylesheet, and `#id` selectors in `styles/atoms/` / `styles/molecules/` are frozen in `scripts/check-repo.baseline.json`: a new one fails, and after fixing one run `npm run check:repo -- --update-baseline`.
+- **Complexity** (`tests/unit/benchmark/complexity.test.ts`): the per-import routines must grow near-linearly in operation count (4× the roads → at most ~8× the pairwise calls).
+
+### UI component hierarchy (`ts/ui/`)
+
+```
+ts/
+  input/                ← cross-cutting input handling: keyboardManager.ts (decoupled via ToolbarUpdater),
+  │                         types.ts (ShortcutBinding, KeyboardBindingManager port), latchedToggle.ts,
+  │                         pointerGestures.ts, simulatorShortcuts.ts, viewShortcuts.ts
+  ui/
+    atoms/                ← smallest building blocks: appIcon.ts, iconRegistry.ts, tooltip.ts, html.ts,
+    │                         dom.ts (checked page lookups), bootPage.ts, pageError.ts
+    molecules/            ← compound components: collapsibleToolbar (shared collapse helper), shortcutsToolbar,
+    │                         worldLayersToolbar, editorToolbar, layoutToolbar, animationLoopToolbar,
+    │                         modeControls, numInputRow, carConfigForm, carConfigPanel,
+    │                         generationProgress, previewSimulator
+    organisms/            ← full feature panels: trainingPanel (+ poolTable), trainingInitModal,
+                             humanTrainingPanel, humanTrainingConfigModal, trafficPanel, storePanel,
+                             worldEditorPanel, worldSetup (+ assetSelectors)
+```
+
+- **Templates live beside their element.** Every `*Template.ts` sits in the same `ts/ui/molecules/` or `ts/ui/organisms/` folder as the custom element that consumes it (e.g. `ts/ui/organisms/trafficPanelTemplate.ts`). Do not create `templates/` folders under domain directories (`ts/traffic/`, `ts/simulator/…`).
+
+- **Atoms**: the smallest pieces (`<app-icon>`, the `html` tag, checked lookups). They import only other atoms.
+- **Molecules**: single-purpose compound UI (custom elements and their helpers) that needs no data access — see "UI tiers" under Enforced rules for what they may import.
+- **Organisms**: feature panels that read the store, stored data or simulation services.
+- **Styles of the two reusable tiers carry no `#id` selector.** `styles/atoms/` and `styles/molecules/` still hold 53 of them, frozen in `scripts/check-repo.baseline.json` (`css-id-selector`): a new one fails `check:repo`; style by tag name or class.
+- **Custom-element convention** (golden file `ts/ui/organisms/trafficPanel.ts`; checked for all 16 elements by `tests/unit/panels/customElements.test.ts`):
+  - Render once, in `connectedCallback`, behind a private `#rendered` flag — connecting an element again keeps its DOM, state and listeners.
+  - The constructor writes nothing to the element (no `this.id`, attribute, class or child): `document.createElement(tag)` throws in a browser otherwise. An element whose CSS is keyed on an id sets `this.id` first thing in `connectedCallback`.
+  - Outward API is `setXListener(cb)`; inward API is plain methods taking data. No `set onX` property setters and no `setOnX`. (Still open: `configureSelectors({...})` and the modals' `open({ onStart, onCancel })` take callbacks in an options object.)
+  - Anything registered outside the element's own subtree (`window`, `document`, an observer) is registered in `connectedCallback` and removed in `disconnectedCallback`.
+  - A test must construct the element with `new Class()` or assert `instanceof Class`: a class imported only for a type cast is elided, the module never loads, and `document.createElement(tag)` returns a plain `HTMLElement`.
+- **One car-config form:** `ts/ui/molecules/carConfigForm.ts` holds the field table, `carConfigFieldsHtml({ prefix, layout })`, and `CarConfigForm` (`read(): CarInfo`, `write(info)`, `setLocked`). The training panel and human-training panel (through `CarConfigPanel`, prefix `car`) and the two start dialogs (`tiCar`, `htcCar`) all use it; do not read or write a car field anywhere else. Every number goes through `readNumInput` (`numInputRow.ts`): empty or not a number → the default; a typed 0 is kept only where the input's `min` allows it (0 AI cars, 0 ray offset). `inferHiddenLayers(brain)` lives in `ts/neural-network/topology.ts`.
+- All custom elements are defined in `ts/ui/`; non-UI logic stays in domain directories (`ts/simulator/`, `ts/store/`, etc.)
+
+### Math-layer type isolation
+
+`ts/math/heatmapGrid.ts` defines a local `VehiclePosition` interface instead of importing the `Car` type. Pure-math files must not import from `car/`, `rendering/`, or `neural-network/`.
+
+### Domain types isolation
+
+`BorderMode` and `LayoutMode` types are defined in `ts/simulation/types.ts` (shared domain types file). `EditorType` is defined in `ts/world/types.ts` (it is a world-editor domain type, consumed by the world layer and the editor toolbar molecule). UI molecules (`modeControls.ts`, `layoutToolbar.ts`, `editorToolbar.ts`) import these types rather than defining them, preventing upward FSD imports from domain logic to UI molecules. Add new shared domain types to the appropriate domain layer's types file, not in UI files.
+
+### Escaping `html` tag
+
+`ts/ui/atoms/html.ts` exports `html` (tagged template that escapes every interpolation unless it is itself `SafeHtml`, arrays included), `setHtml(el, safe)` (the only place data reaches `innerHTML`), and `trustedHtml(markup)` (for markup that is a constant of this codebase, e.g. the icon registry). Plain `el.innerHTML = X` is only for a static string or a template constant. Components take data, not markup: e.g. `HumanTrainingPanelElement.setBrainInfo(layers: BrainLayerInfo[])`.
+
+### Page contract — checked lookups, `bootPage`, no dead imports
+
+a page's HTML is a contract TypeScript cannot see. `ts/ui/atoms/dom.ts` exports `requireElement(tag, Class)`, `optionalElement(tag, Class)` and `requireById(id, Class)`: each throws a message naming the missing tag/id, or the element that is present but not an instance of `Class` (not registered). The class is a VALUE import, which `tsc` cannot elide, so the module that calls `customElements.define` loads because the element is used — never write `document.querySelector('some-tag') as SomeElement` with an `import type`. `SimulatorPageHost` (`ts/simulator/views/simulatorPageHost.ts`) holds the four canvases and shared toolbars of a simulator page this way (`animationLoopToolbar` and `worldLayersToolbar` are `null` on a page that does not declare them — the race page has no loop toolbar). Every `entry.ts` is `void bootPage(async () => { … })` (`ts/ui/atoms/bootPage.ts`): a throw during start-up shows a visible banner (`showPageError` in `ts/ui/atoms/pageError.ts`, styled by `styles/atoms/_page-error.css`) instead of a blank page. An entry's only side-effect imports are the two page-wide atoms (`appIcon.js`, `tooltip.js`) and an element the HTML declares but no code uses (the landing page's `<store-panel>`), each with a comment saying why; everywhere else a side-effect import is a lint error.
+
+### One frame loop
+
+`FrameLoop` (`ts/rendering/frameLoop.ts`, base layer) is the only module that schedules animation frames. `new FrameLoop({ step, render, onError })`: `start()`/`startNow()` are idempotent (never a second chain of frames), `stop()`, nestable `suspend()`/`resume()` (`step` does not run while suspended, `render` does), and a throw from `step` or `render` stops the loop, is kept in `error` and handed to `onError`. `SimulatorShell`, `WorldEditor` and `PreviewSimulatorEngine` compose it; the shell and the editor report through `showPageError`, the decorative landing preview logs and stays stopped. Pacing state is a plain `LoopState` (`paused`, `renderInterval`, `elapsedFrames`) owned by the shell — `<animation-loop-toolbar>` is a view: it shows the state it is given (`setPaused`, `setRenderInterval`, `setElapsedFrames`, `recordFrame`) and reports clicks through listeners (`setPauseToggleListener`, `setRenderIntervalListener`, `setResetTimeListener`). The shell's `setPaused()`/`togglePause()`/`pause()`/`isPaused()` are the API; a page may run without the toolbar.
+
+### `WorldItemsRenderer` collaborator
+
+Decorative-item rendering (flat placeholder outlines + distance-sorted pseudo-3D buildings/trees) is extracted from `World.draw()` into `WorldItemsRenderer` (`ts/world/worldItemsRenderer.ts`), following the same collaborator pattern as `WorldSignageRenderer`/`WorldBridgeRenderer`/`WorldRoadMarkingsRenderer` (constructed once by `World`, receives explicit params via `WorldItemsDrawOptions` — including `flatRoofs` from `buildingSource === 'osm'` — never calls back into `World`). Culls/sorts by cached footprint/canopy centroid (O(1)), not `Polygon.distanceToPoint`.
+
+### Single-lane road markings
+
+`WorldRoadMarkingsRenderer.#drawSimpleLaneMarkings` (`ts/world/worldRoadMarkingsRenderer.ts`) skips all center-line drawing when `laneCount <= 1` (prevents a dashed center line from making a 1-lane road look like 2 lanes). One-way arrows are still drawn via `WorldSignageRenderer.drawOneWayArrows`.
+
+### Road signage placement
+
+`ts/world/roadSignage.ts` is a pure-placement module (no canvas/DOM) that computes street-name labels (connected same-name segments grouped into street polylines, labels evenly spaced ~`STREET_LABEL_SPACING_PX` = 1000 px apart, min 1 per street, angles normalized upright, nudged/skipped within `LABEL_SIGN_AVOID_RADIUS_PX` = 100 px of a sign; display name chosen by the **signage display-language preference** — `ts/world/signageLanguage.ts`, values `native | en | he | ar | ru`, default `native`, persisted to `localStorage` under `sim:signageLanguage`; resolver prefers the chosen language then falls back `name` → `nameEn` → `nameHe` → `nameAr` → `nameRu`, grouping by the RESOLVED name), speed-limit signs (only at nodes where incident `maxSpeed` values change, offset `SPEED_SIGN_NODE_OFFSET_PX` = 60 px into each affected segment, plus one fallback sign per isolated uniform-limit zone), road shield signs (segments with `ref` tag grouped by ref into connected walks, badges spaced ~`ROAD_SHIELD_SPACING_PX` = 2000 px apart, colored by `highwayType`), and exit destination signs (green gantry signs on `_link` segments with `destination` tag, placed at the higher-tier endpoint). Rendering lives in the `WorldSignageRenderer` collaborator (`ts/world/worldSignageRenderer.ts`, Layer 2, canvas only in `draw*` methods), which owns the placement caches `#signageCache`, `#shieldCache`, and `#exitSignCache` keyed by the graph revision passed to each `draw*` call (the street-label cache key additionally folds the active `getSignageLanguage()` so a language change invalidates it) and exposes `drawRoadNames`/`drawSpeedLimits`/`drawRoadShields`/`drawExitSigns`/`drawOneWayArrows` (each takes `(ctx, graph, graphRevision, zoom?)` and applies the `MIN_SIGNAGE_ZOOM` early-return guard). `World` holds a `#signageRenderer` instance and delegates from `World.draw()` at the same call order; the pure placement math still lives in `roadSignage.ts`/`oneWayArrows.ts`. `Graph.hash()` folds every segment metadata field, so in the editor a metadata edit changes the hash, `syncGraphRevision()` bumps the revision, and the signage caches are rebuilt.
+
+### One-way arrow placement
+
+`ts/world/oneWayArrows.ts` is a pure-placement module (no canvas/DOM) that computes chain-aware one-way arrow positions using the shared walk helpers in `ts/world/streetWalk.ts` (extracted from `roadSignage.ts` — `WalkPiece`, `sharesEndpoint`, `buildConnectedComponents`, `orderSegmentWalk`). Connected one-way segments are chained into walks and arrows are spaced evenly (~`ONE_WAY_ARROW_SPACING_PX` = 200 px) along the total chain instead of per-segment. Arrows draw as a shaft line + filled triangular head via a single `WorldSignageRenderer.drawOneWayArrows()` pass after lane markings, cached in the renderer's `#oneWayArrowCache` keyed by the graph revision.
+
+### Road-type draw order
+
+`ts/world/roadTiers.ts` centralises a `HIGHWAY_TIER_RANK` table (motorway=9 → track=1, unknown/hand-drawn=0) and exports `sortEnvelopesByTier()` for stable ascending-rank sorting. `World` caches the sorted copy in `#drawOrderCache` (invalidated by a graph-revision change and reset in `generate()`). Asphalt fills draw tier-sorted so higher-class roads paint on top at overlaps; white borders, lane markings, one-way arrows, and signage stay globally on top.
+
+### Bridge shadows & lane-markings skip
+
+Bridge shadow/deck rendering lives in the `WorldBridgeRenderer` collaborator (`ts/world/worldBridgeRenderer.ts`), and lane/parking-lane rendering lives in the `WorldRoadMarkingsRenderer` collaborator (`ts/world/worldRoadMarkingsRenderer.ts`) — extracted from `World` alongside `WorldSignageRenderer`, following the same pattern (a collaborator instantiated once by `World`, receiving the tier-sorted envelope list or segments as explicit parameters rather than calling back into `World`). `World` holds `#roadMarkingsRenderer`/`#bridgeRenderer` fields and calls them from `draw()` at the same call sites/order as before. `WorldBridgeRenderer.drawShadows()` draws a drop-shadow for every envelope where `seg.bridge === true`, offset [4,6]px at `rgba(0,0,0,0.3)`, using the tier-sorted draw order so higher-tier bridges cast shadows on lower-tier roads. All bridge shadow polygons are accumulated into a **single path and filled once** — combining sub-paths in one `fill()` keeps overlaps (e.g. where two connected bridge segments' rounded end-caps meet) at a uniform 30% instead of stacking into a darker circle. Called before road borders but after asphalt fills. `WorldBridgeRenderer.drawDetails()` likewise paints the concrete deck overlay (`rgba(210,210,200,0.15)`) as a single combined path across all bridge envelopes for the same reason (its per-segment parapets/guardrails/joints are still drawn individually as lines). `WorldRoadMarkingsRenderer.drawLaneMarkings()` skips any segment where `seg.laneMarkings === false` (from OSM `lane_markings=no` tag) — no center line, no dividers, no arrows on that segment.
+
+### `utils.ts` split
+
+functions moved to `math/collision.ts` (`polysIntersect`, `nearestEdgeOffset`), `math/worldUnits.ts` (world-unit conversions like `WORLD_PIXELS_PER_METER`, `pxPerFrameToKmh`, `formatElapsedTime`), `math/color.ts` (`getRGBA`, `getRandomColor`), `math/serialization.ts` (`safeJsonParse`, `stripFileExtension` — pure helpers, so they live in the math layer and are importable from every layer without an upward import into `store/`). The legacy `utils.ts` barrel at the root of `ts/` has been removed — all consumers import directly from the source modules. `nearestEdgeOffset` is the shared ray-edge intersection utility used by both `sensorRaycaster.ts` and `sensor.ts` (no duplicate logic).

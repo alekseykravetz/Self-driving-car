@@ -16,6 +16,8 @@
  *            `#id` selectors in atom / molecule stylesheets are frozen at
  *            today's list (the baseline)
  *   docs     backticked repo paths in AGENTS.md / README.md / docs/ exist
+ *   agents   AGENTS.md stays a short rule list, and its page and storage-key
+ *            tables match the pages and the key registry
  *   store    store/manifest.json describes the bundled world and car files
  *            as they are (pages list a world from it without fetching it)
  *
@@ -315,6 +317,65 @@ function checkDocs() {
   return docs.length;
 }
 
+// ────────────────────────────────── AGENTS.md ───────────────────────────────
+
+/** AGENTS.md is read on every task: rules only, explanations go in docs/. */
+const AGENTS_MAX_LINES = 150;
+
+function checkAgents() {
+  const text = read('AGENTS.md');
+  const lines = text.replace(/\n$/, '').split('\n').length;
+  if (lines > AGENTS_MAX_LINES) {
+    fail(
+      'agents',
+      `AGENTS.md has ${lines} lines (limit ${AGENTS_MAX_LINES}). Keep each rule to one tagged line and move the explanation to the matching docs/*.md.`,
+    );
+  }
+
+  // Every page is in the page table.
+  const pages = ['index.html', ...walk('html', '.html')];
+  for (const page of pages) {
+    if (!text.includes(`\`${page}\``)) {
+      fail('agents', `AGENTS.md does not list the page ${page}`);
+    }
+  }
+
+  // The storage-key table and the key registry name the same keys.
+  const registry = /export const LS_KEYS = \{([\s\S]*?)\} as const;/.exec(
+    read('ts/storage/localStore.ts'),
+  );
+  if (!registry) {
+    fail('agents', 'LS_KEYS not found in ts/storage/localStore.ts');
+    return;
+  }
+  const declared = new Set(
+    [...stripComments(registry[1]).matchAll(/:\s*'([^']+)'/g)].map((m) => m[1]),
+  );
+  const listed = new Set();
+  let inTable = false;
+  for (const line of text.split('\n')) {
+    if (/^\| `localStorage` key/.test(line)) inTable = true;
+    else if (inTable && !line.startsWith('|')) inTable = false;
+    else if (inTable) {
+      const cell = line.split('|')[1] ?? '';
+      for (const m of cell.matchAll(/`([^`]+)`/g)) listed.add(m[1]);
+    }
+  }
+  for (const key of declared) {
+    if (!listed.has(key)) {
+      fail('agents', `localStorage key '${key}' is not in the AGENTS.md table`);
+    }
+  }
+  for (const key of listed) {
+    if (!declared.has(key)) {
+      fail(
+        'agents',
+        `AGENTS.md lists '${key}', which LS_KEYS does not declare`,
+      );
+    }
+  }
+}
+
 // ─────────────────────────────────── store ─────────────────────────────────
 
 /**
@@ -333,6 +394,7 @@ const tsCount = checkTsGraph();
 checkPages();
 const cssCount = checkCss();
 const docCount = checkDocs();
+checkAgents();
 checkStore();
 
 for (const list of Object.values(debt)) list.sort();

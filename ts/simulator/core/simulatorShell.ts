@@ -19,6 +19,7 @@ import { HeatmapRenderer } from '../../rendering/heatmapRenderer.js';
 import { FrameLoop, LoopState } from '../../rendering/frameLoop.js';
 import { showPageError } from '../../ui/atoms/pageError.js';
 import type { Car } from '../../car/car.js';
+import type { VisibleWorldRect } from '../../math/primitives/rect.js';
 
 /**
  * SimulatorShell — reusable scaffolding shared by every canvas-based simulator
@@ -303,18 +304,12 @@ export abstract class SimulatorShell {
    * Paint the heatmap overlay on the game canvas. Call from a subclass
    * `draw()` after the world + cars are drawn, while the viewport transform is
    * still applied to `gameCtx`. No-op when the toggle is off.
+   * @param visible - The frame's visible rectangle
+   *   (`viewport.getVisibleBounds()`), the same one the world was drawn with.
    */
-  drawHeatmap(viewPoint: { x: number; y: number }): void {
+  drawHeatmap(visible: VisibleWorldRect): void {
     if (!this.heatmapVisible) return;
-    const zoom = this.viewport?.zoom ?? 1;
-    const halfW = (this.gameCanvas.width / 2) * zoom;
-    const halfH = (this.gameCanvas.height / 2) * zoom;
-    this.heatmapRenderer.draw(this.gameCtx, {
-      minX: viewPoint.x - halfW,
-      minY: viewPoint.y - halfH,
-      maxX: viewPoint.x + halfW,
-      maxY: viewPoint.y + halfH,
-    });
+    this.heatmapRenderer.draw(this.gameCtx, visible);
   }
 
   /** Reset heatmap counters (call on simulation restart / world change). */

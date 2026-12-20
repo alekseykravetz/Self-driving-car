@@ -527,3 +527,25 @@ Preloaded assets bundled with the application. See [Store.md](Store.md) for full
 | `store/car/right_hand_rule_racer.car` | Car   | Default racer car (pure JSON)     |
 
 Pages no longer use `<script src="/saves/...">` tags. Instead, `StoreManager.initWithActiveWorld()` loads the manifest, the bundled cars and the selected world, and provides them synchronously to all app pages; other bundled worlds are fetched when picked.
+
+---
+
+## Reference notes
+
+Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each one supports as one line; the reasoning, the names and the history are here.
+
+### Untrusted files are validated at the door
+
+`.world` / `.car` files are shared between users and re-read from `localStorage`. `parseWorldInfo(raw)` (`ts/world/worldSchema.ts`) and `parseCarInfo(raw)` (`ts/car/carSchema.ts`) return `ParseResult<T>` (`ts/math/serialization.ts`): the typed value, or a reason the UI shows. They run at every ingress — the file pickers (`readWorldFile` / `readCarFile`), the bundled-asset fetch, and `StoreManager` start-up (an unusable stored entry is skipped with a warning, not deleted). Numbers must be real numbers (a numeric string is refused), a marking of an unknown type is dropped without losing the world, and a car / raw OSM JSON offered as a world is named for what it is. Page hosts never call `World.load` on stored data: they call `loadWorldOrEmpty(raw)` (`ts/world/loader/loadWorld.ts`), which falls back to an empty world and tells the user, so a bad world cannot stop a page from booting.
+
+### World file version + migrations
+
+`WORLD_SCHEMA_VERSION` (`ts/world/worldSchema.ts`, currently 3) is what `World.toJSON()` writes. `World.load` runs every step of `WORLD_MIGRATIONS` (in `world.ts`, ordered by `toVersion`) whose `toVersion` is above the file's version (absent = 1), and refuses a file with a HIGHER version instead of treating it as legacy. To change the format: bump the constant and append a step — never edit an existing one.
+
+### One `localStorage` module
+
+`ts/storage/localStore.ts` (base layer) holds the key registry `LS_KEYS` (+ `LEGACY_LS_KEYS`, `TOOLBAR_COLLAPSED_PREFIX`), from which the Store panel's tracked-key list derives, and `readString` / `readJson` / `writeString` / `writeJson` / `remove`. Reads never throw (blocked storage and corrupt JSON read as "nothing saved"); writes return `false` when the browser refuses them — callers decide how to tell the user. A loaded file that does not fit is returned with `persisted: false`, stays usable until reload, and is never written as the stored selection (`StoreManager` keeps that selection in memory).
+
+### Explicit save format
+
+nothing live reaches `JSON.stringify`. `World.toJSON()` composes `Graph.toJSON()` (`points` as `{x, y}`, `segments` via `Segment.toJSON()`: `p1`, `p2`, `oneWay`, `separated` + each set metadata key), `Marking.toJSON()` (`type`, `center`, `directionVector`, `width`, `height`, + `anchor` when anchored) and `Corridor.toJSON()` (`skeleton`, `borders`, `openStart`, `openEnd`); buildings and trees already had `toFootprint()`/`toInstance()`. Derived geometry (marking polygons/borders/support, light state, point `z`, OSM node ids) is not written — the loaders never read it, and old files that carry it still load. A new persisted field must be added to the matching `toJSON()` AND its loader; a new public field on a class is no longer saved by accident. `toXY(point)` (`ts/math/serialization.ts`) is the one saved form of a point. Exact key sets are pinned by `tests/unit/world/worldSerialization.test.ts` and `tests/unit/math/graph/graphSerialization.test.ts`.

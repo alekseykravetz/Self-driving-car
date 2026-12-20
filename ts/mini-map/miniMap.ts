@@ -230,7 +230,23 @@ export class MiniMap {
     );
     this.#ctx.scale(this.#scaler, this.#scaler);
 
+    // The mini-map shows a small window of the world: skip the segments that
+    // lie outside it instead of stroking every road of a city each frame.
+    const reach = this.#size / 2 / this.#scaler + 3 / this.#scaler;
+    const minX = viewPoint.x - reach;
+    const maxX = viewPoint.x + reach;
+    const minY = viewPoint.y - reach;
+    const maxY = viewPoint.y + reach;
     for (const segment of this.#graph.segments) {
+      const { p1, p2 } = segment;
+      if (
+        (p1.x < minX && p2.x < minX) ||
+        (p1.x > maxX && p2.x > maxX) ||
+        (p1.y < minY && p2.y < minY) ||
+        (p1.y > maxY && p2.y > maxY)
+      ) {
+        continue;
+      }
       drawSegment(this.#ctx, segment, {
         width: 3 / this.#scaler,
         color: roadColor,

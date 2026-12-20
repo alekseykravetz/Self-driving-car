@@ -68,7 +68,7 @@ const GUARD = {
   },
 };
 
-/** Documented exceptions (see the AGENTS.md "Known exception" bullets). */
+/** Documented exceptions (AGENTS.md "Input" rules; why: docs/Keyboard.md). */
 const RAW_LISTENER_FILES = [
   'ts/input/keyboardManager.ts', // the one key router
   'ts/car/controls/controls.ts', // KEYS car WASD/arrows

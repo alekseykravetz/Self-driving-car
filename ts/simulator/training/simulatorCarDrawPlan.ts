@@ -5,6 +5,26 @@ import {
   type SimulatorCarDrawItem,
   type SimulatorCarDrawPlan,
 } from './rendering/simulatorCars.js';
+import type { VisibleWorldRect } from '../../math/primitives/rect.js';
+import { WORLD_CULL_MARGIN_PX } from '../../world/worldViewCulling.js';
+
+/**
+ * The car cull bounds of a frame: its visible rectangle
+ * (`viewport.getVisibleBounds()`) grown by a margin, so a car straddling the
+ * screen edge is still drawn. Because the rectangle follows the zoom, every
+ * car on screen is inside the bounds at any zoom.
+ */
+export function carCullBounds(
+  visible: VisibleWorldRect,
+  margin: number = WORLD_CULL_MARGIN_PX,
+): { top: number; bottom: number; left: number; right: number } {
+  return {
+    top: visible.minY - margin,
+    bottom: visible.maxY + margin,
+    left: visible.minX - margin,
+    right: visible.maxX + margin,
+  };
+}
 
 /**
  * Classifies the simulation's cars into the layers the renderer draws and
@@ -13,7 +33,9 @@ import {
  * not.
  *
  * Each distinct car is converted once per call, so a car that appears in more
- * than one collection shares a single draw-data object.
+ * than one collection shares a single draw-data object. A regular car outside
+ * the cull bounds is left out before it is converted: with thousands of cars
+ * and a few on screen, the conversion is the cost.
  *
  * @param cars - The complete array of cars in the simulation.
  * @param bestPool - The pool of top-performing cars (current generation), best-first.
@@ -65,6 +87,17 @@ export function buildSimulatorCarDrawPlan(
       continue;
     }
     if (poolSet.has(car) || prevPoolSet.has(car)) continue;
+    // The renderer's own test for this layer, applied before the conversion.
+    if (
+      !(
+        car.y > viewportTop &&
+        car.y < viewportBottom &&
+        car.x > viewportLeft &&
+        car.x < viewportRight
+      )
+    ) {
+      continue;
+    }
     regular.push({ data: dataOf(car) });
   }
 

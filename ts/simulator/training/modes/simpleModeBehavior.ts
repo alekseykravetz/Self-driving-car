@@ -311,8 +311,7 @@ export class SimpleTrainingStrategy {
       trackedCar,
     );
 
-    const heatViewPoint = scale(this.#parent.viewport.getOffset(), -1);
-    this.#parent.drawHeatmap(heatViewPoint);
+    this.#parent.drawHeatmap(this.#parent.viewport.getVisibleBounds());
 
     const shownCar = trackedCar;
     this.#parent.drawNetworkVisualizer(

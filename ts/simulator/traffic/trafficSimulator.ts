@@ -30,6 +30,7 @@ import {
   queryTrafficControlsNearCar,
 } from '../../simulation/trafficControlUtils.js';
 import { getNearestSegment, scale } from '../../math/utils.js';
+import { pointInView } from '../../world/worldViewCulling.js';
 import { carAngleFromDirection } from '../../math/direction.js';
 import { Point } from '../../math/primitives/point.js';
 import type { BorderMode } from '../../simulation/types.js';
@@ -502,6 +503,8 @@ export class TrafficSimulator extends SimulatorShell {
     this.resizeLayout();
     this.viewport.reset();
     const viewPoint = scale(this.viewport.getOffset(), -1);
+    // The one visible rectangle of this frame.
+    const visible = this.viewport.getVisibleBounds();
 
     // Draw the world without its own cars; we render the placed cars ourselves
     // so we can grey-out wrecks and show the selected car's sensor.
@@ -509,7 +512,7 @@ export class TrafficSimulator extends SimulatorShell {
       viewPoint,
       showStartMarkings: false,
       layers: this.worldLayers,
-      screenBounds: this.viewport.getVisibleBounds(),
+      screenBounds: visible,
       renderRadius: this.viewport.getRenderRadius(),
     });
 
@@ -518,6 +521,9 @@ export class TrafficSimulator extends SimulatorShell {
     const selected = this.#statsPanel.getSelectedCar();
     for (let i = 0; i < this.#cars.length; i++) {
       const car = this.#cars[i];
+      // Off-screen cars are not drawn; the selected one always is, because
+      // its sensor rays reach further than the cull margin.
+      if (car !== selected && !pointInView(car, visible)) continue;
       if (car.damaged) {
         // Grey polygon (showMask:false renders damaged cars in grey).
         car.draw(this.gameCtx, { showMask: false });
@@ -533,7 +539,7 @@ export class TrafficSimulator extends SimulatorShell {
     // Ghost preview of the car that would spawn under the cursor.
     this.#drawSpawnPreview();
 
-    this.drawHeatmap(viewPoint);
+    this.drawHeatmap(visible);
 
     // When the network visualizer is hidden the mini-map floats over the green
     // game canvas, so it mirrors the world editor's palette (grey roads) and

@@ -20,6 +20,8 @@ import { getRandomColor } from '../math/color.js';
 import { carAngleFromDirection } from '../math/direction.js';
 import { Point } from '../math/primitives/point.js';
 import { scale } from '../math/utils.js';
+import type { VisibleWorldRect } from '../math/primitives/rect.js';
+import { pointInView } from '../world/worldViewCulling.js';
 import type { Segment } from '../math/primitives/segment.js';
 import { FrameLoop } from '../rendering/frameLoop.js';
 
@@ -346,23 +348,24 @@ export class PreviewSimulatorEngine {
 
     this.#viewport.reset();
     const viewPoint = scale(this.#viewport.getOffset(), -1);
+    // The one visible rectangle of this frame.
+    const visible = this.#viewport.getVisibleBounds();
 
     this.#world.draw(this.#ctx, {
       viewPoint,
       showStartMarkings: false,
-      screenBounds: this.#viewport.getVisibleBounds(),
-      renderRadius: this.#fullViewRenderRadius(),
+      screenBounds: visible,
+      renderRadius: this.#fullViewRenderRadius(visible),
     });
 
     for (const car of this.#cars) {
-      if (car.damaged) continue;
+      if (car.damaged || !pointInView(car, visible)) continue;
       car.draw(this.#ctx, { showMask: true });
     }
   }
 
   /** Render circle sized to reach the card's farthest corner. */
-  #fullViewRenderRadius(): number {
-    const b = this.#viewport!.getVisibleBounds();
+  #fullViewRenderRadius(b: VisibleWorldRect): number {
     const halfW = (b.maxX - b.minX) / 2;
     const halfH = (b.maxY - b.minY) / 2;
     return Math.hypot(halfW, halfH) + RENDER_RADIUS_MARGIN;

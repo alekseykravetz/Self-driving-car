@@ -38,7 +38,7 @@ From the just-complemented change, list every area touched:
 | `ts/store/`, serialization, save files          | `docs/SaveLoad.md`, `docs/Store.md`              |
 | `ts/math/`, primitives, grids, heatmaps         | `docs/Math.md`, `docs/Units.md`                  |
 | Audio / sound engine                            | `docs/Sound.md`                                  |
-| New project-wide convention                     | `AGENTS.md` (append to relevant section)         |
+| New project-wide convention                     | `AGENTS.md` (ONE tagged line) + the matching doc |
 
 ## Step 2 — Update each touched doc
 
@@ -68,7 +68,7 @@ When in doubt, fold the new info into an existing doc rather than spawning a new
 
 ## Step 4 — AGENTS.md conventions
 
-`AGENTS.md` is the single source of truth for **rules the codebase enforces**, not feature descriptions. Append to AGENTS.md ONLY when the change introduces:
+`AGENTS.md` is the single source of truth for **rules the codebase enforces**, not feature descriptions. It is capped at 150 lines (`npm run check:repo` fails above that). A new rule is ONE line in the matching group under "Rules" (or "Gotchas"), ending with what enforces it — `[tsc]`, `[lint]`, `[check]`, `[test: file]` or `[review]`; the reasoning, names and history go in the matching `docs/*.md`. A new page or `localStorage` key must be added to its table in "Pages and stored keys" (the repo check compares both). Add a line to AGENTS.md ONLY when the change introduces:
 
 - A new architectural rule (e.g. a new layer, a new isolation boundary, a new serialization pattern).
 - A new key gotcha that would bite the next person editing the code.

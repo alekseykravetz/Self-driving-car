@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { makeCar } from '../../../helpers/makeCar.js';
-import { buildSimulatorCarDrawPlan } from '../../../../ts/simulator/training/simulatorCarDrawPlan.js';
+import {
+  buildSimulatorCarDrawPlan,
+  carCullBounds,
+} from '../../../../ts/simulator/training/simulatorCarDrawPlan.js';
+import { WORLD_CULL_MARGIN_PX } from '../../../../ts/world/worldViewCulling.js';
 import type { Car } from '../../../../ts/car/car.js';
 
 /** A car at a recognizable position; `type` is forced without KEYS listeners. */
@@ -289,6 +293,114 @@ describe('buildSimulatorCarDrawPlan', () => {
         poolColor: 'red',
         previousPoolColor: 'blue',
       });
+    });
+  });
+
+  describe('culling by the frame rectangle', () => {
+    /** What `viewport.getVisibleBounds()` returns for a 1000×600 canvas. */
+    const visibleAt = (zoom: number, cx = 0, cy = 0) => ({
+      minX: cx - 500 * zoom,
+      maxX: cx + 500 * zoom,
+      minY: cy - 300 * zoom,
+      maxY: cy + 300 * zoom,
+    });
+    const at = (x: number, y: number): Car => {
+      const c = makeCar({ x, y, controlType: 'AI' });
+      c.type = 'AI';
+      return c;
+    };
+    const planFor = (cars: Car[], zoom: number) => {
+      const b = carCullBounds(visibleAt(zoom));
+      return buildSimulatorCarDrawPlan(
+        cars,
+        [],
+        b.top,
+        b.bottom,
+        true,
+        'gold',
+        [],
+        'deepskyblue',
+        b.left,
+        b.right,
+      );
+    };
+
+    it('the bounds are the visible rectangle plus a margin', () => {
+      expect(carCullBounds(visibleAt(2, 100, -50))).toEqual({
+        top: -650 - WORLD_CULL_MARGIN_PX,
+        bottom: 550 + WORLD_CULL_MARGIN_PX,
+        left: -900 - WORLD_CULL_MARGIN_PX,
+        right: 1100 + WORLD_CULL_MARGIN_PX,
+      });
+      expect(carCullBounds(visibleAt(1), 0)).toEqual({
+        top: -300,
+        bottom: 300,
+        left: -500,
+        right: 500,
+      });
+    });
+
+    it('zoomed far out, a car near the edge of the screen is in the plan', () => {
+      // Zoom 10: the screen shows ±5000 × ±3000. The old rule (view centre ±
+      // two canvases = ±2000 × ±1200) dropped these cars although they were
+      // on screen.
+      const nearEdge = [
+        at(0.9 * 5000, 0),
+        at(-0.9 * 5000, 0.9 * 3000),
+        at(0, -0.9 * 3000),
+      ];
+
+      expect(xs(planFor(nearEdge, 10).regular)).toEqual([4500, -4500, 0]);
+    });
+
+    it('zoomed in, a car far off screen is left out before it is converted', () => {
+      const onScreen = at(100, 100);
+      const offScreen = at(1900, 0); // inside the old ±2000 box, not on screen
+      let conversions = 0;
+      const original = offScreen.toDrawData.bind(offScreen);
+      offScreen.toDrawData = () => {
+        conversions++;
+        return original();
+      };
+
+      const plan = planFor([onScreen, offScreen], 1);
+
+      expect(xs(plan.regular)).toEqual([100]);
+      expect(conversions).toBe(0);
+    });
+
+    it('a car in the margin just outside the screen is still in the plan', () => {
+      const cars = [
+        at(500 + WORLD_CULL_MARGIN_PX - 1, 0),
+        at(500 + WORLD_CULL_MARGIN_PX + 1, 0),
+      ];
+
+      expect(xs(planFor(cars, 1).regular)).toEqual([
+        500 + WORLD_CULL_MARGIN_PX - 1,
+      ]);
+    });
+
+    it('pool and KEYS cars are in the plan wherever they are', () => {
+      const far = at(90000, 90000);
+      const keys = at(-90000, 0);
+      keys.type = 'KEYS';
+      const b = carCullBounds(visibleAt(1));
+
+      const plan = buildSimulatorCarDrawPlan(
+        [far, keys],
+        [far],
+        b.top,
+        b.bottom,
+        true,
+        'gold',
+        [],
+        'deepskyblue',
+        b.left,
+        b.right,
+      );
+
+      expect(xs(plan.currentPool)).toEqual([90000]);
+      expect(plan.keys?.data.x).toBe(-90000);
     });
   });
 });

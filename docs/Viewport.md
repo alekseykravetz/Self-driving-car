@@ -196,6 +196,24 @@ big OSM imports (see
 [Math § Render-time distance culling](Math.md#render-time-distance-culling-for-buildingstreescamera-perf)).
 The math is unit-tested in `tests/unit/viewport/viewport.test.ts`.
 
+**One rectangle per frame.** A host calls `getVisibleBounds()` once in its
+draw and hands the same rectangle to everything that culls: `world.draw`
+(`screenBounds`), the car cull (`carCullBounds(visible)` for the training
+simulator, `pointInView` for traffic and the landing preview), the heatmap
+(`shell.drawHeatmap(visible)`) and, in the world editor, each tool's
+`display(visible)`. The car cull follows the zoom: at zoom 10 a car near the
+edge of the screen is drawn, where the earlier "view centre ± two canvases"
+rule dropped it.
+
+**The world does not scan to cull.** `World.draw()` asks its static index for
+the road borders, lane-marking segments, asphalt envelopes and item
+placeholders in the rectangle (`world.queryVisible(kind, rect, margin)`), so
+the cost of a frame follows what is on screen, not the size of the map. See
+[Performance](Performance.md#static-geometry-index).
+
+**The mini-map** has its own window — `size / scaler` world px around the view
+point — and strokes only the roads that reach into it.
+
 ### Render radius (Alt + scroll)
 
 Buildings and trees are drawn only within a circle of `getRenderRadius()` world
@@ -657,3 +675,13 @@ this.miniMap.draw({
 ```
 
 The indicator draws in **screen space** (resets the canvas transform with `setTransform(1,0,0,1,0,0)`) so it always appears at the same position regardless of pan/zoom state.
+
+---
+
+## Reference notes
+
+Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each one supports as one line; the reasoning, the names and the history are here.
+
+### World view lifecycle
+
+the `Viewport`, `MiniMap` and 3D `Camera` of one world are built together by `createWorldView(options)` (`ts/viewport/worldView.ts`) and torn down together by its `dispose()` — `Viewport.dispose()` removes its four mouse listeners and its gesture recognizer, `MiniMap.dispose()` disables its input and drops the recenter callback. A simulator never calls `new Viewport` / `new MiniMap` / `new Camera`: it calls the shell's `openWorldView({ graph, zoom, offset, cameraStart, … })`, which disposes the previous view first (`shell.viewport` / `miniMap` / `camera` are read-only getters). `WorldEditor` disables its editors and disposes its view BEFORE loading the next world. The spawn pose is `getWorldStartInfo(world)` (`ts/world/startInfo.ts`): the first `Start` marking, else `{100, 100, 0}`. Still not disposed: the `document` key listeners of each KEYS car's `Controls`.

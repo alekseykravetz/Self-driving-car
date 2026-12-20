@@ -53,6 +53,22 @@ export interface TreeDrawOptions {
   viewPoint: Point;
 }
 
+/**
+ * The static geometry of a world that can be asked for by place instead of
+ * scanned: what does not move between two changes of the world.
+ */
+export interface StaticGeometry {
+  /** `world.roadBorders`. */
+  roadBorders: Segment;
+  /** `world.envelopes`, in generation order. */
+  envelopes: Envelope;
+  /** `world.graph.segments`. */
+  segments: Segment;
+  buildings: Building;
+  trees: Tree;
+}
+export type StaticGeometryKind = keyof StaticGeometry;
+
 export interface IWorld {
   graph: Graph;
   markings: Marking[];
@@ -76,6 +92,19 @@ export interface IWorld {
    */
   update(): void;
   draw(ctx: CanvasRenderingContext2D, options: WorldDrawOptions): void;
+  /**
+   * The items of one kind that could be within `radius` of a point, in their
+   * original order: a superset (boxes overlapping the square around the
+   * point), for a caller that then applies its own exact test. Optional — a
+   * world without an index (the simple road) is scanned whole, which is the
+   * same answer.
+   */
+  queryNear?<K extends StaticGeometryKind>(
+    kind: K,
+    x: number,
+    y: number,
+    radius: number,
+  ): readonly StaticGeometry[K][];
 }
 
 /**
@@ -129,9 +158,11 @@ export interface WorldDrawOptions {
   /** Per-layer visibility mask, merged over DEFAULT_LAYER_VISIBILITY. */
   layers?: Partial<WorldLayerVisibility>;
   /**
-   * Visible world rectangle for viewport culling. When provided, roads,
-   * envelopes, lane markings, parking glyphs, bridges, and markings whose
-   * bounding box lies fully off-screen are skipped. Omit to draw everything.
+   * Visible world rectangle for viewport culling — the ONE rectangle a host
+   * computes per frame (`viewport.getVisibleBounds()`). When provided, roads,
+   * envelopes, lane markings, parking glyphs, bridges, markings, item
+   * placeholders and cars that lie fully off-screen are skipped. Omit to draw
+   * everything.
    */
   screenBounds?: VisibleWorldRect;
 }

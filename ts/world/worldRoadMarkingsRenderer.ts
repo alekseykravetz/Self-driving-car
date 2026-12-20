@@ -22,7 +22,7 @@ export class WorldRoadMarkingsRenderer {
   /** Draws one-way arrows, hard-separation center lines, and dashed dividers. */
   drawLaneMarkings(
     ctx: CanvasRenderingContext2D,
-    segments: Segment[],
+    segments: readonly Segment[],
     screenBounds?: VisibleWorldRect,
   ): void {
     for (const seg of segments) {
@@ -47,7 +47,7 @@ export class WorldRoadMarkingsRenderer {
    */
   drawParkingLanes(
     ctx: CanvasRenderingContext2D,
-    segments: Segment[],
+    segments: readonly Segment[],
     screenBounds?: VisibleWorldRect,
   ): void {
     const bayLen = LANE_WIDTH_PX;
