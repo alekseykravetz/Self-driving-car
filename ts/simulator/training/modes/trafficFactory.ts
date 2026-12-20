@@ -1,6 +1,7 @@
 import { Car } from '../../../car/car.js';
 import { getRandomColor } from '../../../math/color.js';
 import { DEFAULT_CAR_CONFIG } from '../../../car/config.js';
+import type { RandomSource } from '../../../math/utils.js';
 
 const TRAFFIC_WIDTH = DEFAULT_CAR_CONFIG.width + 5;
 const TRAFFIC_HEIGHT = DEFAULT_CAR_CONFIG.height - 13;
@@ -56,10 +57,11 @@ export function generateTrafficRow(
   getLaneCenter: (lane: number) => number,
   laneCount: number,
   startAngle: number,
+  rng: RandomSource = Math.random,
 ): Car[] {
-  const filledCount = Math.floor(Math.random() * (laneCount - 1)) + 1;
+  const filledCount = Math.floor(rng() * (laneCount - 1)) + 1;
   const lanes = Array.from({ length: laneCount }, (_, i) => i);
-  const shuffledLanes = lanes.sort(() => Math.random() - 0.5);
+  const shuffledLanes = lanes.sort(() => rng() - 0.5);
   const activeLanes = shuffledLanes.slice(0, filledCount);
   return activeLanes.map(
     (lane) => new Car(trafficCarOptions(getLaneCenter(lane), y, startAngle)),

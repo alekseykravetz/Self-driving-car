@@ -160,12 +160,30 @@ export function lerp(a: number, b: number, t: number): number {
 }
 
 /**
+ * A source of uniform random floats in `[0, 1)` — the shape of `Math.random`.
+ * Anything random takes one as a parameter (default `Math.random`), so a test
+ * or a `?seed=` run can pass a seeded stream and get the same result twice.
+ */
+export type RandomSource = () => number;
+
+/**
+ * The seed a URL parameter asks for: a whole number of any sign, kept as an
+ * unsigned 32-bit value. `null` when the parameter is absent or not a number.
+ */
+export function parseSeed(text: string | null | undefined): number | null {
+  if (text === null || text === undefined || !/^-?\d+$/.test(text.trim())) {
+    return null;
+  }
+  return Number(text) >>> 0;
+}
+
+/**
  * Deterministic seeded pseudo-random generator (mulberry32). Returns a function
  * that yields the next float in [0, 1) each call. Used to reproduce tree canopy
  * prototype shapes from a small integer seed so worlds can store a seed instead
  * of baking full geometry.
  */
-export function mulberry32(seed: number): () => number {
+export function mulberry32(seed: number): RandomSource {
   let a = seed >>> 0;
   return function () {
     a |= 0;

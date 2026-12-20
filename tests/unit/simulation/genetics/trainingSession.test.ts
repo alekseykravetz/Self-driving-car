@@ -31,6 +31,7 @@ import {
   resolveInitialTrainingConfig,
 } from '../../../../ts/simulation/genetics/trainingSession.js';
 import type { TrainingSettings } from '../../../../ts/simulation/genetics/trainingSession.js';
+import { mulberry32 } from '../../../../ts/math/utils.js';
 
 const CAR_CONFIG: CarInfo = {
   ...DEFAULT_CAR_CONFIG,
@@ -410,5 +411,51 @@ describe('resolveInitialTrainingConfig', () => {
     expect(result.carConfig?.brain).toEqual({ levels: [] });
     expect(stored.has('bestPool')).toBe(true);
     expect(stored.has('bestBrain')).toBe(false);
+  });
+});
+
+describe('TrainingSession with an injected random source', () => {
+  /** Two generations of a seeded run, as the brains of every AI car. */
+  function run(seed: number | null): string[][] {
+    const score = new Map<Car, number>();
+    const session = new TrainingSession({
+      evaluateFitness: (car) => score.get(car) ?? 0,
+      getStartInfo: () => ({ x: 10, y: 20, angle: 0.5 }),
+      settings: { ...SETTINGS },
+      carConfig: CAR_CONFIG,
+      rng: seed === null ? undefined : mulberry32(seed),
+    });
+    session.initializeCars();
+    const first = aiCars(session).map(brainJson);
+    // Rank the cars by their position, so the pool is the same every run.
+    aiCars(session).forEach((car, i) => score.set(car, i));
+    session.nextGeneration();
+    return [first, aiCars(session).map(brainJson)];
+  }
+
+  it('repeats the first population and the next generation for a seed', () => {
+    const a = run(21);
+    const b = run(21);
+    expect(a[0]).toEqual(b[0]);
+    expect(a[1]).toEqual(b[1]);
+    // The populations are real: brains differ from car to car.
+    expect(new Set(a[0]).size).toBe(SETTINGS.carCount);
+  });
+
+  it('gives a different run for a different seed', () => {
+    expect(run(21)[0]).not.toEqual(run(22)[0]);
+  });
+
+  it('keeps the top pool unchanged and mutates the rest from it', () => {
+    const [first, second] = run(21);
+    // Fitness was the index, so the pool is the last two cars, best first.
+    expect(second.slice(0, 2)).toEqual([first[5], first[4]]);
+    for (const brain of second.slice(2)) {
+      expect(first).not.toContain(brain);
+    }
+  });
+
+  it('still varies from run to run without a seed', () => {
+    expect(run(null)[0]).not.toEqual(run(null)[0]);
   });
 });

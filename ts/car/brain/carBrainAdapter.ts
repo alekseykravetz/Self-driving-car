@@ -1,4 +1,5 @@
 import type { IntersectionPoint } from '../physics/sensorRaycaster.js';
+import type { RandomSource } from '../../math/utils.js';
 import { NeuralNetwork } from '../../neural-network/network.js';
 import type { SensorReading } from '../sensors/sensorReading.js';
 
@@ -12,8 +13,9 @@ export interface BrainControlOutput {
 }
 
 export class CarBrainAdapter {
-  static createBrain(layerCounts: number[]): Brain {
-    return new NeuralNetwork(layerCounts);
+  /** A new brain with random weights drawn from `rng` (default `Math.random`). */
+  static createBrain(layerCounts: number[], rng?: RandomSource): Brain {
+    return new NeuralNetwork(layerCounts, rng);
   }
 
   static serialize(brain: Brain): unknown {

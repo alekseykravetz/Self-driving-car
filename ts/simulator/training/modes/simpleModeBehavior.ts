@@ -7,7 +7,7 @@ import {
   generateTrafficRow,
 } from './trafficFactory.js';
 import { drawSimulatorCars } from '../simulatorCarDrawPlan.js';
-import { scale } from '../../../math/utils.js';
+import { scale, type RandomSource } from '../../../math/utils.js';
 
 export const SIMPLE_MODE_CONFIG = {
   initialTrafficY: -700,
@@ -25,6 +25,8 @@ export class SimpleSimState {
   traffic: Car[] = [];
   lastGeneratedTrafficY: number = INITIAL_TRAFFIC_Y;
   simpleViewY: number = 0;
+  /** Source of the random traffic rows (default `Math.random`). */
+  rng: RandomSource = Math.random;
 
   reset(startTrafficY: number = INITIAL_TRAFFIC_Y): void {
     this.traffic = [];
@@ -52,6 +54,7 @@ export function updateSimpleTraffic(
         (lane) => simpleWorld.getLaneCenter(lane),
         simpleWorld.getLaneCount(),
         startInfo.angle,
+        state.rng,
       ),
     );
   }
@@ -139,6 +142,7 @@ export class SimpleTrainingStrategy {
 
   constructor(parent: TrainingSimulator) {
     this.#parent = parent;
+    if (parent.rng) this.#simpleState.rng = parent.rng;
   }
 
   init(): void {

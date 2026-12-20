@@ -61,8 +61,9 @@ A module imports only its own layer and lower ones. `scripts/layers.mjs` is the 
   - Renderers take plain data: `CarRenderer.draw(ctx, CarDrawData)`; `ts/rendering/sensorRenderer.ts` imports nothing from `car/`; `ts/simulator/training/rendering/simulatorCars.ts` walks a plan and never imports `Car`. `[lint]`
   - `Sensor` holds no `Car` (it receives `(x, y, angle, polygons)`); `CarPhysics.update(state, controls)` is stateless; constants live in `ts/car/config.ts`. `[review]`
   - Simulation time advances in `update()`, never in `draw()`: every host calls `world.update()` exactly once per step, before the cars. `[test: tests/unit/world/world.test.ts]`
+  - Simulation randomness (brains, mutation, crossover, traffic rows, tree placement) comes from an injected `RandomSource` that defaults to `Math.random`; never a bare `Math.random()` there. `[test: tests/unit/simulation/randomSource.test.ts]`
   - Training state lives in `TrainingSession`; `<training-panel>` is its view and an organism never value-imports `ts/simulation/genetics/`. `[lint]` `[test: tests/unit/simulation/genetics/trainingSession.test.ts]`
-  - Only `ts/rendering/frameLoop.ts` schedules animation frames (exceptions: `ts/car/controls/cameraControls.ts`, `ts/landing/landingPreview.ts`); a blocking modal holds the simulation with the shell's `setModalOpen`. `[lint]`
+  - Only `ts/rendering/frameLoop.ts` schedules animation frames (exceptions: `ts/car/controls/cameraControls.ts`, `ts/landing/landingPreview.ts`); a blocking modal holds the simulation with the shell's `setModalOpen`; a page a human drives (race, human training) calls `useRealTimePacing()`. `[lint]`
   - A simulator opens a world with the shell's `openWorldView(...)` — never `new Viewport` / `new MiniMap` / `new Camera`; `createWorldView` builds and disposes the three together. `[test: tests/unit/viewport/worldView.test.ts]`
   - World-editor tools (`ts/world/editors/`) depend on ports only; `ts/world/page/worldEditorPage.ts` alone builds views and UI and touches the store. `[lint]`
   - Explicit save format: `static load(info)` + `toJSON()`, nothing live reaches `JSON.stringify`; a new persisted field goes in the serializer AND the loader. `[test: tests/unit/world/worldSerialization.test.ts]`
@@ -72,7 +73,7 @@ A module imports only its own layer and lower ones. `scripts/layers.mjs` is the 
   - One visible rectangle per frame: a host calls `viewport.getVisibleBounds()` once and culls the world, cars (`carCullBounds`), heatmap and editor overlays with it. `[review]`
   - Graph-derived caches are keyed by `World.graphRevision` — no `Graph.hash()` in a draw; code that edits a graph outside the world editor calls `world.markGraphChanged()`. `[test: tests/unit/world/worldGraphRevision.test.ts]`
   - Per-import routines stay near-linear (4× the roads → at most ~8× the pairwise calls): no all-pairs `Point.equals` / `Segment.includes` scan; use an `"x,y"` map or a `CellIndex` grid. `[test: tests/unit/benchmark/complexity.test.ts]`
-  - Long work is time-sliced with `runChunkedGenerator` behind `<generation-progress>`; the sync variants drain the same generators, so the output is identical. `[review]`
+  - Long work is time-sliced with `runChunkedGenerator` behind `<generation-progress>`; the sync variants drain the same generators, so the output is identical. A simulator page builds its world with `host.prebuildActiveWorld()` and switches with the shell's `switchWorld(...)`. `[test: tests/e2e/world-loading.spec.ts]`
 - **Custom elements** (golden file `ts/ui/organisms/trafficPanel.ts`)
   - Every custom element lives in `ts/ui/`; it renders once, in `connectedCallback`, behind `#rendered`, and its constructor writes nothing to the element. `[lint]` `[test: tests/unit/panels/customElements.test.ts]`
   - Outward API is `setXListener(cb)` (no `set onX`, no `setOnX`), inward API is plain methods taking data; anything registered outside the element's subtree is added in `connectedCallback` and removed in `disconnectedCallback`. `[test: tests/unit/panels/customElements.test.ts]`
@@ -113,7 +114,7 @@ A module imports only its own layer and lower ones. `scripts/layers.mjs` is the 
 | Page                       | Entry                                 | Purpose                                                       |
 | -------------------------- | ------------------------------------- | ------------------------------------------------------------- |
 | `index.html`               | `ts/landing/entry.ts`                 | Landing page, store panel                                     |
-| `html/simulator.html`      | `ts/simulator/entry.ts`               | Training (world mode; `?mode=simple` for the simple road)     |
+| `html/simulator.html`      | `ts/simulator/entry.ts`               | Training (`?mode=simple` simple road; `?seed=<n>` repeatable) |
 | `html/traffic.html`        | `ts/traffic/entry.ts`                 | Live traffic jam                                              |
 | `html/race.html`           | `ts/race/entry.ts`                    | Racing (`?mode=camera` or `?mode=phone`)                      |
 | `html/world.html`          | `ts/world/entry.ts`                   | World editor                                                  |

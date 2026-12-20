@@ -19,6 +19,7 @@ import {
   type PhysicsModel,
 } from './config.js';
 import type { Point } from '../math/primitives/point.js';
+import type { RandomSource } from '../math/utils.js';
 import type { ControlsState } from './carState.js';
 
 export type CarControls = Controls | PhoneControls | CameraControls;
@@ -62,6 +63,11 @@ export interface CarOptions {
     stateAware?: boolean;
   };
   callbacks?: CarCallbacks;
+  /**
+   * Source of this car's randomness: the initial brain weights and the
+   * human-backprop replay sampling. Default `Math.random`.
+   */
+  rng?: RandomSource;
 }
 
 export interface CarCallbacks {
@@ -105,7 +111,8 @@ export class Car {
 
   #learningFromHuman: boolean = false;
   #autopilot: boolean = false;
-  #learning: CarLearningManager = new CarLearningManager();
+  #learning: CarLearningManager;
+  #rng: RandomSource | undefined;
 
   constructor(opts: CarOptions) {
     this.x = opts.x;
@@ -130,17 +137,22 @@ export class Car {
     this.useBrain = opts.controlType === 'AI';
 
     this.#callbacks = opts.callbacks;
+    this.#rng = opts.rng;
+    this.#learning = new CarLearningManager(opts.rng);
 
     if (opts.controlType !== 'DUMMY') {
       this.sensor = new Sensor(opts.sensor);
-      this.brain = CarBrainAdapter.createBrain([
-        CarBrainAdapter.inputLayerSize(
-          this.sensor.rayCount,
-          this.sensor.stateAware,
-        ),
-        ...this.hiddenLayers,
-        NN_OUTPUT_COUNT,
-      ]);
+      this.brain = CarBrainAdapter.createBrain(
+        [
+          CarBrainAdapter.inputLayerSize(
+            this.sensor.rayCount,
+            this.sensor.stateAware,
+          ),
+          ...this.hiddenLayers,
+          NN_OUTPUT_COUNT,
+        ],
+        this.#rng,
+      );
     }
     this.controls = new Controls(opts.controlType);
 
@@ -193,14 +205,17 @@ export class Car {
       this.sensor.rayOffset = info.sensor.rayOffset;
       this.sensor.stateAware = info.sensor.stateAware ?? false;
       if (!info.brain && this.useBrain) {
-        this.brain = CarBrainAdapter.createBrain([
-          CarBrainAdapter.inputLayerSize(
-            this.sensor.rayCount,
-            this.sensor.stateAware,
-          ),
-          ...this.hiddenLayers,
-          NN_OUTPUT_COUNT,
-        ]);
+        this.brain = CarBrainAdapter.createBrain(
+          [
+            CarBrainAdapter.inputLayerSize(
+              this.sensor.rayCount,
+              this.sensor.stateAware,
+            ),
+            ...this.hiddenLayers,
+            NN_OUTPUT_COUNT,
+          ],
+          this.#rng,
+        );
       }
       if (
         this.brain &&

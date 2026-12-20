@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { FrameLoop, LoopState } from '../../../ts/rendering/frameLoop.js';
+import {
+  FrameLoop,
+  LoopState,
+  MAX_CATCH_UP_STEPS,
+} from '../../../ts/rendering/frameLoop.js';
 
 // ── Helpers ───────────────────────────────────────────────
 
@@ -370,6 +374,198 @@ describe('FrameLoop', () => {
       frames.flush(4);
       expect(calls).toEqual(['step', 'render@4']);
     });
+  });
+});
+
+describe('FrameLoop real-time pacing', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const count = (calls: string[], what: string): number =>
+    calls.filter((c) => c.startsWith(what)).length;
+
+  /** A paced loop that has run its base frame at t = 0. */
+  function pacedLoop(rate = 60) {
+    const frames = stubFrameQueue();
+    const made = makeLoop();
+    made.loop.setStepRate(rate);
+    made.loop.start();
+    frames.flush(0);
+    made.calls.length = 0;
+    return { ...made, frames };
+  }
+
+  /** Run `hz` evenly spaced frames: exactly one second of display time. */
+  function runOneSecond(
+    frames: ReturnType<typeof stubFrameQueue>,
+    hz: number,
+    from = 0,
+  ): void {
+    for (let k = 1; k <= hz; k++) frames.flush(from + (k * 1000) / hz);
+  }
+
+  it('is off by default: one step per animation frame at any rate', () => {
+    const frames = stubFrameQueue();
+    const { loop, calls } = makeLoop();
+    expect(loop.stepRate).toBeNull();
+    loop.start();
+    runOneSecond(frames, 144);
+    expect(count(calls, 'step')).toBe(144);
+    expect(count(calls, 'render')).toBe(144);
+  });
+
+  it('reports the rate it was given', () => {
+    const { loop } = makeLoop();
+    loop.setStepRate(60);
+    expect(loop.stepRate).toBeCloseTo(60, 10);
+    loop.setStepRate(null);
+    expect(loop.stepRate).toBeNull();
+  });
+
+  it('rejects a rate that is not positive', () => {
+    const { loop } = makeLoop();
+    expect(() => loop.setStepRate(0)).toThrow(RangeError);
+    expect(() => loop.setStepRate(-60)).toThrow(RangeError);
+    expect(() => loop.setStepRate(Number.NaN)).toThrow(RangeError);
+  });
+
+  it('steps once on its first frame, whatever the timestamp', () => {
+    const frames = stubFrameQueue();
+    const { loop, calls } = makeLoop();
+    loop.setStepRate(60);
+    loop.start();
+    frames.flush(123456);
+    expect(calls).toEqual(['step', 'render@123456']);
+  });
+
+  it('gives 60 steps over one second of 144 Hz frames', () => {
+    const { calls, frames } = pacedLoop();
+    runOneSecond(frames, 144);
+    expect(count(calls, 'step')).toBe(60);
+  });
+
+  it.each([60, 75, 90, 120, 165, 240])(
+    'gives 60 steps over one second at %i Hz',
+    (hz) => {
+      const { calls, frames } = pacedLoop();
+      runOneSecond(frames, hz);
+      expect(count(calls, 'step')).toBe(60);
+    },
+  );
+
+  it('catches up on a slower display: 60 steps over one second at 30 Hz', () => {
+    const { calls, frames } = pacedLoop();
+    runOneSecond(frames, 30);
+    expect(count(calls, 'step')).toBe(60);
+    expect(count(calls, 'render')).toBe(30);
+  });
+
+  it('draws only the frames that stepped', () => {
+    const { calls, frames } = pacedLoop();
+    runOneSecond(frames, 144);
+    expect(count(calls, 'render')).toBe(60);
+    // Every render directly follows a step: no frame is drawn twice.
+    calls.forEach((call, i) => {
+      if (call.startsWith('render')) expect(calls[i - 1]).toBe('step');
+    });
+  });
+
+  it('keeps scheduling frames through the ones it skips', () => {
+    const { loop, frames } = pacedLoop();
+    frames.flush(1); // 1 ms later: no step is due
+    expect(frames.size).toBe(1);
+    expect(loop.running).toBe(true);
+  });
+
+  it('steps exactly once per frame at about the step rate, despite jitter', () => {
+    const { calls, frames } = pacedLoop();
+    let t = 0;
+    // 16.2 / 17.1 ms alternate around the 16.67 ms period.
+    for (let k = 0; k < 40; k++) {
+      t += k % 2 === 0 ? 16.2 : 17.1;
+      frames.flush(t);
+    }
+    expect(count(calls, 'step')).toBe(40);
+    expect(calls.filter((_, i) => i % 2 === 0)).toEqual(Array(40).fill('step'));
+  });
+
+  it('never runs more than MAX_CATCH_UP_STEPS steps in one frame', () => {
+    const { calls, frames } = pacedLoop();
+    frames.flush(5000); // a 5 s stall (a hidden tab)
+    expect(count(calls, 'step')).toBe(MAX_CATCH_UP_STEPS);
+    expect(count(calls, 'render')).toBe(1);
+    // The stall is dropped, not replayed: the next frame is back to normal.
+    calls.length = 0;
+    frames.flush(5000 + 1000 / 60);
+    expect(count(calls, 'step')).toBe(1);
+  });
+
+  it('ignores a timestamp that goes backwards', () => {
+    const { calls, frames } = pacedLoop();
+    frames.flush(100);
+    calls.length = 0;
+    frames.flush(50);
+    expect(calls).toEqual([]);
+  });
+
+  it('owes nothing for the time spent suspended', () => {
+    const { loop, calls, frames } = pacedLoop();
+    loop.suspend();
+    frames.flush(1000);
+    frames.flush(2000);
+    // Suspended frames still render (the host keeps its layout sized).
+    expect(calls).toEqual(['render@1000', 'render@2000']);
+    loop.resume();
+    calls.length = 0;
+    frames.flush(2000 + 1000 / 60);
+    expect(count(calls, 'step')).toBe(1);
+  });
+
+  it('stops catching up when a step stops the loop', () => {
+    const frames = stubFrameQueue();
+    let steps = 0;
+    const { loop, calls } = makeLoop({
+      step: () => {
+        steps++;
+        if (steps === 2) loop.stop();
+      },
+    });
+    loop.setStepRate(60);
+    loop.start();
+    frames.flush(0);
+    frames.flush(1000); // 3 steps due; the first of them stops the loop
+    expect(count(calls, 'step')).toBe(2);
+    expect(frames.size).toBe(0);
+  });
+
+  it('starts afresh after stop(): the pause is not owed', () => {
+    const { loop, calls, frames } = pacedLoop();
+    loop.stop();
+    loop.start();
+    frames.flush(9000);
+    expect(calls).toEqual(['step', 'render@9000']);
+  });
+
+  it('startNow() steps once and measures from the first animation frame', () => {
+    const frames = stubFrameQueue();
+    const { loop, calls } = makeLoop();
+    loop.setStepRate(60);
+    loop.startNow(0);
+    expect(calls).toEqual(['step', 'render@0']);
+    // The first real frame carries a page-load timestamp, not a 7 s debt.
+    frames.flush(7000);
+    expect(count(calls, 'step')).toBe(2);
+    calls.length = 0;
+    runOneSecond(frames, 144, 7000);
+    expect(count(calls, 'step')).toBe(60);
+  });
+
+  it('goes back to one step per frame when pacing is switched off', () => {
+    const { loop, calls, frames } = pacedLoop();
+    loop.setStepRate(null);
+    runOneSecond(frames, 144);
+    expect(count(calls, 'step')).toBe(144);
   });
 });
 

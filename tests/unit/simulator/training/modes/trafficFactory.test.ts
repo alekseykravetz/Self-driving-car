@@ -8,6 +8,8 @@ import {
   generateTrafficRow,
 } from '../../../../../ts/simulator/training/modes/trafficFactory.js';
 
+import { mulberry32 } from '../../../../../ts/math/utils.js';
+
 function getLaneCenter(lane: number): number {
   const laneWidth = 60;
   return -90 + laneWidth / 2 + lane * laneWidth;
@@ -97,5 +99,32 @@ describe('generateTrafficRow', () => {
     for (const car of cars) {
       expect(car.x).toBe(-60);
     }
+  });
+});
+
+describe('generateTrafficRow with an injected random source', () => {
+  const lanesOf = (seed: number): number[] =>
+    generateTrafficRow(-500, getLaneCenter, 5, 0, mulberry32(seed)).map(
+      (car) => car.x,
+    );
+
+  it('fills the same lanes for the same seed', () => {
+    expect(lanesOf(3)).toEqual(lanesOf(3));
+  });
+
+  it('fills different lanes across seeds', () => {
+    const rows = new Set(
+      Array.from({ length: 20 }, (_, seed) => lanesOf(seed).join(',')),
+    );
+    expect(rows.size).toBeGreaterThan(1);
+  });
+
+  it('fills one lane when the source returns 0 and all but one near 1', () => {
+    expect(generateTrafficRow(-500, getLaneCenter, 4, 0, () => 0)).toHaveLength(
+      1,
+    );
+    expect(
+      generateTrafficRow(-500, getLaneCenter, 4, 0, () => 0.999),
+    ).toHaveLength(3);
   });
 });

@@ -199,7 +199,9 @@ export class TrafficSimulator extends SimulatorShell {
     this.toolbarPanel.configureSelectors({
       carMode: 'single',
       onWorldSelected: (entry) =>
-        this.#loadWorld((entry?.data as World) ?? null),
+        this.switchWorld((entry?.data as World) ?? null, (world) =>
+          this.#loadWorld(world),
+        ),
     });
   }
 

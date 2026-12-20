@@ -17,6 +17,7 @@ import type { NeuralNetwork } from '../../neural-network/network.js';
 import { HeatmapGrid } from '../../math/heatmapGrid.js';
 import { HeatmapRenderer } from '../../rendering/heatmapRenderer.js';
 import { FrameLoop, LoopState } from '../../rendering/frameLoop.js';
+import { SIMULATION_FPS } from '../../math/worldUnits.js';
 import { showPageError } from '../../ui/atoms/pageError.js';
 import type { Car } from '../../car/car.js';
 import type { VisibleWorldRect } from '../../math/primitives/rect.js';
@@ -105,6 +106,11 @@ export abstract class SimulatorShell {
   // True while the page's blocking modal holds the loop suspended.
   #modalOpen: boolean = false;
 
+  // Time-sliced world build of the page host, and the latest world pick (a
+  // build that finishes after a newer pick is dropped).
+  #prebuildWorld: (raw: unknown) => Promise<void>;
+  #worldPick = 0;
+
   // Spatial congestion heatmap. Off by default; toggled via the 🌡️ button on
   // the <world-layers-toolbar> "Overlays" group. Recording and rendering are
   // both gated on the toggle so there is zero overhead when the overlay is
@@ -136,6 +142,7 @@ export abstract class SimulatorShell {
     this.toolbarPanel = host.toolbarPanel;
     this.layoutToolbar = host.layoutToolbar;
     this.#loopToolbar = host.animationLoopToolbar ?? null;
+    this.#prebuildWorld = (raw) => host.prebuildWorld(raw);
     this.#wireLoopToolbar();
     this.worldLayersToolbar = host.worldLayersToolbar;
     if (this.worldLayersToolbar) {
@@ -382,6 +389,38 @@ export abstract class SimulatorShell {
     this.#modalOpen = open;
     if (open) this.loop.suspend();
     else this.loop.resume();
+  }
+
+  /**
+   * Open a world the user picked on the page: build it in time slices behind
+   * the progress overlay (the current world keeps running meanwhile), then
+   * hand the same data to `apply`, whose `loadWorldOrEmpty(raw)` gets the
+   * finished world at once. When the user picks again before a build is done,
+   * only the latest pick is applied.
+   */
+  switchWorld<T extends object>(
+    raw: T | null,
+    apply: (raw: T | null) => void,
+  ): void {
+    const pick = ++this.#worldPick;
+    void this.#prebuildWorld(raw)
+      .then(() => {
+        if (pick === this.#worldPick) apply(raw);
+      })
+      .catch((error: unknown) =>
+        showPageError('The world could not be opened', error),
+      );
+  }
+
+  /**
+   * Run the simulation in real time — `SIMULATION_FPS` steps per second at
+   * any display refresh rate — instead of one step per animation frame. For
+   * the pages a human drives (Race, Human Backpropagation): at 144 Hz they
+   * would otherwise run 2.4× too fast for the driver and report simulated
+   * seconds. Training and traffic keep stepping once per frame.
+   */
+  protected useRealTimePacing(): void {
+    this.loop.setStepRate(SIMULATION_FPS);
   }
 
   /**

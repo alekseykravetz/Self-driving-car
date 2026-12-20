@@ -8,6 +8,7 @@ import type { WorldSetupElement } from '../../../../ts/ui/organisms/worldSetup.j
 import type { WorldLayerVisibility } from '../../../../ts/world/types.js';
 import { DEFAULT_LAYER_VISIBILITY } from '../../../../ts/world/types.js';
 import { Graph } from '../../../../ts/math/graph/graph.js';
+import { SIMULATION_FPS } from '../../../../ts/math/worldUnits.js';
 import { Point } from '../../../../ts/math/primitives/point.js';
 import { Segment } from '../../../../ts/math/primitives/segment.js';
 import { Light } from '../../../../ts/world/markings/light.js';
@@ -174,8 +175,11 @@ class TestShell extends SimulatorShell {
   isPausedValue = false;
   onPausedRenderCalled = false;
 
+  updateCount = 0;
+
   override update(): void {
     this.updateCalled = true;
+    this.updateCount++;
   }
 
   override draw(time: number): void {
@@ -204,6 +208,11 @@ class TestShell extends SimulatorShell {
     const frame = pendingFrame;
     pendingFrame = null;
     frame?.(time);
+  }
+
+  /** Public view of the protected real-time pacing switch. */
+  paceInRealTime(): void {
+    this.useRealTimePacing();
   }
 
   /** Public view of the protected blocking-modal hold. */
@@ -270,6 +279,8 @@ function createShell<T extends TestShell = TestShell>(opts?: {
   mobile?: boolean;
   /** Shell subclass to construct (default: `TestShell`). */
   ShellClass?: new (...args: ConstructorParameters<typeof SimulatorShell>) => T;
+  /** The page host's time-sliced world build (default: resolves at once). */
+  prebuildWorld?: (raw: unknown) => Promise<void>;
 }): {
   shell: T;
   canvases: {
@@ -295,7 +306,8 @@ function createShell<T extends TestShell = TestShell>(opts?: {
       ? null
       : toolbars.animationLoopToolbar,
     worldLayersToolbar: wlt,
-  } as import('../../../../ts/simulator/views/simulatorPageHost.js').SimulatorPageHost;
+    prebuildWorld: opts?.prebuildWorld ?? (() => Promise.resolve()),
+  } as unknown as import('../../../../ts/simulator/views/simulatorPageHost.js').SimulatorPageHost;
 
   const ShellClass = (opts?.ShellClass ?? TestShell) as new (
     ...args: ConstructorParameters<typeof SimulatorShell>
@@ -631,6 +643,131 @@ describe('SimulatorShell', () => {
   });
 
   // ── Blocking modal ────────────────────────────────────
+
+  describe('switchWorld()', () => {
+    /** A build the test finishes by hand. */
+    function deferred(): { promise: Promise<void>; finish: () => void } {
+      let finish = (): void => {};
+      const promise = new Promise<void>((resolve) => (finish = resolve));
+      return { promise, finish };
+    }
+    const settle = async (): Promise<void> => {
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    };
+
+    it('builds the picked world through the host, then applies it', async () => {
+      const build = deferred();
+      const prebuildWorld = vi.fn(() => build.promise);
+      const { shell } = createShell({ prebuildWorld });
+      const picked = { graph: {} };
+      const apply = vi.fn();
+
+      shell.switchWorld(picked, apply);
+      await settle();
+
+      // The current world stays until the new one is built.
+      expect(prebuildWorld).toHaveBeenCalledWith(picked);
+      expect(apply).not.toHaveBeenCalled();
+
+      build.finish();
+      await settle();
+      expect(apply).toHaveBeenCalledTimes(1);
+      expect(apply.mock.calls[0][0]).toBe(picked);
+    });
+
+    it('passes "no world" (null) through', async () => {
+      const { shell } = createShell();
+      const apply = vi.fn();
+
+      shell.switchWorld(null, apply);
+      await settle();
+
+      expect(apply).toHaveBeenCalledWith(null);
+    });
+
+    it('applies only the latest pick when builds overlap', async () => {
+      const builds = [deferred(), deferred()];
+      let call = 0;
+      const { shell } = createShell({
+        prebuildWorld: () => builds[call++].promise,
+      });
+      const first = { name: 'first' };
+      const second = { name: 'second' };
+      const apply = vi.fn();
+
+      shell.switchWorld(first, apply);
+      shell.switchWorld(second, apply);
+      // The second build finishes first, then the first one.
+      builds[1].finish();
+      await settle();
+      builds[0].finish();
+      await settle();
+
+      expect(apply).toHaveBeenCalledTimes(1);
+      expect(apply.mock.calls[0][0]).toBe(second);
+    });
+
+    it('reports a failed build and leaves the current world alone', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { shell } = createShell({
+        prebuildWorld: () => Promise.reject(new Error('boom')),
+      });
+      const apply = vi.fn();
+
+      shell.switchWorld({ graph: {} }, apply);
+      await settle();
+
+      expect(apply).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalled();
+      error.mockRestore();
+    });
+  });
+
+  describe('useRealTimePacing()', () => {
+    /** One second of 144 Hz frames after the loop's first two frames. */
+    function runOneSecondAt144Hz(shell: TestShell): number {
+      shell.runAnimate(0); // synchronous first frame
+      shell.runAnimate(1000); // first animation frame: the pacing base
+      const before = shell.updateCount;
+      for (let k = 1; k <= 144; k++) shell.runAnimate(1000 + (k * 1000) / 144);
+      return shell.updateCount - before;
+    }
+
+    it('is off by default: the simulation steps once per animation frame', () => {
+      const { shell } = createShell();
+      expect(shell.exposedLoop.stepRate).toBeNull();
+      expect(runOneSecondAt144Hz(shell)).toBe(144);
+    });
+
+    it('steps SIMULATION_FPS times per second at any refresh rate', () => {
+      const { shell } = createShell();
+      shell.paceInRealTime();
+      expect(shell.exposedLoop.stepRate).toBeCloseTo(SIMULATION_FPS, 10);
+      expect(runOneSecondAt144Hz(shell)).toBe(SIMULATION_FPS);
+    });
+
+    it('counts the elapsed-time clock in steps, not display frames', () => {
+      const { shell } = createShell();
+      shell.paceInRealTime();
+      runOneSecondAt144Hz(shell);
+      // two start-up frames + one second of simulation
+      expect(shell.loopState.elapsedFrames).toBe(SIMULATION_FPS + 2);
+    });
+
+    it('does not step while paused, and owes nothing afterwards', () => {
+      const { shell } = createShell();
+      shell.paceInRealTime();
+      shell.runAnimate(0);
+      shell.runAnimate(1000);
+      shell.setPaused(true);
+      const before = shell.updateCount;
+      for (let k = 1; k <= 144; k++) shell.runAnimate(1000 + (k * 1000) / 144);
+      expect(shell.updateCount).toBe(before);
+      shell.setPaused(false);
+      shell.runAnimate(2000 + 1000 / 60);
+      expect(shell.updateCount).toBe(before + 1);
+    });
+  });
 
   describe('setModalOpen()', () => {
     it('holds update(), draw() and onPausedRender(); frames only size the layout', () => {

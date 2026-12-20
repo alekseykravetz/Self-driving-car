@@ -26,6 +26,7 @@ import { getWorldStartInfo } from '../../world/startInfo.js';
 import type { StartInfo } from '../../world/startInfo.js';
 import { Target } from '../../world/markings/target.js';
 import { Point } from '../../math/primitives/point.js';
+import { mulberry32, parseSeed, type RandomSource } from '../../math/utils.js';
 import type { Segment } from '../../math/primitives/segment.js';
 import type { Car } from '../../car/car.js';
 import type { IWorld } from '../../world/types.js';
@@ -63,6 +64,13 @@ export class TrainingSimulator extends SimulatorShell {
   // while it's shown.
   protected initModal: TrainingInitModalElement | null = null;
 
+  /**
+   * The run's random source when the page was opened with `?seed=<n>`:
+   * initial brains, crossover, mutation and simple-mode traffic rows then
+   * repeat from run to run. `undefined` (the default) means `Math.random`.
+   */
+  readonly rng: RandomSource | undefined;
+
   constructor(
     gameCanvas: HTMLCanvasElement,
     networkCanvas: HTMLCanvasElement,
@@ -91,6 +99,8 @@ export class TrainingSimulator extends SimulatorShell {
     );
 
     const params = new URLSearchParams(window.location.search);
+    const seed = parseSeed(params.get('seed'));
+    this.rng = seed === null ? undefined : mulberry32(seed);
     if (params.get('mode') === 'simple') {
       this.#strategy = new SimpleTrainingStrategy(this);
       this.#strategy.init();
@@ -176,6 +186,7 @@ export class TrainingSimulator extends SimulatorShell {
       getStartInfo: () => this.getStartInfo(),
       settings: panel.getSettings(),
       carConfig: panel.getCarSettings(),
+      rng: this.rng,
     });
 
     panel.setNextGenerationListener(() => {

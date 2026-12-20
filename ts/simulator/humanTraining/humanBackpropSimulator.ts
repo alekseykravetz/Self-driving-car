@@ -94,6 +94,8 @@ export class HumanBackpropSimulator extends SimulatorShell {
     host: SimulatorPageHost,
   ) {
     super(gameCanvas, networkCanvas, miniMapCanvas, cameraCanvas, host);
+    // A human drives here: one simulated second is one real second.
+    this.useRealTimePacing();
 
     // Scroll-to-zoom the mini-map (the main viewport already zooms on wheel).
     wireMiniMapWheelZoom(this.miniMapCanvas, () => this.miniMap);
@@ -129,7 +131,9 @@ export class HumanBackpropSimulator extends SimulatorShell {
       this.toolbarPanel.configureSelectors({
         carMode: 'single',
         onWorldSelected: (entry) =>
-          this.#initWorld((entry?.data as World | null) ?? null),
+          this.switchWorld((entry?.data as World | null) ?? null, (world) =>
+            this.#initWorld(world),
+          ),
       });
       this.toolbarPanel.hideGroups('car', 'tracking', 'tracking-sep');
       this.toolbarPanel.hideSelectedCarRow();

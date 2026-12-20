@@ -84,7 +84,9 @@ export class WorldTrainingStrategy {
     this.#parent.toolbarPanel.configureSelectors({
       carMode: 'multi',
       onWorldSelected: (entry) =>
-        this.initializeSimulator((entry?.data as World) ?? null),
+        this.#parent.switchWorld((entry?.data as World) ?? null, (world) =>
+          this.initializeSimulator(world),
+        ),
     });
 
     this.#parent.startSession({

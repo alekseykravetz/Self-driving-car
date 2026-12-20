@@ -18,7 +18,10 @@ import { Start } from './markings/start.js';
 import { Corridor } from './corridor.js';
 import { TrafficManager } from './trafficManager.js';
 import { WorldGenerator } from './generation/worldGenerator.js';
-import type { GenerationProgressCallback } from './generation/generationProgress.js';
+import {
+  drainGenerator,
+  type GenerationProgressCallback,
+} from './generation/generationProgress.js';
 import type {
   IWorld,
   StaticGeometry,
@@ -293,7 +296,18 @@ export class World implements IWorld {
     return hash;
   }
 
+  /** Build a world from its saved shape. Blocks until it is built. */
   static load(input: World | WorldFileInfo): World {
+    return drainGenerator(World.loadGen(input));
+  }
+
+  /**
+   * {@link load} as a generator that yields a `[0, 1]` progress fraction while
+   * the road geometry — nearly all of the cost on a city-sized world — is
+   * rebuilt, so a page can time-slice it with `runChunkedGenerator`. `load`
+   * drains this same generator, so both give the same world.
+   */
+  static *loadGen(input: World | WorldFileInfo): Generator<number, World> {
     // A validated file (`parseWorldInfo`) and a live World share the fields
     // read below; the rest of this method treats both as the saved shape.
     const info = input as World;
@@ -333,7 +347,7 @@ export class World implements IWorld {
 
     // Rebuild cheap road geometry from the graph (dropped from v2 files, and
     // recomputed rather than trusted even for v1 files — it is deterministic).
-    WorldGenerator.generateRoads(world);
+    yield* WorldGenerator.generateRoadsGen(world);
 
     const decoration = (info as LegacyWorldInfo).decoration;
     if (decoration) {

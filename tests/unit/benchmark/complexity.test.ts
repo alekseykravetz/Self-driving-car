@@ -140,6 +140,27 @@ describe('complexity: per-import routines stay near-linear', () => {
     expect(ratio).toBeLessThanOrEqual(MAX_GROWTH);
   });
 
+  it('streetWalk: orderSegmentWalk on one meshed component', () => {
+    // A city's street grid is ONE component that the walk covers in thousands
+    // of chains. Finding each chain's start by rescanning the unvisited
+    // segments was quadratic (4 s on the bundled city world's first draw) and
+    // invisible to `countOps`: the rescan is all map lookups.
+    const lookups = (k: number): number => {
+      const component = makeGrid(k).segments;
+      const spy = vi.spyOn(Map.prototype, 'get');
+      orderSegmentWalk(component);
+      const calls = spy.mock.calls.length;
+      spy.mockRestore();
+      return calls;
+    };
+    const small = lookups(LARGE);
+    const large = lookups(LARGE * 2);
+    const sizeRatio = segmentCount(LARGE * 2) / segmentCount(LARGE);
+    expect(small).toBeGreaterThan(0);
+    // Linear is ~4.1×; the rescan measured ~7.8×.
+    expect(large / small).toBeLessThanOrEqual(sizeRatio * 1.5);
+  });
+
   it('TrafficManager crossroad detection', () => {
     const { ratio } = growth((graph) => {
       // One light, so the crossroad scan (skipped when there are none) runs.

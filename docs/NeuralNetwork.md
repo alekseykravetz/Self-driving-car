@@ -380,6 +380,18 @@ Input layer size is chosen by `CarBrainAdapter.inputLayerSize(rayCount, stateAwa
 
 ## Genetic Algorithm (Neuroevolution)
 
+**Random source.** Every random draw below takes an optional `rng: RandomSource`
+(`() => number`, `ts/math/utils.ts`) that defaults to `Math.random`: the
+`NeuralNetwork` constructor, `mutate`, `crossover`, `mutateFromPool`,
+`CarBrainAdapter.createBrain`, `CarLearningManager` (replay sampling and input
+noise), `Car` (`CarOptions.rng`), `createCarsForTraining` and
+`applyPoolToCars`. The code samples below write `Math.random()` for brevity.
+Pass `mulberry32(seed)` to make a run repeatable — the training page does this
+for `?seed=<n>` (see [Simulators.md](Simulators.md)). Two networks built or
+mutated from the same seed are identical (`tests/unit/neural-network/network.test.ts`),
+and `tests/unit/simulation/randomSource.test.ts` fails on a bare
+`Math.random()` call in these modules.
+
 ### Mutation (`NeuralNetwork.mutate`)
 
 ```typescript
@@ -458,7 +470,7 @@ This combines **exploitation** (crossover from proven parents) with **exploratio
 ### Population Generation (`createCarsForTraining`)
 
 ```typescript
-function createCarsForTraining(count, type, config, startInfo): Car[] {
+function createCarsForTraining(count, type, config, startInfo, rng?): Car[] {
   // Create N cars at the start position with given config
   // All cars are identical initially (same position, same physics)
 }
