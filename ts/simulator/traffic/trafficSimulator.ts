@@ -17,24 +17,25 @@ import type { World } from '../../world/world.js';
 import type { CarInfo } from '../../car/car.js';
 import { Car } from '../../car/car.js';
 import type { SensorTrafficControl } from '../../car/sensors/sensor.js';
-import { Viewport } from '../../viewport/viewport.js';
-import { Camera } from '../../camera/camera.js';
-import { MiniMap, wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
+import { wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
 import { StoreManager } from '../../store/storeManager.js';
 import { loadWorldOrEmpty } from '../../world/loader/loadWorld.js';
 import { getRandomColor } from '../../math/color.js';
-import { buildRoadBorders, queryBordersNearCar } from '../spatialGridUtils.js';
+import {
+  buildRoadBorders,
+  queryBordersNearCar,
+} from '../../simulation/spatialGridUtils.js';
 import {
   buildTrafficControls,
   queryTrafficControlsNearCar,
-} from '../trafficControlUtils.js';
+} from '../../simulation/trafficControlUtils.js';
 import { getNearestSegment, scale } from '../../math/utils.js';
 import { carAngleFromDirection } from '../../math/direction.js';
 import { Point } from '../../math/primitives/point.js';
-import type { BorderMode } from '../types.js';
+import type { BorderMode } from '../../simulation/types.js';
 import { BODY_MARGIN_RATIO } from '../../car/config.js';
 import { Light } from '../../world/markings/light.js';
-import { Start } from '../../world/markings/start.js';
+import { getWorldStartInfo } from '../../world/startInfo.js';
 import type { Segment } from '../../math/primitives/segment.js';
 
 /**
@@ -241,27 +242,18 @@ export class TrafficSimulator extends SimulatorShell {
     this.#statsPanel.setCars(this.#cars);
     this.resetHeatmap();
 
-    this.viewport = new Viewport(
-      this.gameCanvas,
-      this.#world.zoom,
-      this.#world.offset,
-    );
-    this.viewport.setMode(this.toolbarPanel.viewportMode);
-
-    this.miniMap = new MiniMap(
-      this.miniMapCanvas,
-      this.#world.graph,
-      this.miniMapCanvas.width,
-    );
-    this.miniMap.setOnRecenter((p) => this.viewport?.recenterOn(p));
-    this.miniMap.enableInput();
-
-    const startInfo = this.#getStartInfo();
-    this.camera = new Camera(startInfo);
+    const startInfo = getWorldStartInfo(this.#world);
+    const { viewport } = this.openWorldView({
+      graph: this.#world.graph,
+      zoom: this.#world.zoom,
+      offset: this.#world.offset,
+      viewportMode: this.toolbarPanel.viewportMode,
+      cameraStart: startInfo,
+    });
 
     // Snap the viewport to the start so the first click lands on visible road.
-    this.viewport.offset.x = -startInfo.x;
-    this.viewport.offset.y = -startInfo.y;
+    viewport.offset.x = -startInfo.x;
+    viewport.offset.y = -startInfo.y;
 
     this.#roadBorders = buildRoadBorders(this.#world);
     this.#borderGrid = new SpatialHashGrid(GRID_CELL_SIZE);
@@ -662,28 +654,5 @@ export class TrafficSimulator extends SimulatorShell {
     this.viewport.offset.x = -car.x;
     this.viewport.offset.y = -car.y;
     this.camera?.move(car);
-  }
-
-  #getStartInfo(): { x: number; y: number; angle: number } {
-    if (!this.#world) {
-      return { x: 100, y: 100, angle: 0 };
-    }
-
-    const startMarkings = this.#world.markings.filter(
-      (m): m is Start => m instanceof Start,
-    );
-
-    const startPoint = startMarkings.length
-      ? startMarkings[0].center
-      : new Point(100, 100);
-    const direction = startMarkings.length
-      ? startMarkings[0].directionVector
-      : new Point(0, -1);
-
-    return {
-      x: startPoint.x,
-      y: startPoint.y,
-      angle: carAngleFromDirection(direction),
-    };
   }
 }

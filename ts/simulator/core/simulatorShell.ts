@@ -4,7 +4,9 @@ import { NetworkVisualizer } from '../../neural-network/visualizer.js';
 import type { Viewport } from '../../viewport/viewport.js';
 import type { MiniMap } from '../../mini-map/miniMap.js';
 import type { Camera } from '../../camera/camera.js';
-import type { WorldSetupElement } from '../../ui/molecules/worldSetup.js';
+import { createWorldView } from '../../viewport/worldView.js';
+import type { WorldView, WorldViewOptions } from '../../viewport/worldView.js';
+import type { WorldSetupElement } from '../../ui/organisms/worldSetup.js';
 import type { LayoutToolbarElement } from '../../ui/molecules/layoutToolbar.js';
 import type { AnimationLoopToolbarElement } from '../../ui/molecules/animationLoopToolbar.js';
 import type { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
@@ -25,7 +27,8 @@ import type { Car } from '../../car/car.js';
  * It owns the generic, non-domain pieces that every simulator needs:
  *   - the four canvases + their 2D contexts (top-down game, 3D camera,
  *     neural-network visualizer, mini-map)
- *   - the Viewport, MiniMap and Camera references
+ *   - the per-world view (Viewport, MiniMap, Camera), built by
+ *     `openWorldView()` and disposed when the next world replaces it
  *   - the shared `<world-setup>` / `<layout-toolbar>` element refs
  *   - the multi-panel responsive layout/resize wiring
  *   - the frame loop (`FrameLoop`) and its pacing state (`LoopState`: paused,
@@ -67,9 +70,9 @@ export abstract class SimulatorShell {
   protected cameraCanvas: HTMLCanvasElement;
   cameraCtx: CanvasRenderingContext2D;
 
-  viewport: Viewport | null = null;
-  miniMap: MiniMap | null = null;
-  camera: Camera | null = null;
+  // The current world's viewport, mini-map and camera. Replaced as a unit by
+  // `openWorldView()`, which disposes the previous world's first.
+  #worldView: WorldView | null = null;
 
   // Shared UI panels (custom elements present on every simulator page).
   toolbarPanel: WorldSetupElement;
@@ -161,6 +164,40 @@ export abstract class SimulatorShell {
     if (window.matchMedia('(max-width: 768px)').matches) {
       this.layoutToolbar.applyMobileDefaults();
     }
+  }
+
+  /** Top-down viewport of the current world; `null` before the first load. */
+  get viewport(): Viewport | null {
+    return this.#worldView?.viewport ?? null;
+  }
+
+  /** Mini-map of the current world; `null` before the first load. */
+  get miniMap(): MiniMap | null {
+    return this.#worldView?.miniMap ?? null;
+  }
+
+  /** 3D camera of the current world; `null` before the first load. */
+  get camera(): Camera | null {
+    return this.#worldView?.camera ?? null;
+  }
+
+  /**
+   * Build the viewport, mini-map and camera for a newly loaded world, on this
+   * page's game and mini-map canvases, and make them current. The previous
+   * world's view is disposed first, so its input listeners stop handling the
+   * shared canvases (a race restart or a world switch used to leave one more
+   * live `Viewport` behind each time).
+   */
+  openWorldView(
+    options: Omit<WorldViewOptions, 'gameCanvas' | 'miniMapCanvas'>,
+  ): WorldView {
+    this.#worldView?.dispose();
+    this.#worldView = createWorldView({
+      ...options,
+      gameCanvas: this.gameCanvas,
+      miniMapCanvas: this.miniMapCanvas,
+    });
+    return this.#worldView;
   }
 
   /**

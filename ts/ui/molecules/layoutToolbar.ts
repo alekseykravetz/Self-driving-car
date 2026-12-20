@@ -1,4 +1,4 @@
-import type { LayoutMode } from '../../simulator/types.js';
+import type { LayoutMode } from '../../simulation/types.js';
 import { makeToolbarCollapsible } from './collapsibleToolbar.js';
 import { LAYOUT_TOOLBAR_TEMPLATE } from './layoutToolbarTemplate.js';
 
@@ -11,12 +11,13 @@ export class LayoutToolbarElement extends HTMLElement {
   #onLayoutModeChange: ((mode: LayoutMode) => void) | null = null;
   #onPanelToggle: (() => void) | null = null;
 
-  constructor() {
-    super();
-    this.id = 'layoutToolbar';
-  }
+  /** Rendered once: a reconnect keeps the DOM, state and listeners. */
+  #rendered = false;
 
   connectedCallback(): void {
+    if (this.#rendered) return;
+    this.#rendered = true;
+    this.id = 'layoutToolbar';
     this.innerHTML = LayoutToolbarElement.template;
     this.#initLayoutButtons();
     this.#initPanelToggles();

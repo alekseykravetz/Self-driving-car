@@ -148,6 +148,16 @@ export class MiniMap {
     this.#canvas.style.cursor = 'pointer';
   }
 
+  /**
+   * Release everything this mini-map holds on the page (its input listeners).
+   * A host calls it before building the next mini-map on the same canvas.
+   * Idempotent.
+   */
+  dispose(): void {
+    this.disableInput();
+    this.#onRecenter = null;
+  }
+
   /** Disables input. */
   disableInput(): void {
     this.#gestures?.disable();

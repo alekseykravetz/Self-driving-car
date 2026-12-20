@@ -8,20 +8,20 @@ import {
   getTopAICars,
   getTopCarInfoPool,
   applyPoolToCars,
-} from '../../simulator/training/genetics/poolManager.js';
+} from '../../simulation/genetics/poolManager.js';
 import {
   loadPoolFromStorage,
   savePoolToStorage,
   discardStoredPool,
   downloadCarFiles,
-} from '../../simulator/training/genetics/storageManager.js';
+} from '../../simulation/genetics/storageManager.js';
 import {
   formatMetersFromWorldPixels,
   formatKmhFromPxPerFrame,
 } from '../../math/worldUnits.js';
 import { CarConfigPanel } from '../molecules/carConfigPanel.js';
 import { readNumInput } from '../molecules/numInputRow.js';
-import { PoolTable } from '../molecules/poolTable.js';
+import { PoolTable } from './poolTable.js';
 
 export interface TrainingManagerOptions {
   evaluateFitness: (car: Car) => number;
@@ -90,12 +90,13 @@ export class TrainingPanelElement extends HTMLElement {
   // Idle range wrapper
   #idleRangeWrap: HTMLElement | null = null;
 
-  constructor() {
-    super();
-    this.id = 'trainingManagerPanel';
-  }
+  /** Rendered once: a reconnect keeps the DOM, state and listeners. */
+  #rendered = false;
 
   connectedCallback(): void {
+    if (this.#rendered) return;
+    this.#rendered = true;
+    this.id = 'trainingManagerPanel';
     this.innerHTML = TrainingPanelElement.template;
   }
 
@@ -109,7 +110,7 @@ export class TrainingPanelElement extends HTMLElement {
   }
 
   /** Route the "New Training" button through `handler` instead of restarting. */
-  setNewTrainingHandler(handler: () => void): void {
+  setNewTrainingListener(handler: () => void): void {
     this.#newTrainingHandler = handler;
   }
 
@@ -259,10 +260,6 @@ export class TrainingPanelElement extends HTMLElement {
 
   public getCarSettings(): CarInfo {
     return this.#carConfigPanel.getCarSettings();
-  }
-
-  public get hiddenLayers(): number[] {
-    return this.#carConfigPanel.hiddenLayers;
   }
 
   public setCarSettings(info: CarInfo): void {

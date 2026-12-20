@@ -1,4 +1,4 @@
-import type { BorderMode, TrackingMode } from '../../simulator/types.js';
+import type { BorderMode, TrackingMode } from '../../simulation/types.js';
 
 export type ToolbarViewportMode = 'mouse' | 'touchpad';
 

@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SimulatorShell } from '../../../../ts/simulator/core/simulatorShell.js';
-import type { LayoutMode } from '../../../../ts/simulator/types.js';
+import type { LayoutMode } from '../../../../ts/simulation/types.js';
 import type { AnimationLoopToolbarElement } from '../../../../ts/ui/molecules/animationLoopToolbar.js';
 import type { LayoutToolbarElement } from '../../../../ts/ui/molecules/layoutToolbar.js';
 import type { WorldLayersToolbarElement } from '../../../../ts/ui/molecules/worldLayersToolbar.js';
-import type { WorldSetupElement } from '../../../../ts/ui/molecules/worldSetup.js';
+import type { WorldSetupElement } from '../../../../ts/ui/organisms/worldSetup.js';
 import type { WorldLayerVisibility } from '../../../../ts/world/types.js';
 import { DEFAULT_LAYER_VISIBILITY } from '../../../../ts/world/types.js';
 import { Graph } from '../../../../ts/math/graph/graph.js';
@@ -836,6 +836,105 @@ describe('SimulatorShell', () => {
 
       expect(clearSpy).toHaveBeenCalled();
       clearSpy.mockRestore();
+    });
+  });
+
+  // ── World view (viewport, mini-map, camera) ───────────
+
+  describe('world view', () => {
+    type ListenerMock = ReturnType<typeof vi.fn>;
+    interface ListenerTarget {
+      addEventListener: ListenerMock;
+      removeEventListener: ListenerMock;
+    }
+
+    /** Listeners added to a mock target and not removed again. */
+    function liveListeners(target: unknown): number {
+      const t = target as ListenerTarget;
+      const live: [unknown, unknown][] = t.addEventListener.mock.calls.map(
+        (call) => [call[0], call[1]],
+      );
+      for (const [type, handler] of t.removeEventListener.mock.calls) {
+        const i = live.findIndex(([ty, h]) => ty === type && h === handler);
+        if (i >= 0) live.splice(i, 1);
+      }
+      return live.length;
+    }
+
+    const graph = () => new Graph([], []);
+
+    beforeEach(() => {
+      // The viewport and the mini-map listen for mouseup on window.
+      globalThis.window.addEventListener = vi.fn();
+      globalThis.window.removeEventListener = vi.fn();
+    });
+
+    it('has no viewport, mini-map or camera before a world is opened', () => {
+      const { shell } = createShell();
+
+      expect(shell.viewport).toBeNull();
+      expect(shell.miniMap).toBeNull();
+      expect(shell.camera).toBeNull();
+    });
+
+    it('openWorldView builds the view on the page canvases', () => {
+      const { shell, canvases } = createShell();
+
+      const view = shell.openWorldView({
+        graph: graph(),
+        zoom: 3,
+        offset: new Point(1, 2),
+        cameraStart: { x: 0, y: 0, angle: 0 },
+      });
+
+      expect(shell.viewport).toBe(view.viewport);
+      expect(shell.miniMap).toBe(view.miniMap);
+      expect(shell.camera).toBe(view.camera);
+      expect(view.viewport.canvas).toBe(canvases.game);
+      expect(view.viewport.zoom).toBe(3);
+      expect(view.viewport.offset).toEqual(new Point(1, 2));
+      expect(view.camera).not.toBeNull();
+    });
+
+    it('opening the next world disposes the previous view', () => {
+      const { shell, canvases } = createShell();
+      const live = (): number =>
+        liveListeners(canvases.game) +
+        liveListeners(canvases.miniMap) +
+        liveListeners(globalThis.window);
+      const before = live();
+
+      const first = shell.openWorldView({ graph: graph() });
+      const afterOneWorld = live();
+      expect(afterOneWorld).toBeGreaterThan(before);
+      const disposeFirst = vi.spyOn(first, 'dispose');
+
+      // Three more world loads (a world switch, a race restart, …).
+      let current = first;
+      for (let i = 0; i < 3; i++) {
+        current = shell.openWorldView({ graph: graph() });
+        expect(live()).toBe(afterOneWorld);
+      }
+
+      expect(disposeFirst).toHaveBeenCalledOnce();
+      expect(shell.viewport).toBe(current.viewport);
+      expect(shell.viewport).not.toBe(first.viewport);
+    });
+
+    it('the viewport-mode toggle reaches the current viewport only', () => {
+      const { shell, toolbars } = createShell();
+      const setMode = (
+        toolbars.toolbarPanel.setViewportModeListener as ReturnType<
+          typeof vi.fn
+        >
+      ).mock.calls[0][0] as (mode: 'mouse' | 'touchpad') => void;
+      const first = shell.openWorldView({ graph: graph() });
+      const second = shell.openWorldView({ graph: graph() });
+
+      setMode('touchpad');
+
+      expect(second.viewport.mode).toBe('touchpad');
+      expect(first.viewport.mode).toBe('mouse');
     });
   });
 

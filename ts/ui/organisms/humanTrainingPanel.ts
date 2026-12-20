@@ -40,7 +40,12 @@ export class HumanTrainingPanelElement extends HTMLElement {
   #onRestartDrive: (() => void) | null = null;
   #onCarParamsChanged: (() => void) | null = null;
 
+  /** Rendered once: a reconnect keeps the DOM, state and listeners. */
+  #rendered = false;
+
   connectedCallback(): void {
+    if (this.#rendered) return;
+    this.#rendered = true;
     this.innerHTML = HUMAN_TRAINING_PANEL_TEMPLATE;
     this.#htMode = this.querySelector('#htMode');
     this.#htStorageDot = this.querySelector('#htStorageDot');
@@ -137,25 +142,25 @@ export class HumanTrainingPanelElement extends HTMLElement {
     if (this.#htStatus) this.#htStatus.textContent = text;
   }
 
-  set onLearningRateChange(cb: ((v: number) => void) | null) {
+  setLearningRateChangeListener(cb: (v: number) => void): void {
     this.#onLearningRateChange = cb;
   }
-  set onSave(cb: (() => void) | null) {
+  setSaveListener(cb: () => void): void {
     this.#onSave = cb;
   }
-  set onClear(cb: (() => void) | null) {
+  setClearListener(cb: () => void): void {
     this.#onClear = cb;
   }
-  set onDownload(cb: (() => void) | null) {
+  setDownloadListener(cb: () => void): void {
     this.#onDownload = cb;
   }
-  set onNewBrain(cb: (() => void) | null) {
+  setNewBrainListener(cb: () => void): void {
     this.#onNewBrain = cb;
   }
-  set onRestartDrive(cb: (() => void) | null) {
+  setRestartDriveListener(cb: () => void): void {
     this.#onRestartDrive = cb;
   }
-  set onCarParamsChanged(cb: (() => void) | null) {
+  setCarParamsChangedListener(cb: () => void): void {
     this.#onCarParamsChanged = cb;
   }
 

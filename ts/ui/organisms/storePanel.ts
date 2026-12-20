@@ -56,30 +56,37 @@ export class StorePanelElement extends HTMLElement {
     localStorage: null,
   };
 
-  constructor() {
-    super();
-  }
+  /** Rendered once: a reconnect keeps the DOM, state and listeners. */
+  #rendered = false;
+
+  /** Another tab changed storage: show the new values. */
+  #onStorage = (): void => {
+    if (this.#storeManager) {
+      this.#renderLocalStorage();
+      this.#updateTabCounts();
+    }
+  };
+
+  /** The user came back to this tab (same-tab navigation): refresh. */
+  #onVisibilityChange = (): void => {
+    if (!document.hidden) this.#onStorage();
+  };
 
   connectedCallback(): void {
+    // Registered outside this element, so they follow connect / disconnect.
+    window.addEventListener('storage', this.#onStorage);
+    document.addEventListener('visibilitychange', this.#onVisibilityChange);
+    if (this.#rendered) return;
+    this.#rendered = true;
     this.innerHTML = STORE_PANEL_TEMPLATE;
     this.#initTabs();
     this.#initSorting();
-    this.#loadData();
+    void this.#loadData();
+  }
 
-    // Re-render localStorage tab when storage changes in another tab
-    window.addEventListener('storage', () => {
-      if (this.#storeManager) {
-        this.#renderLocalStorage();
-        this.#updateTabCounts();
-      }
-    });
-    // Re-render when user returns to this tab (same-tab navigation)
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && this.#storeManager) {
-        this.#renderLocalStorage();
-        this.#updateTabCounts();
-      }
-    });
+  disconnectedCallback(): void {
+    window.removeEventListener('storage', this.#onStorage);
+    document.removeEventListener('visibilitychange', this.#onVisibilityChange);
   }
 
   async #loadData(): Promise<void> {

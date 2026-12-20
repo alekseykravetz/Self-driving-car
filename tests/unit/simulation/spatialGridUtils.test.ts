@@ -3,7 +3,7 @@ import {
   buildRoadBorders,
   queryBordersNearCar,
   pointToSegmentDistanceSq,
-} from '../../../ts/simulator/spatialGridUtils.js';
+} from '../../../ts/simulation/spatialGridUtils.js';
 import { SpatialHashGrid } from '../../../ts/math/spatialGrid.js';
 import { Point } from '../../../ts/math/primitives/point.js';
 import { Segment } from '../../../ts/math/primitives/segment.js';

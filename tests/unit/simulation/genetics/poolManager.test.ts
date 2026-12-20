@@ -1,18 +1,17 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { setupImageMock } from '../../helpers/setupImageMock.js';
+import { setupImageMock } from '../../../helpers/setupImageMock.js';
 
 setupImageMock();
 
-import type { CarInfo } from '../../../ts/car/car.js';
+import type { CarInfo } from '../../../../ts/car/car.js';
 import {
   brainsCompatible,
-  inferHiddenLayers,
   createCarsForTraining,
   getTopAICars,
   getTopCarInfoPool,
-} from '../../../ts/simulator/training/genetics/poolManager.js';
-import { NeuralNetwork } from '../../../ts/neural-network/network.js';
-import type { Car } from '../../../ts/car/car.js';
+} from '../../../../ts/simulation/genetics/poolManager.js';
+import { NeuralNetwork } from '../../../../ts/neural-network/network.js';
+import type { Car } from '../../../../ts/car/car.js';
 
 interface MockCar {
   brain?: unknown;
@@ -107,22 +106,6 @@ describe('poolManager', () => {
       const a = new NeuralNetwork([6, 6, 4]);
       expect(brainsCompatible(null, a)).toBe(false);
       expect(brainsCompatible(a, null)).toBe(false);
-    });
-  });
-
-  describe('inferHiddenLayers', () => {
-    it('extracts correct layer sizes', () => {
-      const brain = new NeuralNetwork([6, 6, 4]);
-      expect(inferHiddenLayers(brain)).toEqual([6]);
-    });
-
-    it('returns null for empty brain', () => {
-      expect(inferHiddenLayers(null)).toBeNull();
-    });
-
-    it('returns null for insufficient levels', () => {
-      const brain = new NeuralNetwork([6, 4]);
-      expect(inferHiddenLayers(brain)).toBeNull();
     });
   });
 

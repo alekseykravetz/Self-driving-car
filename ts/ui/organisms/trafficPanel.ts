@@ -103,12 +103,13 @@ export class TrafficPanelElement extends HTMLElement {
   #onSpawn: ((count: number) => void) | null = null;
   #filterQuery: string = '';
 
-  constructor() {
-    super();
-    this.id = 'trafficStatsPanel';
-  }
+  /** Rendered once: a reconnect keeps the DOM, state and listeners. */
+  #rendered = false;
 
   connectedCallback(): void {
+    if (this.#rendered) return;
+    this.#rendered = true;
+    this.id = 'trafficStatsPanel';
     this.innerHTML = TRAFFIC_PANEL_TEMPLATE;
 
     const clearBtn = this.querySelector(

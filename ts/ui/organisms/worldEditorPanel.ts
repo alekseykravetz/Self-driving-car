@@ -69,12 +69,13 @@ export class WorldEditorPanelElement extends HTMLElement {
   #keyH: HTMLElement | null = null;
   #keyT: HTMLElement | null = null;
 
-  constructor() {
-    super();
-    this.id = 'worldEditorPanel';
-  }
+  /** Rendered once: a reconnect keeps the DOM, state and listeners. */
+  #rendered = false;
 
   connectedCallback(): void {
+    if (this.#rendered) return;
+    this.#rendered = true;
+    this.id = 'worldEditorPanel';
     this.innerHTML = WORLD_EDITOR_PANEL_TEMPLATE;
     this.#cacheDom();
     this.#populateRoadTypeDropdown();
@@ -470,11 +471,13 @@ export class WorldEditorPanelElement extends HTMLElement {
       this.#parkingRightCheck.checked = meta.parkingRight ?? false;
   }
 
-  setOnMetadataChange(cb: (meta: Partial<SegmentMetadata>) => void): void {
+  setMetadataChangeListener(
+    cb: (meta: Partial<SegmentMetadata>) => void,
+  ): void {
     this.#onMetadataChange = cb;
   }
 
-  setOnSignageLanguageChange(cb: () => void): void {
+  setSignageLanguageChangeListener(cb: () => void): void {
     this.#onSignageLanguageChange = cb;
   }
 

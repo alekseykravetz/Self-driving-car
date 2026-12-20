@@ -128,7 +128,7 @@ export class KeyboardManager implements KeyboardBindingManager {
     }
 
     // Wire click-to-latch on toggle indicators.
-    this.#toolbar.setToggleHandler((id) => {
+    this.#toolbar.setToggleListener((id) => {
       this.#toggleState.get(id)?.toggleLatch();
     });
   }

@@ -20,8 +20,9 @@ import { CarLoader } from '../../car/loader/carLoader.js';
 import {
   discardStoredPool,
   savePoolToStorage,
-} from './genetics/storageManager.js';
-import { Start } from '../../world/markings/start.js';
+} from '../../simulation/genetics/storageManager.js';
+import { getWorldStartInfo } from '../../world/startInfo.js';
+import type { StartInfo } from '../../world/startInfo.js';
 import { Target } from '../../world/markings/target.js';
 import { Point } from '../../math/primitives/point.js';
 import type { Segment } from '../../math/primitives/segment.js';
@@ -29,8 +30,7 @@ import type { Car } from '../../car/car.js';
 import type { IWorld } from '../../world/types.js';
 import { World } from '../../world/world.js';
 import { Light } from '../../world/markings/light.js';
-import { carAngleFromDirection } from '../../math/direction.js';
-import { buildRoadBorders } from '../spatialGridUtils.js';
+import { buildRoadBorders } from '../../simulation/spatialGridUtils.js';
 
 export class TrainingSimulator extends SimulatorShell {
   #strategy!: SimpleTrainingStrategy | WorldTrainingStrategy;
@@ -84,7 +84,9 @@ export class TrainingSimulator extends SimulatorShell {
       this.#strategy.init(null);
     }
 
-    this.trainingManager.setNewTrainingHandler(() => this.openInitModal('new'));
+    this.trainingManager.setNewTrainingListener(() =>
+      this.openInitModal('new'),
+    );
 
     this.#initPauseToggleClicks();
     this.#initKeyboardManager();
@@ -197,26 +199,8 @@ export class TrainingSimulator extends SimulatorShell {
     this.trainingManager.newTraining();
   }
 
-  getStartInfo(): { x: number; y: number; angle: number } {
-    if (!this.world) {
-      return { x: 100, y: 100, angle: 0 };
-    }
-
-    const startMarkings = this.world.markings.filter(
-      (m): m is Start => m instanceof Start,
-    );
-
-    const startPoint = startMarkings.length
-      ? startMarkings[0].center
-      : new Point(100, 100);
-
-    const direction = startMarkings.length
-      ? startMarkings[0].directionVector
-      : new Point(0, -1);
-
-    const startAngle = carAngleFromDirection(direction);
-
-    return { x: startPoint.x, y: startPoint.y, angle: startAngle };
+  getStartInfo(): StartInfo {
+    return getWorldStartInfo(this.world);
   }
 
   updateRoadBorders(): void {

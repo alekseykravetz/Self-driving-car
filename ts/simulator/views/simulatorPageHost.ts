@@ -1,4 +1,4 @@
-import { WorldSetupElement } from '../../ui/molecules/worldSetup.js';
+import { WorldSetupElement } from '../../ui/organisms/worldSetup.js';
 import { LayoutToolbarElement } from '../../ui/molecules/layoutToolbar.js';
 import { AnimationLoopToolbarElement } from '../../ui/molecules/animationLoopToolbar.js';
 import { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';

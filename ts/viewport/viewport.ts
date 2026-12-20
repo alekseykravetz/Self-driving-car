@@ -299,12 +299,22 @@ export class Viewport {
     this.#gestures.enable();
   }
 
-  // public removeEventListeners(): void {
-  //   this.canvas.removeEventListener('wheel', this.#boundHandleMouseWheel);
-  //   this.canvas.removeEventListener('mousedown', this.#boundHandleMouseDown);
-  //   this.canvas.removeEventListener('mousemove', this.#boundHandleMouseMove); // May need removal from window instead if move continues outside
-  //   window.removeEventListener('mouseup', this.#boundHandleMouseUp);
-  // }
+  /**
+   * Detach every listener this viewport added (canvas wheel/mouse, window
+   * mouseup, touch gestures) and abandon a drag in progress. A host calls it
+   * before constructing the next `Viewport` on the same canvas — otherwise
+   * each world load leaves one more set of handlers zooming and panning an
+   * abandoned viewport, and keeps the previous world reachable. Idempotent;
+   * a disposed viewport still answers queries (`getOffset`, `reset`, …).
+   */
+  public dispose(): void {
+    this.canvas.removeEventListener('wheel', this.#boundHandleMouseWheel);
+    this.canvas.removeEventListener('mousedown', this.#boundHandleMouseDown);
+    this.canvas.removeEventListener('mousemove', this.#boundHandleMouseMove);
+    window.removeEventListener('mouseup', this.#boundHandleMouseUp);
+    this.#gestures.disable();
+    this.#resetDrag();
+  }
 
   #resetDrag(): void {
     this.#drag = {

@@ -2,22 +2,19 @@ import type { TrainingSimulator } from '../trainingSimulator.js';
 import { SpatialHashGrid } from '../../../math/spatialGrid.js';
 import type { GridSegment } from '../../../math/spatialGrid.js';
 import { TrafficControlGrid } from '../../../math/trafficControlGrid.js';
-import type { BorderMode } from '../../types.js';
+import type { BorderMode } from '../../../simulation/types.js';
 import type { Car } from '../../../car/car.js';
 import type { SensorTrafficControl } from '../../../car/sensors/sensor.js';
 import type { Segment } from '../../../math/primitives/segment.js';
 import type { Point } from '../../../math/primitives/point.js';
 import type { World } from '../../../world/world.js';
-import { Viewport } from '../../../viewport/viewport.js';
-import { MiniMap } from '../../../mini-map/miniMap.js';
-import { Camera } from '../../../camera/camera.js';
 import { StoreManager } from '../../../store/storeManager.js';
 import { loadWorldOrEmpty } from '../../../world/loader/loadWorld.js';
-import { queryBordersNearCar } from '../../spatialGridUtils.js';
+import { queryBordersNearCar } from '../../../simulation/spatialGridUtils.js';
 import {
   buildTrafficControls,
   queryTrafficControlsNearCar,
-} from '../../trafficControlUtils.js';
+} from '../../../simulation/trafficControlUtils.js';
 import { handleCollisionWithRoadBorders } from './borderCollision.js';
 import { drawSimulatorCars } from '../simulatorCarDrawPlan.js';
 import { scale } from '../../../math/utils.js';
@@ -111,24 +108,13 @@ export class WorldTrainingStrategy {
   initializeSimulator(worldInfo: World | null): void {
     this.#parent.world = loadWorldOrEmpty(worldInfo);
 
-    this.#parent.viewport = new Viewport(
-      this.#parent.gameCanvas,
-      this.#parent.world.zoom,
-      this.#parent.world.offset,
-    );
-    this.#parent.viewport.setMode(this.#parent.toolbarPanel.viewportMode);
-    this.#parent.miniMap = new MiniMap(
-      this.#parent.miniMapCanvas,
-      this.#parent.world.graph,
-      this.#parent.miniMapCanvas.width,
-    );
-    this.#parent.miniMap.setOnRecenter((p) =>
-      this.#parent.viewport?.recenterOn(p),
-    );
-    this.#parent.miniMap.enableInput();
-
-    const startInfo = this.#parent.getStartInfo();
-    this.#parent.camera = new Camera(startInfo);
+    this.#parent.openWorldView({
+      graph: this.#parent.world.graph,
+      zoom: this.#parent.world.zoom,
+      offset: this.#parent.world.offset,
+      viewportMode: this.#parent.toolbarPanel.viewportMode,
+      cameraStart: this.#parent.getStartInfo(),
+    });
 
     this.#parent.updateRoadBorders();
     this.#rebuildGrid();

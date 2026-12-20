@@ -126,8 +126,9 @@ math/primitives (Point, Segment, Polygon, Envelope)
   → car/car, car/loader
   → neural-network
   → store
+  → simulation: types, spatialGridUtils, trafficControlUtils, genetics (DOM-free services)
   → ui: molecules + organisms (world-setup, layout-toolbar, training-panel, etc.)
-  → simulator: spatialGridUtils, training modes, genetics, panels
+  → simulator: training modes, layout manager
   → simulator/core (SimulatorShell)
   → simulator/training/trainingSimulator
   → simulator/traffic/trafficSimulator
@@ -269,30 +270,30 @@ Environment generation and interactive editing.
 
 Training environments and genetic algorithm orchestration.
 
-| Module                         | Responsibility                                                                                                                                                                                                               |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trainingPanel.ts`             | Custom element: training UI + genetic algorithm orchestration + car generation                                                                                                                                               |
-| `trainingSimulator.ts`         | Strategy host: shared state + helpers, delegates per-mode behavior to a strategy object                                                                                                                                      |
-| `genetics/poolManager.ts`      | Pure functions for car creation, brain application, pool sorting                                                                                                                                                             |
-| `genetics/storageManager.ts`   | localStorage persistence: load/save/discard/legacy migration                                                                                                                                                                 |
-| `modes/trafficFactory.ts`      | Traffic row generation for simple mode                                                                                                                                                                                       |
-| `modes/simpleModeBehavior.ts`  | `SimpleSimState` + pure update functions + `SimpleTrainingStrategy` class                                                                                                                                                    |
-| `modes/worldModeBehavior.ts`   | Pure `updateWorldCars()` function + `WorldTrainingStrategy` class                                                                                                                                                            |
-| `modes/borderCollision.ts`     | Collision response: push cars back onto road instead of stopping                                                                                                                                                             |
-| `rendering/simulatorCars.ts`   | Pure renderer: walks a `SimulatorCarDrawPlan` (layer order, viewport cull, alpha, pool colours, name labels) and calls `CarRenderer.draw` — no `Car` or pool knowledge                                                       |
-| `simulatorCarDrawPlan.ts`      | `buildSimulatorCarDrawPlan()` — classifies cars into regular / previous-pool / current-pool / KEYS layers as plain `CarDrawData` and picks the sensor car; plus the `drawSimulatorCars()` wrapper used by the mode behaviors |
-| `ts/ui/organisms/*Template.ts` | HTML template strings live beside their custom element (no `templates/` folders in domain directories)                                                                                                                       |
+| Module                                     | Responsibility                                                                                                                                                                                                               |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trainingPanel.ts`                         | Custom element: training UI + genetic algorithm orchestration + car generation                                                                                                                                               |
+| `trainingSimulator.ts`                     | Strategy host: shared state + helpers, delegates per-mode behavior to a strategy object                                                                                                                                      |
+| `ts/simulation/genetics/poolManager.ts`    | Pure functions for car creation, brain application, pool sorting                                                                                                                                                             |
+| `ts/simulation/genetics/storageManager.ts` | localStorage persistence: load/save/discard/legacy migration                                                                                                                                                                 |
+| `modes/trafficFactory.ts`                  | Traffic row generation for simple mode                                                                                                                                                                                       |
+| `modes/simpleModeBehavior.ts`              | `SimpleSimState` + pure update functions + `SimpleTrainingStrategy` class                                                                                                                                                    |
+| `modes/worldModeBehavior.ts`               | Pure `updateWorldCars()` function + `WorldTrainingStrategy` class                                                                                                                                                            |
+| `modes/borderCollision.ts`                 | Collision response: push cars back onto road instead of stopping                                                                                                                                                             |
+| `rendering/simulatorCars.ts`               | Pure renderer: walks a `SimulatorCarDrawPlan` (layer order, viewport cull, alpha, pool colours, name labels) and calls `CarRenderer.draw` — no `Car` or pool knowledge                                                       |
+| `simulatorCarDrawPlan.ts`                  | `buildSimulatorCarDrawPlan()` — classifies cars into regular / previous-pool / current-pool / KEYS layers as plain `CarDrawData` and picks the sensor car; plus the `drawSimulatorCars()` wrapper used by the mode behaviors |
+| `ts/ui/organisms/*Template.ts`             | HTML template strings live beside their custom element (no `templates/` folders in domain directories)                                                                                                                       |
 
-### 5b. Shared Simulator Utilities (`ts/simulator/`)
+### 5b. Shared Simulation Services (`ts/simulation/`)
 
-Functions shared by all canvas-based simulators (TrainingSimulator, TrafficSimulator, RaceSimulator).
+DOM-free functions shared by all canvas-based simulators (TrainingSimulator, TrafficSimulator, RaceSimulator) and by the landing preview. They are layer 4 (services), below the UI, so a panel may import them; `ts/simulator/` keeps only page code (layer 6). The genetics modules live in `ts/simulation/genetics/`.
 
-| Module                       | Responsibility                                                                                           |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `types.ts`                   | Shared domain types: `BorderMode` ('none'                                                                | 'damage' | 'collision'), `LayoutMode` ('topview-big' \| 'camera-big') — extracted from UI molecules to prevent upward FSD imports |
-| `spatialGridUtils.ts`        | `buildRoadBorders()`, `queryBordersNearCar()`, `pointToSegmentDistanceSq()`                              |
-| `trafficControlUtils.ts`     | `buildTrafficControls(world)` + `queryTrafficControlsNearCar(grid, car)` for AI traffic-light perception |
-| `rendering/layoutManager.ts` | Canvas resize logic for multi-panel layout                                                               |
+| Module                                    | Responsibility                                                                                           |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`                                | Shared domain types: `BorderMode` ('none'                                                                | 'damage' | 'collision'), `LayoutMode` ('topview-big' \| 'camera-big') — extracted from UI molecules to prevent upward FSD imports |
+| `spatialGridUtils.ts`                     | `buildRoadBorders()`, `queryBordersNearCar()`, `pointToSegmentDistanceSq()`                              |
+| `trafficControlUtils.ts`                  | `buildTrafficControls(world)` + `queryTrafficControlsNearCar(grid, car)` for AI traffic-light perception |
+| `ts/simulator/rendering/layoutManager.ts` | Canvas resize logic for multi-panel layout (page code, not a service)                                    |
 
 ### 5d. Reusable Simulator Core (`ts/simulator/core/`, `ts/simulator/traffic/`, `ts/simulator/racing/`)
 
@@ -398,51 +399,98 @@ into three layers under `ts/ui/`:
 
 **Molecule-level components:**
 
-| Module                  | Tag             | Responsibility                                                                                                                              |
-| ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `collapsibleToolbar.ts` | —               | `makeToolbarCollapsible(host, name)` — shared collapse/expand behaviour for the six toolbars (a molecule: it renders its own toggle button) |
-| `worldSetup.ts`         | `<world-setup>` | Composition root: file I/O, border/tracking mode (+ best-pool car picker), camera debug toggle                                              |
-| `worldSetupTemplate.ts` | —               | HTML template for the toolbar                                                                                                               |
-| `modeControls.ts`       | —               | `ToolbarModeControls` — border/tracking/viewport modes + best-pool track-car index                                                          |
-| `assetSelectors.ts`     | —               | `ToolbarAssetSelectors` — world/car picker popovers and file I/O binding                                                                    |
-
-<!-- assetSelectors.ts moved from organisms to molecules (2026-08-13) -->
-
-| `worldLayersToolbar.ts` | `<world-layers-toolbar>` | Per-layer visibility toggles + `regenerate` Regenerate + `heatmap` overlay toggle |
-| `worldLayersToolbarTemplate.ts` | — | HTML template for the layers toolbar |
-| `layoutToolbar.ts` | `<layout-toolbar>` | Layout toggle, camera/network/minimap visibility |
-| `layoutToolbarTemplate.ts` | — | HTML template for the layout toolbar |
-| `animationLoopToolbar.ts` | `<animation-loop-toolbar>` | Play/pause + render-interval (animation loop control) |
-| `animationLoopToolbarTemplate.ts` | — | HTML template for the animation loop toolbar |
-| `shortcutsToolbar.ts` | `<shortcuts-toolbar>` | Per-page keyboard-shortcut indicators (momentary flash + click-latch toggles) |
-| `shortcutsToolbarTemplate.ts` | — | HTML template for the shortcuts toolbar |
-| `editorToolbar.ts` | `<editor-toolbar>` | Editor-mode buttons (Graph, Marking, Stop, Start, Light, etc.) |
-| `editorToolbarTemplate.ts` | — | HTML template for the editor toolbar |
+| Module                            | Tag                        | Responsibility                                                                                                                              |
+| --------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `collapsibleToolbar.ts`           | —                          | `makeToolbarCollapsible(host, name)` — shared collapse/expand behaviour for the six toolbars (a molecule: it renders its own toggle button) |
+| `modeControls.ts`                 | —                          | `ToolbarModeControls` — border/tracking/viewport modes + best-pool track-car index                                                          |
+| `numInputRow.ts`                  | —                          | `numInputRowHtml`, `wireNumInputRows`, `readNumInput` — the labelled number input with +/- buttons and its one reader                       |
+| `carConfigForm.ts`                | —                          | The car-configuration form: field table, `carConfigFieldsHtml`, `CarConfigForm` (`read` / `write` / `setLocked`), `parseHiddenLayers`       |
+| `carConfigPanel.ts`               | —                          | `CarConfigPanel` — the collapsible inline car-config section of a side panel (the shared form + chip summary)                               |
+| `previewSimulator.ts`             | `<preview-simulator>`      | Landing-page canvas shell: owns the canvas and a `ResizeObserver`, runs an engine the page injects                                          |
+| `worldLayersToolbar.ts`           | `<world-layers-toolbar>`   | Per-layer visibility toggles + `regenerate` Regenerate + `heatmap` overlay toggle                                                           |
+| `worldLayersToolbarTemplate.ts`   | —                          | HTML template for the layers toolbar                                                                                                        |
+| `layoutToolbar.ts`                | `<layout-toolbar>`         | Layout toggle, camera/network/minimap visibility                                                                                            |
+| `layoutToolbarTemplate.ts`        | —                          | HTML template for the layout toolbar                                                                                                        |
+| `animationLoopToolbar.ts`         | `<animation-loop-toolbar>` | Play/pause + render-interval (animation loop control)                                                                                       |
+| `animationLoopToolbarTemplate.ts` | —                          | HTML template for the animation loop toolbar                                                                                                |
+| `shortcutsToolbar.ts`             | `<shortcuts-toolbar>`      | Per-page keyboard-shortcut indicators (momentary flash + click-latch toggles)                                                               |
+| `shortcutsToolbarTemplate.ts`     | —                          | HTML template for the shortcuts toolbar                                                                                                     |
+| `editorToolbar.ts`                | `<editor-toolbar>`         | Editor-mode buttons (Graph, Marking, Stop, Start, Light, etc.)                                                                              |
+| `editorToolbarTemplate.ts`        | —                          | HTML template for the editor toolbar                                                                                                        |
 
 **Organism-level panels:**
 
-| Module                                | Tag                             | Responsibility                                            |
-| ------------------------------------- | ------------------------------- | --------------------------------------------------------- |
-| `trainingPanel.ts`                    | `<training-panel>`              | Training UI + genetic algorithm + car generation          |
-| `trainingPanelTemplate.ts`            | —                               | HTML template for the training panel                      |
-| `trainingInitModal.ts`                | `<training-init-modal>`         | Training init modal (params + car config + brain source)  |
-| `trainingInitModalTemplate.ts`        | —                               | HTML template for the init modal                          |
-| `humanTrainingPanel.ts`               | `<human-training-panel>`        | Human backpropagation training info display               |
-| `humanTrainingPanelTemplate.ts`       | —                               | HTML template for the human-training panel                |
-| `humanTrainingConfigModal.ts`         | `<human-training-config-modal>` | Car config modal for human backprop mode                  |
-| `humanTrainingConfigModalTemplate.ts` | —                               | HTML template for the config modal                        |
-| `trafficPanel.ts`                     | `<traffic-panel>`               | Live Traffic Jam: per-car list, select/remove/clear/pause |
-| `trafficPanelTemplate.ts`             | —                               | HTML template for the traffic panel                       |
-| `storePanel.ts`                       | `<store-panel>`                 | Landing-page read-only viewer/manager                     |
-| `storePanelTemplate.ts`               | —                               | HTML template for the store panel                         |
-| `previewSimulator.ts`                 | `<preview-simulator>`           | Landing-page canvas lifecycle shell                       |
+| Module                                | Tag                             | Responsibility                                                                                 |
+| ------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `trainingPanel.ts`                    | `<training-panel>`              | Training UI + genetic algorithm + car generation                                               |
+| `trainingPanelTemplate.ts`            | —                               | HTML template for the training panel                                                           |
+| `trainingInitModal.ts`                | `<training-init-modal>`         | Training init modal (params + car config + brain source)                                       |
+| `trainingInitModalTemplate.ts`        | —                               | HTML template for the init modal                                                               |
+| `humanTrainingPanel.ts`               | `<human-training-panel>`        | Human backpropagation training info display                                                    |
+| `humanTrainingPanelTemplate.ts`       | —                               | HTML template for the human-training panel                                                     |
+| `humanTrainingConfigModal.ts`         | `<human-training-config-modal>` | Car config modal for human backprop mode                                                       |
+| `humanTrainingConfigModalTemplate.ts` | —                               | HTML template for the config modal                                                             |
+| `trafficPanel.ts`                     | `<traffic-panel>`               | Live Traffic Jam: per-car list, select/remove/clear/pause                                      |
+| `trafficPanelTemplate.ts`             | —                               | HTML template for the traffic panel                                                            |
+| `storePanel.ts`                       | `<store-panel>`                 | Landing-page read-only viewer/manager                                                          |
+| `storePanelTemplate.ts`               | —                               | HTML template for the store panel                                                              |
+| `worldSetup.ts`                       | `<world-setup>`                 | Composition root: file I/O, border/tracking mode (+ best-pool car picker), camera debug toggle |
+| `worldSetupTemplate.ts`               | —                               | HTML template for the toolbar                                                                  |
+| `assetSelectors.ts`                   | —                               | `ToolbarAssetSelectors` — world/car picker popovers and file I/O binding (reads the store)     |
+| `poolTable.ts`                        | —                               | `PoolTable` — the best-pool table of the training panel (reads the stored pool)                |
 
-The landing preview's simulation state and RAF loop live in the plain
-`ts/landing/previewSimulatorEngine.ts` engine. The custom element only creates
-the canvas, delegates activation/deactivation, and responds to resize events.
+The landing preview's simulation state and frame loop live in the plain
+`ts/landing/previewSimulatorEngine.ts` engine (a page module). The
+`<preview-simulator>` molecule only creates the canvas, delegates
+activation/deactivation and responds to resize events; it knows the engine
+only as the `PreviewEngine` port it exports, and `ts/landing/entry.ts` hands it
+one with `setEngineFactory((canvas) => new PreviewSimulatorEngine({ canvas }))`.
+A UI module therefore never imports a page module (`ALLOWED_UPWARD` in
+`scripts/layers.mjs` is empty and `check:repo` keeps it so).
+
+#### UI tiers are decided by imports
+
+A file's tier is its folder, and the folder is checked by what the file
+imports (the `local/layers` ESLint rule, source `scripts/layers.mjs`):
+
+| Tier     | May import                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| atom     | only other atoms                                                                                                                                       |
+| molecule | atoms, molecules, and values from the math / base / domain layers — never browser storage, the store, simulation services, the view layer, an organism |
+| organism | anything the layer rule allows                                                                                                                         |
+
+A type-only import is erased, so a molecule may name a type from any lower
+layer (`BorderMode` from `ts/simulation/types.ts`). The one molecule that reads
+storage is `collapsibleToolbar.ts` (a toolbar's collapsed flag). A molecule
+that needs more is an organism: move the file. That is why `worldSetup.ts`,
+`assetSelectors.ts` and `poolTable.ts` (they read the store or stored data) are
+organisms and `previewSimulator.ts` (one canvas, no imports) is a molecule.
+
+#### Custom-element convention
+
+Golden file: `ts/ui/organisms/trafficPanel.ts`. Checked for every element by
+`tests/unit/panels/customElements.test.ts`.
+
+- **Render once, in `connectedCallback`.** A private `#rendered` flag guards
+  it, so moving or re-attaching an element keeps its DOM, state and listeners.
+- **The constructor writes nothing to the element** — no `this.id`, attribute,
+  class or child (lint: `no-restricted-syntax`). `document.createElement(tag)`
+  throws in a browser for an element that does. An element whose CSS is keyed
+  on an id sets it first thing in `connectedCallback`.
+- **Outward API is `setXListener(cb)`**; inward API is plain methods taking
+  data. No `onX` property setters, no `setOnX`.
+- **`disconnectedCallback` removes what was registered outside the subtree**
+  (`<store-panel>`: `storage` / `visibilitychange`; `<world-setup>`: the page
+  click that closes its pickers; `<preview-simulator>`: its `ResizeObserver`),
+  and `connectedCallback` registers it again.
+- Dynamic markup only through `setHtml(el, html`…`)`.
+
+Still open: `configureSelectors({ onWorldSelected, … })`,
+`TrainingPanelElement.configure(...)` and the modals' `open({ onStart,
+onCancel })` take callbacks in an options object.
 
 > All UI components live under `ts/ui/` following Atomic Design. `worldSetup.ts`
-> is a **molecule** reused by the simulator, race, Live Traffic Jam, and
+> is an **organism** reused by the simulator, race, Live Traffic Jam, and
 > World Editor pages. Its World group exposes editor-only Save / Dispose /
 > OSM-Import buttons (revealed via `showWorldEditorActions()`), and
 > simulator-only groups (Car, Borders, Tracking, Debug) are hidden in the editor

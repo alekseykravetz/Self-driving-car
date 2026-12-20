@@ -17,21 +17,19 @@ import { CarBrainAdapter } from '../../car/brain/carBrainAdapter.js';
 import type { Controls } from '../../car/controls/controls.js';
 import type { World } from '../../world/world.js';
 import { SimpleWorld } from '../../world/simple/simpleWorld.js';
-import { Start } from '../../world/markings/start.js';
-import { Viewport } from '../../viewport/viewport.js';
-import { MiniMap, wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
-import { Camera } from '../../camera/camera.js';
+import { getWorldStartInfo } from '../../world/startInfo.js';
+import type { StartInfo } from '../../world/startInfo.js';
+import { wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
 import { SpatialHashGrid } from '../../math/spatialGrid.js';
 import type { GridSegment } from '../../math/spatialGrid.js';
 import { TrafficControlGrid } from '../../math/trafficControlGrid.js';
 import { scale } from '../../math/utils.js';
-import { carAngleFromDirection } from '../../math/direction.js';
-import { buildRoadBorders } from '../spatialGridUtils.js';
-import { queryBordersNearCar } from '../spatialGridUtils.js';
+import { buildRoadBorders } from '../../simulation/spatialGridUtils.js';
+import { queryBordersNearCar } from '../../simulation/spatialGridUtils.js';
 import {
   buildTrafficControls,
   queryTrafficControlsNearCar,
-} from '../trafficControlUtils.js';
+} from '../../simulation/trafficControlUtils.js';
 import { DEFAULT_CAR_CONFIG, DEFAULT_HIDDEN_LAYERS } from '../../car/config.js';
 import {
   SIMPLE_MODE_CONFIG,
@@ -40,7 +38,7 @@ import {
   updateSimpleCars,
 } from '../training/modes/simpleModeBehavior.js';
 import { generateInitialTraffic } from '../training/modes/trafficFactory.js';
-import { downloadCarFiles } from '../training/genetics/storageManager.js';
+import { downloadCarFiles } from '../../simulation/genetics/storageManager.js';
 import { readJson, remove, writeString } from '../../storage/localStore.js';
 import { pxPerFrameToKmh } from '../../math/worldUnits.js';
 import type { IWorld } from '../../world/types.js';
@@ -150,21 +148,14 @@ export class HumanBackpropSimulator extends SimulatorShell {
         SIMPLE_MODE_CONFIG.simpleRoadWidth,
       );
       this.world = simpleWorld;
-      this.viewport = new Viewport(
-        this.gameCanvas,
-        1,
-        new Point(-simpleWorld.getCenter(), -100),
-      );
-      this.viewport.setMode(this.toolbarPanel.viewportMode);
-      this.miniMap = new MiniMap(
-        this.miniMapCanvas,
-        simpleWorld.graph,
-        this.miniMapCanvas.width,
-      );
-      this.miniMap.setOnRecenter((p) => this.viewport?.recenterOn(p));
-      this.miniMap.enableInput();
       const startInfo = this.getStartInfo();
-      this.camera = new Camera(startInfo);
+      this.openWorldView({
+        graph: simpleWorld.graph,
+        zoom: 1,
+        offset: new Point(-simpleWorld.getCenter(), -100),
+        viewportMode: this.toolbarPanel.viewportMode,
+        cameraStart: startInfo,
+      });
       this.#simpleState.traffic = generateInitialTraffic(
         (lane) => simpleWorld.getLaneCenter(lane),
         startInfo.angle,
@@ -176,21 +167,13 @@ export class HumanBackpropSimulator extends SimulatorShell {
 
   #initWorld(worldInfo: World | null): void {
     this.world = loadWorldOrEmpty(worldInfo);
-    this.viewport = new Viewport(
-      this.gameCanvas,
-      this.world.zoom ?? 1,
-      this.world.offset ?? new Point(0, 0),
-    );
-    this.viewport.setMode(this.toolbarPanel.viewportMode);
-    this.miniMap = new MiniMap(
-      this.miniMapCanvas,
-      this.world.graph,
-      this.miniMapCanvas.width,
-    );
-    this.miniMap.setOnRecenter((p) => this.viewport?.recenterOn(p));
-    this.miniMap.enableInput();
-    const startInfo = this.getStartInfo();
-    this.camera = new Camera(startInfo);
+    this.openWorldView({
+      graph: this.world.graph,
+      zoom: this.world.zoom ?? 1,
+      offset: this.world.offset ?? new Point(0, 0),
+      viewportMode: this.toolbarPanel.viewportMode,
+      cameraStart: this.getStartInfo(),
+    });
     this.updateRoadBorders();
     this.#rebuildGrid();
     this.#snapCameraToStart();
@@ -334,21 +317,8 @@ export class HumanBackpropSimulator extends SimulatorShell {
     };
   }
 
-  getStartInfo(): { x: number; y: number; angle: number } {
-    if (!this.world) {
-      return { x: 100, y: 100, angle: 0 };
-    }
-    const startMarkings = this.world.markings.filter(
-      (m): m is Start => m instanceof Start,
-    );
-    const startPoint = startMarkings.length
-      ? startMarkings[0].center
-      : new Point(100, 100);
-    const direction = startMarkings.length
-      ? startMarkings[0].directionVector
-      : new Point(0, -1);
-    const startAngle = carAngleFromDirection(direction);
-    return { x: startPoint.x, y: startPoint.y, angle: startAngle };
+  getStartInfo(): StartInfo {
+    return getWorldStartInfo(this.world);
   }
 
   updateRoadBorders(): void {
@@ -604,27 +574,27 @@ export class HumanBackpropSimulator extends SimulatorShell {
 
   #wirePanel(): void {
     const panel = this.#panel;
-    panel.onLearningRateChange = (v) => {
+    panel.setLearningRateChangeListener((v) => {
       this.#car?.setLearningRate(v);
-    };
-    panel.onCarParamsChanged = () => {
+    });
+    panel.setCarParamsChangedListener(() => {
       this.#applyInlineConfig();
-    };
-    panel.onSave = () => {
+    });
+    panel.setSaveListener(() => {
       if (this.#brainAutoSave.saveNow()) this.#panel.setStatus('Brain: saved');
-    };
-    panel.onClear = () => {
+    });
+    panel.setClearListener(() => {
       remove(HUMAN_TRAINED_CAR_KEY);
       this.#panel.setStatus('Brain: not saved (cleared)');
       this.#panel.setSaveState(false);
-    };
-    panel.onDownload = () => {
+    });
+    panel.setDownloadListener(() => {
       if (this.#car) downloadCarFiles([{ car: this.#car, poolPosition: 0 }]);
-    };
-    panel.onNewBrain = () => {
+    });
+    panel.setNewBrainListener(() => {
       this.#openConfigModal('new-brain');
-    };
-    panel.onRestartDrive = () => {
+    });
+    panel.setRestartDriveListener(() => {
       this.#car?.respawn(this.getStartInfo());
       if (this.#car && this.viewport) {
         this.viewport.offset.x = -this.#car.x;
@@ -634,7 +604,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
       this.#regenTraffic();
       this.#accuracyTracker.resetWindow();
       this.#trainingFrames = 0;
-    };
+    });
   }
 
   // Rebuild the car from the inline Car Config edits, preserving the live brain

@@ -1,7 +1,7 @@
-import type { CarInfo } from '../../../car/car.js';
-import type { Car } from '../../../car/car.js';
-import { safeJsonParse } from '../../../math/serialization.js';
-import { DEFAULT_CAR_CONFIG } from '../../../car/config.js';
+import type { CarInfo } from '../../car/car.js';
+import type { Car } from '../../car/car.js';
+import { safeJsonParse } from '../../math/serialization.js';
+import { DEFAULT_CAR_CONFIG } from '../../car/config.js';
 import {
   LEGACY_LS_KEYS,
   LS_KEYS,
@@ -9,7 +9,7 @@ import {
   readString,
   remove,
   writeJson,
-} from '../../../storage/localStore.js';
+} from '../../storage/localStore.js';
 
 function removeLegacyPoolKeys(): void {
   remove(LEGACY_LS_KEYS.bestBrain);

@@ -228,10 +228,16 @@ Self-driving-car/
 │   │   └── loader/
 │   │       └── worldLoader.ts  # .world file-input loader
 │   │
-│   ├── simulator/              # Simulator domain (training, traffic, panels, core)
-│   │   ├── entry.ts            # Simulator page entry point
+│   ├── simulation/             # DOM-free simulation services (layer 4, below the UI)
+│   │   ├── types.ts            # Shared domain types (BorderMode, LayoutMode, TrackingMode)
 │   │   ├── spatialGridUtils.ts # Spatial-grid helpers for collision queries
 │   │   ├── trafficControlUtils.ts # Traffic-light grid build/query helpers for AI perception
+│   │   └── genetics/
+│   │       ├── poolManager.ts   # Car creation & pool/brain application
+│   │       └── storageManager.ts # localStorage persistence & .car file download
+│   │
+│   ├── simulator/              # Simulator pages (training, traffic, racing, core)
+│   │   ├── entry.ts            # Simulator page entry point
 │   │   ├── core/
 │   │   │   └── simulatorShell.ts   # Abstract base: canvases, viewport, camera, RAF loop
 │   │   ├── traffic/
@@ -248,9 +254,6 @@ Self-driving-car/
 │   │   │   ├── trainingSimulator.ts # Unified training environment (world + simple modes)
 │   │   │   ├── trainingPanel.ts     # Custom element <training-panel>: training UI + genetic algorithm
 │   │   │   ├── trainingInitModal.ts # Custom element <training-init-modal>: brain-source picker
-│   │   │   ├── genetics/
-│   │   │   │   ├── poolManager.ts   # Car creation & pool/brain application
-│   │   │   │   └── storageManager.ts # localStorage persistence & .car file download
 │   │   │   ├── modes/
 │   │   │   │   ├── simpleModeBehavior.ts # Simple-mode traffic & car update loops
 │   │   │   │   ├── worldModeBehavior.ts  # World-mode car update loop
@@ -285,6 +288,7 @@ Self-driving-car/
 │   │
 │   ├── viewport/
 │   │   ├── viewport.ts         # Pan/zoom transformation system
+│   │   ├── worldView.ts        # createWorldView(): viewport + mini-map + camera of one world, with dispose()
 │   │   └── scaleIndicator.ts   # Distance-scale HUD overlay (meters)
 │   │
 │   ├── mini-map/

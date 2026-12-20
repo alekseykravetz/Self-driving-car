@@ -143,7 +143,7 @@ describe('WorldEditorPanelElement', () => {
 
   it('editing a localized name input fires metadata change with the field, preserving others', () => {
     const changes: Array<Record<string, unknown>> = [];
-    el.setOnMetadataChange((meta) => changes.push({ ...meta }));
+    el.setMetadataChangeListener((meta) => changes.push({ ...meta }));
 
     el.showSegmentMetadata({
       highwayType: 'primary',
@@ -220,7 +220,7 @@ describe('WorldEditorPanelElement', () => {
 
   it('inspect-mode edits preserve other fields and allow toggling bridge/laneMarkings off', () => {
     const changes: Array<Record<string, unknown>> = [];
-    el.setOnMetadataChange((meta) => changes.push({ ...meta }));
+    el.setMetadataChangeListener((meta) => changes.push({ ...meta }));
 
     // Select a segment: primary road, 3 lanes, named "Main", no bridge, markings on
     el.showSegmentMetadata({
@@ -263,7 +263,7 @@ describe('WorldEditorPanelElement', () => {
 
   it('selecting a new segment replaces the inspect baseline (no cross-contamination)', () => {
     const changes: Array<Record<string, unknown>> = [];
-    el.setOnMetadataChange((meta) => changes.push({ ...meta }));
+    el.setMetadataChangeListener((meta) => changes.push({ ...meta }));
 
     // Segment A
     el.showSegmentMetadata({

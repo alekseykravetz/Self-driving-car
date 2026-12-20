@@ -12,8 +12,8 @@ import '../ts/ui/molecules/layoutToolbar.js';
 import '../ts/ui/molecules/animationLoopToolbar.js';
 import type { AnimationLoopToolbarElement } from '../ts/ui/molecules/animationLoopToolbar.js';
 import '../ts/ui/molecules/worldLayersToolbar.js';
-import '../ts/ui/molecules/worldSetup.js';
-import type { WorldSetupElement } from '../ts/ui/molecules/worldSetup.js';
+import '../ts/ui/organisms/worldSetup.js';
+import type { WorldSetupElement } from '../ts/ui/organisms/worldSetup.js';
 import '../ts/ui/molecules/generationProgress.js';
 import type { GenerationProgressElement } from '../ts/ui/molecules/generationProgress.js';
 import {

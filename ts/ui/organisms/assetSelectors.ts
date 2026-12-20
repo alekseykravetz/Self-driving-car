@@ -22,6 +22,12 @@ export class ToolbarAssetSelectors {
   #onCarsSelected: ((cars: CarInfo[]) => void) | null = null;
 
   #host: HTMLElement;
+  #bound = false;
+  #closePickers = (): void => {
+    this.#host.querySelectorAll<HTMLElement>('.asset-popover').forEach((p) => {
+      p.hidden = true;
+    });
+  };
 
   constructor(host: HTMLElement) {
     this.#host = host;
@@ -42,14 +48,33 @@ export class ToolbarAssetSelectors {
     const selected = this.#host.querySelector('[data-group="selected"]');
     if (selected) (selected as HTMLElement).style.display = '';
 
-    this.#bindPicker('loadWorldBtn', 'worldPicker');
-    this.#bindPicker('loadCarBtn', 'carPicker');
-    this.#bindWorldFileInput();
-    this.#bindCarFileInput();
+    // Bound once: a second configure call only changes the options above.
+    if (!this.#bound) {
+      this.#bound = true;
+      this.#bindPicker('loadWorldBtn', 'worldPicker');
+      this.#bindPicker('loadCarBtn', 'carPicker');
+      this.#bindWorldFileInput();
+      this.#bindCarFileInput();
+      this.connect();
+    }
 
     this.refreshWorldList();
     this.refreshCarList();
     this.#updateSelectedDisplay();
+  }
+
+  /**
+   * Start closing the pickers on a click anywhere on the page — the one
+   * listener registered outside the host. Safe to call again (the host does
+   * so on every connect); a no-op until the pickers are configured.
+   */
+  connect(): void {
+    if (this.#bound) document.addEventListener('click', this.#closePickers);
+  }
+
+  /** Remove the page-level listener (the host left the document). */
+  disconnect(): void {
+    document.removeEventListener('click', this.#closePickers);
   }
 
   setCarSelectorMode(mode: 'multi' | 'single'): void {
@@ -214,9 +239,6 @@ export class ToolbarAssetSelectors {
     });
 
     popover.addEventListener('click', (e) => e.stopPropagation());
-    document.addEventListener('click', () => {
-      popover.hidden = true;
-    });
   }
 
   #bindWorldFileInput(): void {

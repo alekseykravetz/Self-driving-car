@@ -1,3 +1,4 @@
+import { carConfigFieldsHtml } from '../molecules/carConfigForm.js';
 import { numInputRowHtml } from '../molecules/numInputRow.js';
 
 export const TRAINING_PANEL_TEMPLATE = `
@@ -74,44 +75,7 @@ export const TRAINING_PANEL_TEMPLATE = `
   </div>
   <div class="car-config-summary" id="carConfigSummary"></div>
   <div class="car-config-grid">
-    ${numInputRowHtml({ id: 'carHeight', label: 'Height', icon: 'height', value: 63, min: 20, max: 150, step: 5, title: 'Car height' })}
-    ${numInputRowHtml({ id: 'carWidth', label: 'Width', icon: 'width', value: 25, min: 10, max: 100, step: 5, title: 'Car width' })}
-    <div class="ctrl ctrl-wide">
-      <span class="ctrl-label"><app-icon name="graph"></app-icon> Hidden Layers</span>
-      <input
-        type="text"
-        id="carHiddenLayers"
-        value="6"
-        title="Hidden layer sizes (comma-separated, e.g. 6 or 8,6)"
-      />
-    </div>
-    ${numInputRowHtml({ id: 'carMaxSpeed', label: 'Max Speed', icon: 'rocket', value: 3.24, min: 1, max: 20, step: 0.01, title: 'Car maximum speed' })}
-    ${numInputRowHtml({ id: 'carAcceleration', label: 'Accel', icon: 'bolt', value: 0.01, min: 0.001, max: 1, step: 0.001, title: 'Car acceleration' })}
-    ${numInputRowHtml({ id: 'carFriction', label: 'Friction', icon: 'tire', value: 0.002, min: 0.001, max: 0.5, step: 0.001, title: 'Car friction' })}
-    ${numInputRowHtml({ id: 'carRayCount', label: 'Rays', icon: 'antenna', value: 5, min: 1, max: 20, step: 1, title: 'Sensor ray count' })}
-    ${numInputRowHtml({ id: 'carRayLength', label: 'Ray Len', icon: 'ruler', value: 150, min: 50, max: 500, step: 10, title: 'Sensor ray length' })}
-    ${numInputRowHtml({ id: 'carRaySpread', label: 'Ray Spread', icon: 'flashlight', value: 1.57, min: 0.1, max: 6.28, step: 0.1, title: 'Sensor ray spread (radians)' })}
-    ${numInputRowHtml({ id: 'carRayOffset', label: 'Ray Offset', icon: 'compass', value: 0, min: -3.14, max: 3.14, step: 0.1, title: 'Sensor ray offset (radians)' })}
-    <div class="ctrl ctrl-wide ti-checkbox-ctrl">
-      <label class="ti-checkbox-label">
-        <input type="checkbox" id="carStateAware" />
-        <span class="ctrl-label"><app-icon name="traffic-light"></app-icon> State Aware</span>
-      </label>
-      <span class="ti-field-desc">
-        Doubles the network inputs — each ray reports the nearby traffic-control
-        state as a second value (2 inputs per ray instead of 1).
-      </span>
-    </div>
-    <div class="ctrl ctrl-wide ti-checkbox-ctrl">
-      <label class="ti-checkbox-label">
-        <input type="checkbox" id="carRealisticPhysics" />
-        <span class="ctrl-label"><app-icon name="bolt"></app-icon> Realistic Physics</span>
-      </label>
-      <span class="ti-field-desc">
-        Speed-dependent steering, drag, braking, and engine power curve
-        instead of the flat-friction, constant-turn-rate arcade model.
-      </span>
-    </div>
+    ${carConfigFieldsHtml({ prefix: 'car', layout: 'panel' })}
   </div>
 </div>
 
