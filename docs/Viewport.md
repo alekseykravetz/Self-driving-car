@@ -543,7 +543,7 @@ const { miniMap } = this.openWorldView({ graph: world.graph });
 // Each frame (cars passed in, not stored):
 this.miniMap.draw({
   viewPoint,
-  cars: this.trainingManager.cars,
+  cars: this.session.cars,
   mainViewportZoom: this.viewport.zoom,
 });
 ```

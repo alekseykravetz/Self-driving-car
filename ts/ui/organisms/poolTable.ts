@@ -1,13 +1,15 @@
-import type { Car } from '../../car/car.js';
 import type { CarInfo } from '../../car/car.js';
 import { CarLoader } from '../../car/loader/carLoader.js';
-import { LS_KEYS, readJson } from '../../storage/localStore.js';
+import type { TrainingPoolRow } from '../../simulation/genetics/trainingSession.js';
 import {
   formatMetersFromWorldPixels,
   formatKmhFromPxPerFrame,
 } from '../../math/worldUnits.js';
 
-/** Pool results table + storage/pool/car-config status dots. */
+/**
+ * Pool results table + storage/pool/car-config status dots. A view: it is
+ * handed the rows and the stored pool, and reads nothing itself.
+ */
 export class PoolTable {
   #poolTableBody: HTMLElement | null = null;
   #dotPool: HTMLElement | null = null;
@@ -15,10 +17,6 @@ export class PoolTable {
   #dotCarConfig: HTMLElement | null = null;
 
   #selectedPoolIndices: Set<number> = new Set();
-
-  // Cache for localStorage pool read (invalidated on save/discard).
-  #cachedStoredPool: CarInfo[] | null = null;
-  #cachedStoredPoolValid: boolean = false;
 
   constructor(host: HTMLElement) {
     this.#poolTableBody = host.querySelector('#poolTableBody');
@@ -34,10 +32,6 @@ export class PoolTable {
 
   clearSelection(): void {
     this.#selectedPoolIndices.clear();
-  }
-
-  invalidateStoredPoolCache(): void {
-    this.#cachedStoredPoolValid = false;
   }
 
   #addEventListeners(): void {
@@ -62,7 +56,7 @@ export class PoolTable {
     }
   }
 
-  updateTable(pool: Car[], evaluateFitness: (car: Car) => number): void {
+  updateTable(pool: TrainingPoolRow[]): void {
     const body = this.#poolTableBody;
     if (!body) return;
 
@@ -73,7 +67,7 @@ export class PoolTable {
     // the single delegated listener attached above.
     for (let i = 0; i < pool.length; i++) {
       const car = pool[i];
-      const fitness = evaluateFitness(car);
+      const fitness = car.fitness;
       const name = car.name || '-';
 
       let row = body.children[i] as HTMLTableRowElement | undefined;
@@ -113,13 +107,11 @@ export class PoolTable {
     }
   }
 
-  updateStatusDots(settings: { poolSize: number }, carSettings: CarInfo): void {
-    if (!this.#cachedStoredPoolValid) {
-      this.#cachedStoredPool = readJson<CarInfo[]>(LS_KEYS.bestPool);
-      this.#cachedStoredPoolValid = true;
-    }
-    const storedPool = this.#cachedStoredPool;
-
+  updateStatusDots(
+    storedPool: CarInfo[] | null,
+    settings: { poolSize: number },
+    carSettings: CarInfo,
+  ): void {
     if (this.#dotStorage) {
       const hasStorage = !!storedPool;
       this.#dotStorage.className =

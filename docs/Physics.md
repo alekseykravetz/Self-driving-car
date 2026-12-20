@@ -844,7 +844,7 @@ Fitness is evaluated externally by the simulator via callback:
 
 ### Pool Selection
 
-Each frame, `TrainingManager.updateBestCarAndPool()` sorts all alive AI cars by fitness and maintains a rolling `bestPool[]` of the top K performers. When a generation ends:
+Each frame, `TrainingSession.updateBestCarAndPool()` sorts all alive AI cars by fitness and maintains a rolling `bestPool[]` of the top K performers. When a generation ends:
 
 ```typescript
 const topPool = getTopCarInfoPool(cars, evaluateFitness, poolSize);

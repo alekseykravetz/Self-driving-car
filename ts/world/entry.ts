@@ -9,7 +9,8 @@ import { StoreManager } from '../store/storeManager.js';
 import { WorldEditor } from './page/worldEditorPage.js';
 
 void bootPage(async () => {
-  await StoreManager.init();
+  // The manifest, the cars and the body of the selected world.
+  await StoreManager.initWithActiveWorld();
   const myCanvas = requireById('myCanvas', HTMLCanvasElement);
   const miniMapCanvas = requireById('miniMapCanvas', HTMLCanvasElement);
   function resizeCanvas() {

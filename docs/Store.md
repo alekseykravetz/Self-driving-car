@@ -6,7 +6,7 @@ The Store system provides preloaded assets (worlds, cars) that are bundled with 
 
 ```
 store/
-├── manifest.json          # Lists all available world and car files
+├── manifest.json          # Lists the world and car files, with each world's size, road count and start/target flags
 ├── world/
 │   └── path_finding.world # Pure JSON world data
 └── car/
@@ -15,12 +15,14 @@ store/
 
 ### Components
 
-| File                                    | Role                                                                                                                                                                      |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ts/store/types.ts`                     | Type definitions (`StoreManifest`, `StoreWorldEntry`, `StoreCarEntry`, `LocalStorageEntry`, `LoadedWorldEntry`, `LoadedCarEntry`, `UnifiedWorldEntry`, `UnifiedCarEntry`) |
-| `ts/store/storeManager.ts`              | Singleton: fetches manifest + all assets, holds user-loaded assets + editor world, manages active selection by id                                                         |
-| `ts/ui/organisms/storePanel.ts`         | `<store-panel>` custom element — read-only viewer/manager for the landing page                                                                                            |
-| `ts/ui/organisms/storePanelTemplate.ts` | HTML template for the panel                                                                                                                                               |
+| File                                    | Role                                                                                                                                                                       |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ts/store/types.ts`                     | Type definitions (`StoreWorldEntry`, `StoreCarEntry`, `LocalStorageEntry`, `LoadedWorldEntry`, `LoadedCarEntry`, `WorldListEntry`, `UnifiedWorldEntry`, `UnifiedCarEntry`) |
+| `ts/store/storeManifest.ts`             | `parseStoreManifest(raw)` — tolerant reader of `manifest.json` (both world-entry formats)                                                                                  |
+| `scripts/store-manifest.mjs`            | `npm run store:manifest` — rewrites the manifest from the files; `npm run check:repo` fails while they disagree                                                            |
+| `ts/store/storeManager.ts`              | Singleton: fetches the manifest + cars, fetches a world body on first use, holds user-loaded assets + editor world, manages active selection by id                         |
+| `ts/ui/organisms/storePanel.ts`         | `<store-panel>` custom element — read-only viewer/manager for the landing page                                                                                             |
+| `ts/ui/organisms/storePanelTemplate.ts` | HTML template for the panel                                                                                                                                                |
 
 ### Asset sources
 
@@ -34,17 +36,35 @@ prefixed **id** so selection is unambiguous across sources:
 | **store**  | `store:<filename>` | `store:<filename>` | Bundled assets from `manifest.json`             |
 
 `getAllWorlds()` / `getAllCars()` return entries ordered **loaded → editor →
-store**, so the user's own files surface first.
+store**, so the user's own files surface first. A world row (`WorldListEntry`)
+has no body: name, source, start/target flags, `roadCount`, `bytes`.
 
 ### Data Flow
 
 ```
-manifest.json → StoreManager.init() → fetches all listed files
-                                     → parses worlds (detects start/target markers)
-                                     → parses cars (via CarLoader.parseCarFile)
-                                     → stores in memory
+manifest.json → StoreManager.init() → lists the worlds from the manifest (no world file is fetched)
+                                     → fetches + parses the cars (via CarLoader.parseCarFile)
                                      → auto-selects first world if none active
+
+StoreManager.initWithActiveWorld()   → init(), then the body of the selected world
+mgr.loadWorldData(id)                → fetches + validates one world body, once; later calls
+                                       answer from memory; two callers at once share the request
 ```
+
+**World bodies are lazy.** The bundled city world is 10.6 MB; every page used to
+download and parse all six worlds to show six names. Now:
+
+- The landing page fetches the manifest and the cars. Its Store panel lists every
+  world from the manifest; the live preview fetches the one world it draws.
+- The five app pages start with `initWithActiveWorld()`, so the selected world is
+  in memory and `getActiveWorld()` stays synchronous. `getActiveWorld()` returns
+  `null` for a bundled world whose body has not been fetched.
+- Picking a world in the toolbar fetches its body and only then calls the page's
+  `onWorldSelected(entry)`. If the body cannot be loaded, the previous selection
+  is restored and the user is told. A later pick wins over a slower earlier one.
+- A fetched body is the truth: its flags and road count replace the manifest's.
+- A manifest entry that is only a file name (the first format) is still accepted;
+  that world is fetched during `init()` to learn its flags, as before.
 
 > **Cars are not auto-selected.** The store starts with no active car so the
 > race can run with just the player car. The user selects cars explicitly.
@@ -52,8 +72,9 @@ manifest.json → StoreManager.init() → fetches all listed files
 Pages access the active selection via:
 
 ```typescript
-await StoreManager.init(); // Called once in page <script> before constructing app
-const worldData = StoreManager.getActiveWorld(); // Static convenience
+await StoreManager.initWithActiveWorld(); // Called once in the page entry before constructing the app
+const worldData = StoreManager.getActiveWorld(); // Static convenience (the body fetched above)
+const other = await StoreManager.loadWorldData('store:mirror.world'); // Any other world, on demand
 const carData = StoreManager.getActiveCar(); // First active car (or null)
 const cars = StoreManager.getActiveCars(); // All active cars (multi-select)
 const allCars = StoreManager.getAllCars(); // Every selectable car across all sources
@@ -68,13 +89,25 @@ const allCars = StoreManager.getAllCars(); // Every selectable car across all so
 ## Adding New Assets
 
 1. Place the file in `store/world/` or `store/car/`
-2. Update `store/manifest.json`:
+2. Run `npm run store:manifest`. It appends the new file to `store/manifest.json`
+   (existing order is kept — the first world is the default selection) and
+   writes each world's metadata:
    ```json
    {
-     "worlds": ["path_finding.world", "my_new_world.world"],
+     "worlds": [
+       {
+         "file": "my_new_world.world",
+         "bytes": 15701,
+         "roads": 23,
+         "hasStart": true,
+         "hasTarget": false
+       }
+     ],
      "cars": ["right_hand_rule_racer.car", "my_new_car.car"]
    }
    ```
+   Run it again after editing a bundled world: `npm run check:repo` fails while
+   the manifest and the files disagree.
 3. The file will be automatically loaded and appear in the Store panel on the main page
 
 ## File Formats
@@ -153,7 +186,7 @@ the legacy `world` key, with one-time migration in `init()`).
 
 When a page loads:
 
-1. StoreManager initializes (fetches manifest + assets, hydrates loaded assets + editor world)
+1. StoreManager initializes (fetches manifest + cars + the selected world's body, hydrates loaded assets + editor world)
 2. The page reads the active world/car(s) by id from StoreManager
 3. World mode falls back to `getEditorWorld()` when no store/loaded world is active
 

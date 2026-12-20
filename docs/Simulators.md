@@ -1,6 +1,6 @@
 # Simulators & Training Environments
 
-The project provides multiple simulation environments for training and testing autonomous cars. All training is orchestrated by the `<training-panel>` custom element.
+The project provides multiple simulation environments for training and testing autonomous cars. Training is run by a DOM-free `TrainingSession`; the `<training-panel>` custom element is its view.
 
 ---
 
@@ -176,114 +176,158 @@ class AnimationLoopToolbarElement extends HTMLElement {
 
 ---
 
-## Training Manager (`ts/ui/organisms/trainingPanel.ts`)
+## Training session and panel
 
-The central training orchestrator — a custom HTML element that owns both the UI panel and all population/training state. Simulators are thin animation shells that configure this element with callbacks and read its public state.
+Training state and training UI are two objects:
 
-### Custom Element Pattern
+| Object                 | File                                         | Owns                                                                                                              |
+| ---------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `TrainingSession`      | `ts/simulation/genetics/trainingSession.ts`  | The population, best car, best pool, generation counter, max distance, the genetic step, the stored pool. No DOM. |
+| `TrainingPanelElement` | `ts/ui/organisms/trainingPanel.ts`           | The `<training-panel>` view: stats, pool table, status dots, the training-parameter and car-config inputs.        |
+| `TrainingSimulator`    | `ts/simulator/training/trainingSimulator.ts` | Creates the session, wires the panel's listeners to it, and pushes stats and pool rows into the panel each frame. |
+
+The panel imports nothing from `ts/simulation/genetics/` except types — the
+`local/layers` lint rule (source: `scripts/layers.mjs`) rejects a value import —
+so a UI change cannot alter the genetic algorithm, and the session is unit-tested
+in plain Node (`tests/unit/simulation/genetics/trainingSession.test.ts`).
+
+Other elements on the page:
 
 | Element                       | Tag                        | Responsibility                                                          |
 | ----------------------------- | -------------------------- | ----------------------------------------------------------------------- |
-| `TrainingPanelElement`        | `<training-panel>`         | Training UI + genetic algorithm + car generation                        |
 | `AnimationLoopToolbarElement` | `<animation-loop-toolbar>` | Play/pause, render throttle, time display, FPS counter                  |
 | `WorldSetupElement`           | `<world-setup>`            | Border mode, tracking mode, world/car loading                           |
 | `LayoutToolbarElement`        | `<layout-toolbar>`         | Layout toggle, camera/visualizer/minimap toggles                        |
 | `ShortcutsToolbarElement`     | `<shortcuts-toolbar>`      | Per-page keyboard-shortcut indicators (momentary + click-latch toggles) |
 
-> `AnimationLoopToolbarElement`, `WorldSetupElement`, and `ShortcutsToolbarElement`
-> live in the shared `ts/ui/molecules/` directory (not the simulator domain) and are reused
-> across the simulator, race, Live Traffic Jam, and World Editor pages.
-
-Each element:
-
-1. Renders its own HTML template in `connectedCallback()`
-2. Queries its own DOM subtree via `this.querySelector()` (scoped, not global)
-3. Binds event listeners internally
-4. Exposes state via public properties/getters and accepts callbacks via setter methods
-
-### Class Structure
+### `TrainingSession`
 
 ```typescript
-interface TrainingManagerOptions {
-  evaluateFitness: (car: Car) => number;
-  getStartInfo: () => { x: number; y: number; angle: number };
-  onCarsCreated: (cars: Car[]) => void;
+interface TrainingSettings {
+  carCount: number;
+  poolSize: number;
+  mutationRate: number;
+  idleRange: number;
 }
 
-class TrainingPanelElement extends HTMLElement {
-  // Public state (read by simulators for rendering)
-  cars: Car[];
+class TrainingSession {
+  constructor(options: {
+    evaluateFitness: (car: Car) => number;
+    getStartInfo: () => { x: number; y: number; angle: number };
+    onCarsCreated?: (cars: Car[]) => void;
+    settings: TrainingSettings;
+    carConfig: CarInfo;
+  });
+
+  // State — read-only getters
+  cars: Car[]; // the KEYS car first, then the AI population
   bestCar: Car | null;
   bestPool: Car[];
+  prevPoolCars: Car[];
   iteration: number;
   maxDistancePassed: number;
+  settings: Readonly<TrainingSettings>;
+  carConfig: CarInfo;
+  idleEnabled: boolean; // the one writable flag
 
-  // Lifecycle
-  connectedCallback(): void;
-  configure(options: TrainingManagerOptions): void;
+  // Settings are pushed in as plain objects
+  setSettings(settings: TrainingSettings): void;
+  setCarConfig(carConfig: CarInfo): void;
 
-  // Training lifecycle
+  // Generations
   initializeCars(): void;
   nextGeneration(): void;
   newTraining(): void;
 
-  // Per-frame updates
+  // Per-step bookkeeping
   updateDistance(currentDist: number): void;
-  updateStatsDisplay(alive, dead, frozen, maxDist, bestCarSpeed?): void;
   updateBestCarAndPool(): void;
+  poolRows(): { name: string; speed: number; fitness: number }[];
 
-  // Brain management
-  save(): void;
-  discard(): void;
-
-  // Car config
-  getSettings(): {
-    carCount: number;
-    poolSize: number;
-    mutationRate: number;
-    idleRange: number;
+  // Stored pool
+  storedPool(): CarInfo[] | null; // read once, re-read after a change
+  save(selectedPoolIndices?: Iterable<number>): {
+    persistFailed: boolean;
+    selected: { car: Car; poolPosition: number }[];
   };
-  getCarSettings(): CarInfo;
-  setCarSettings(info: CarInfo): void;
-  applyCarSettingsToCars(cars: Car[]): void;
-
-  // File I/O
-  saveCarToFile(): void;
+  storePool(pool: CarInfo[]): boolean;
+  discardPool(): void;
 }
-
-customElements.define('training-panel', TrainingPanelElement);
 ```
 
-### Configuration Flow
+### `<training-panel>`
 
 ```typescript
-// In TrainingSimulator constructor:
-this.trainingManager = document.querySelector('training-panel');
+class TrainingPanelElement extends HTMLElement {
+  // Outward: clicks and edits
+  setNextGenerationListener(cb: () => void): void;
+  setNewTrainingListener(cb: () => void): void;
+  setSaveListener(cb: () => void): void;
+  setDiscardListener(cb: () => void): void;
+  setIdleToggleListener(cb: () => void): void;
+  setSettingsChangeListener(cb: (settings: TrainingSettings) => void): void;
+  setCarConfigChangeListener(cb: (carConfig: CarInfo) => void): void;
 
-this.trainingManager.configure({
-  evaluateFitness: (car) => startInfo.y - car.y, // Simple mode: distance upward
-  getStartInfo: () => this.#getStartInfo(), // Spawn position + angle
-  onCarsCreated: (cars) => {
-    this.#updateRoadBorders(); // Rebuild corridor/borders for new cars
-    this.setPaused(false); // Auto-resume on new cars
+  // The inputs it holds
+  getSettings(): TrainingSettings;
+  setTrainingParams(params: Partial<TrainingSettings>): void;
+  getCarSettings(): CarInfo;
+  setCarSettings(info: CarInfo): void;
+
+  // Inward: data to show
+  renderStats(stats: {
+    iteration;
+    alive;
+    dead;
+    frozen;
+    maxDistance;
+    bestSpeed;
+  }): void;
+  renderPool(view: { rows; storedPool; poolSize; carConfig }): void;
+  setIdleEnabled(enabled: boolean): void;
+  readonly selectedPoolIndices: ReadonlySet<number>;
+  clearPoolSelection(): void;
+}
+```
+
+The panel wires itself in `connectedCallback`; there is no `configure()` step.
+
+### Wiring
+
+```typescript
+// A mode strategy starts the session with what only it knows:
+this.#parent.startSession({
+  evaluateFitness: (car) => startInfo.y - car.y, // simple mode: distance upward
+  onCarsCreated: () => {
+    this.#parent.updateRoadBorders(); // rebuild corridor/borders for new cars
+    this.#parent.setPaused(false); // auto-resume on new cars
   },
 });
 
-this.trainingManager.initializeCars();
+// TrainingSimulator.startSession() then:
+//   1. prefills the panel from the stored pool or the selected store car
+//      (resolveInitialTrainingConfig),
+//   2. creates the session with the panel's settings and car config,
+//   3. connects the panel's listeners to session methods.
 ```
+
+Settings reach the session two ways: the panel's settings-change listener
+(typing fires `input`, the +/- buttons fire `change`) keeps the per-frame values
+current, and the simulator copies both the settings and the car config from the
+panel right before every new population.
 
 ### Key Design Decisions
 
-1. **TrainingPanelElement generates cars** — simulators only provide `getStartInfo()` (position + angle). Car creation logic lives in one place.
+1. **The session generates cars** — the mode only provides fitness and the simulator the spawn pose. Car creation logic lives in one place.
 
 2. **Two distinct restart modes:**
 
    - `nextGeneration()` — preserves learning (elitism + mutation)
-   - `newTraining()` — clean slate (no brains, generation counter reset)
+   - `newTraining()` — generation counter back to 0, seeded from the stored pool when there is one
 
-3. **Auto-restart on config change** — all car parameter inputs have `change` listeners that call `newTraining()`. This ensures neural network architecture matches sensor config from generation 0.
+3. **Auto-restart on config change** — a committed car parameter calls the panel's car-config listener, which the simulator answers with a new training. This ensures the network architecture matches the sensor config from generation 0.
 
-4. **Loading .car files triggers fresh training** — if the file has no brain, stored brains are cleared; either way, `newTraining()` is called so the new config takes effect immediately.
+4. **Saving reports, the page acts** — `session.save()` returns whether the browser refused the write and which selected pool cars to download; the simulator shows the alert and calls `downloadCarFiles`.
 
 ### Genetic Algorithm Workflow
 
@@ -301,7 +345,7 @@ this.trainingManager.initializeCars();
 │ 5. Simulation runs...                           │
 │    - Each frame: update all cars                │
 │    - Track alive/dead/frozen counts             │
-│    - updateBestCarAndPool() per frame           │
+│    - session.updateBestCarAndPool() per frame   │
 │    - Update best distance stat                  │
 ├─────────────────────────────────────────────────┤
 │ 6. User clicks "Next Gen" (🧬):                │
@@ -382,16 +426,17 @@ the pool per the chosen source, then runs `newTraining()`.
 > large populations (the picture jumps but the sim keeps stepping). See
 > [Render Decoupling](#render-decoupling-physics-vs-draw-rate).
 >
-> **Panel DOM throttle.** `updateBestCarAndPool` selects the pool every frame but
-> only re-renders the pool table (`innerHTML`) and status dots every ~15 frames.
-> `save()`/`discard()` force an immediate refresh.
+> **Panel DOM throttle.** `session.updateBestCarAndPool()` selects the pool every
+> frame, but the simulator calls `panel.renderPool(...)` (pool table + status
+> dots) only every `POOL_VIEW_REFRESH_INTERVAL` = 15 frames. Save and Clear force
+> an immediate refresh.
 >
 > **Additional optimisations:**
 >
-> - `updateStatsDisplay` skips `.textContent` writes when values haven't changed
+> - `panel.renderStats(...)` skips `.textContent` writes when values haven't changed
 >   (dirty checks on each stat field), avoiding unnecessary repaints every frame.
-> - `#updateStatusDots` caches the `localStorage` read in `#cachedStoredPool`;
->   the cache is invalidated only on `save()` / `discard()`.
+> - `session.storedPool()` reads `localStorage` once and re-reads only after the
+>   session changed the stored pool (`save` / `storePool` / `discardPool`).
 
 ### Statistics Display
 
@@ -661,7 +706,7 @@ When tracking mode is **Best car**, a small prev/next picker appears beside the
 mode buttons (`#bestTrackingCarPicker`):
 
 - Label format: `CarName · rank/count` (e.g. `Car 7 · 1/5`).
-- ← / → step through `trainingManager.bestPool` by rank index (`0` = current #1).
+- ← / → step through `session.bestPool` by rank index (`0` = current #1).
 - Arrows clamp at the ends and are disabled outside **Best** mode (or when the
   pool is empty — the whole picker stays `hidden` until the pool has cars).
 - Each training-frame stats refresh calls `setTrackingCarDisplay(index, pool.length, name)`
@@ -700,7 +745,7 @@ frame(time: number): void {
   } else if (render) {
     // While paused the world is frozen but the panel must stay reactive:
     // pool table and indicator dots respond to settings changes.
-    trainingManager.updateBestCarAndPool();
+    session.updateBestCarAndPool(); // + the throttled panel.renderPool()
   }
 
   // --- DRAW PHASE (throttled, always runs) ---
@@ -741,7 +786,7 @@ Pause **does not** cancel the animation loop. The `paused` flag is read inside
 `animate()` to gate `#update()` only:
 
 - Canvas keeps re-rendering the frozen state (world, cars, visualizer, camera)
-- Pool table and indicator dots refresh every ~15 render frames via `updateBestCarAndPool()`
+- Pool table and indicator dots refresh every ~15 render frames (`TrainingSimulator.onPausedRender`)
 - Settings changes (pool count, save/discard) reflect immediately without resuming
 - Play/pause + render interval are owned by `<animation-loop-toolbar>`; the loop is always live
 

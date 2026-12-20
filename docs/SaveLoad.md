@@ -394,11 +394,11 @@ incompatible input-layer sizes).
 ### Training Manager → Save (💾 button)
 
 ```typescript
-// In TrainingPanelElement:
-save(): void {
-  const pool = getTopCarInfoPool(this.cars, this.evaluateFitness, this.poolSize);
-  savePoolToStorage(pool);
-}
+// TrainingSession.save(selectedPoolIndices) — the panel's Save button reaches it
+// through TrainingSimulator, which shows the alert and downloads the files:
+const topCars = getSortedAICars(cars, evaluateFitness).slice(0, poolSize);
+const persistFailed = pool.length > 0 && !savePoolToStorage(pool);
+return { persistFailed, selected }; // selected pool rows → downloadCarFiles
 ```
 
 Persists the current generation's top-K performers to localStorage.
@@ -526,4 +526,4 @@ Preloaded assets bundled with the application. See [Store.md](Store.md) for full
 | `store/world/circle.world`            | World | Bundled circuit world (pure JSON) |
 | `store/car/right_hand_rule_racer.car` | Car   | Default racer car (pure JSON)     |
 
-Pages no longer use `<script src="/saves/...">` tags. Instead, `StoreManager.init()` loads assets from the store and provides them synchronously to all app pages.
+Pages no longer use `<script src="/saves/...">` tags. Instead, `StoreManager.initWithActiveWorld()` loads the manifest, the bundled cars and the selected world, and provides them synchronously to all app pages; other bundled worlds are fetched when picked.
