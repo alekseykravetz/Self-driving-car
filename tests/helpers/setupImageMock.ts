@@ -1,7 +1,8 @@
 /**
  * Mock for HTMLImageElement for Node.js unit tests.
- * CarRenderer constructor calls new Image(), which doesn't exist in Node.
- * Import this before any Car import to make construction possible.
+ * CarRenderer's constructor calls new Image(), which doesn't exist in Node,
+ * and so does the Start marking. Building a `Car` no longer
+ * needs this (it owns no renderer); drawing one, or loading a world, does.
  */
 export function setupImageMock(): void {
   if (typeof globalThis.Image !== 'undefined') return;

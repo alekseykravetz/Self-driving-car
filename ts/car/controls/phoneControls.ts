@@ -1,8 +1,13 @@
-export class PhoneControls {
+import type { ControlSource } from './controlSource.js';
+
+export class PhoneControls implements ControlSource {
   canvas: HTMLCanvasElement;
   tilt: number;
   forward: boolean;
   reverse: boolean;
+  // The phone has no steering keys: it steers by tilt only.
+  readonly left = false;
+  readonly right = false;
   canvasAngle: number;
   smoothingFactor: number = 0.4; // For smoothing canvas rotation
 
@@ -13,6 +18,11 @@ export class PhoneControls {
     this.reverse = false;
     this.canvasAngle = 0; // Separate angle for canvas visual rotation
     this.#addListeners();
+  }
+
+  /** The tilt steers; a phone held level (tilt 0) does not steer at all. */
+  analogSteering(): number | null {
+    return this.tilt !== 0 ? this.tilt : null;
   }
 
   #addListeners(): void {

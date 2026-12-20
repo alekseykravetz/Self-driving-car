@@ -7,7 +7,7 @@ import { Car } from '../../../ts/car/car.js';
 import { NeuralNetwork } from '../../../ts/neural-network/network.js';
 import { makeKnownNetwork } from '../../helpers/makeKnownNetwork.js';
 
-function makeKnownForwardBrain(): unknown {
+function makeKnownForwardBrain(): NeuralNetwork {
   return makeKnownNetwork(
     [6, 6, 4],
     [
@@ -18,7 +18,7 @@ function makeKnownForwardBrain(): unknown {
   );
 }
 
-function makeTurnBrain(): unknown {
+function makeTurnBrain(): NeuralNetwork {
   return makeKnownNetwork(
     [6, 6, 4],
     [

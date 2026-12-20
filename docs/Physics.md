@@ -261,8 +261,10 @@ if (|speed| < friction) speed = 0    // Prevent oscillation around zero
 Steering is handled by `Car.#applySteering()` (not by CarPhysics), because the
 tilt behavior differs by control type:
 
-- **Keyboard controls**: simple left/right angle modification
-- **CameraControls / PhoneControls**: tilt offset read from sensor/device
+- **Digital sources** (`analogSteering()` is `null` — keyboard, brain, dummy): left/right angle modification
+- **Analog sources** (the phone and webcam controls): `analogSteering()` returns the tilt
+
+`Car` asks its `ControlSource` and never tests which class it is.
 
 ```typescript
 // Car.#applySteering() — simplified

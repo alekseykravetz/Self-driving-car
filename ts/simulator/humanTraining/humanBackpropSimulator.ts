@@ -11,7 +11,6 @@ import { StoreManager } from '../../store/storeManager.js';
 import { loadWorldOrEmpty } from '../../world/loader/loadWorld.js';
 import { Point } from '../../math/primitives/point.js';
 import type { CarInfo } from '../../car/car.js';
-import type { NeuralNetwork } from '../../neural-network/network.js';
 import { Car as CarClass } from '../../car/car.js';
 import { CarBrainAdapter } from '../../car/brain/carBrainAdapter.js';
 import type { Controls } from '../../car/controls/controls.js';
@@ -47,6 +46,7 @@ import { HumanTrainingConfigModalElement } from '../../ui/organisms/humanTrainin
 import { optionalElement, requireElement } from '../../ui/atoms/dom.js';
 import { AccuracyTracker } from './accuracyTracker.js';
 import { BrainAutoSave, HUMAN_TRAINED_CAR_KEY } from './brainAutoSave.js';
+import { drawCar } from '../../car/rendering/carRenderer.js';
 
 export class HumanBackpropSimulator extends SimulatorShell {
   #mode: 'simple' | 'world';
@@ -294,7 +294,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
       return false;
     }
     this.#car!.brain = savedBrain;
-    const nn = savedBrain as NeuralNetwork;
+    const nn = savedBrain;
     this.#car!.hiddenLayers = nn.levels
       .slice(0, -1)
       .map((l) => l.outputs.length);
@@ -444,7 +444,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
 
   #updateBrainInspector(): void {
     if (!this.#car?.brain) return;
-    const nn = this.#car.brain as NeuralNetwork;
+    const nn = this.#car.brain;
     this.#panel.setBrainInfo(
       nn.levels.map((level) => ({
         inputCount: level.inputs.length,
@@ -490,12 +490,15 @@ export class HumanBackpropSimulator extends SimulatorShell {
       for (let i = 0; i < this.#simpleState.traffic.length; i++) {
         const car = this.#simpleState.traffic[i];
         if (car.y > viewportTop - 100 && car.y < viewportBottom + 100) {
-          car.draw(this.gameCtx, {});
+          drawCar(this.gameCtx, car.toDrawData(), {});
         }
       }
     }
 
-    this.#car.draw(this.gameCtx, { showSensor: true, showMask: true });
+    drawCar(this.gameCtx, this.#car.toDrawData(), {
+      showSensor: true,
+      showMask: true,
+    });
 
     this.drawNetworkVisualizer(
       time,

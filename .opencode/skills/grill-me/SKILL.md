@@ -149,7 +149,7 @@ After the generic edge cases, query the graphify knowledge graph for any existin
 - **Private field convention**: Does this need `#` private fields?
 - **Circular dependency risk**: Does this create a cycle in the module DAG?
 - **Sensor decoupling**: If it touches sensors, does it keep the `Sensor`-`Car` decoupling?
-- **Brain opaque type**: If it touches the brain, does it keep `Brain = unknown` in `Car`?
+- **Brain type**: If it touches the brain, does `ts/car/` still reach the network only through `carBrainAdapter.ts` (`Brain` is its alias of the network)?
 - **Audio via callbacks rule**: If it needs sound, does it use `setCallbacks`?
 - **=Layer isolation**: Does it keep `ts/math/` free of `car/` or `neural-network/` imports?
 - **Config constants rule**: Does it add new config constants to `ts/car/config.ts`?

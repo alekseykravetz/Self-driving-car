@@ -26,9 +26,7 @@ function spFormatHiddenLayers(data: CarInfo): string {
   if (data.hiddenLayers && data.hiddenLayers.length > 0) {
     return data.hiddenLayers.join(',');
   }
-  const levels = (
-    data.brain as { levels?: { outputs: number[] }[] } | undefined
-  )?.levels;
+  const levels = data.brain?.levels;
   if (levels && levels.length > 1) {
     return levels
       .slice(0, -1)

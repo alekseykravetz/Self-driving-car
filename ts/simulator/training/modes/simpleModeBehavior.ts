@@ -8,6 +8,7 @@ import {
 } from './trafficFactory.js';
 import { drawSimulatorCars } from '../simulatorCarDrawPlan.js';
 import { scale, type RandomSource } from '../../../math/utils.js';
+import { drawCar } from '../../../car/rendering/carRenderer.js';
 
 export const SIMPLE_MODE_CONFIG = {
   initialTrafficY: -700,
@@ -289,7 +290,11 @@ export class SimpleTrainingStrategy {
         this.#simpleState.traffic[i].y > viewportTop - 100 &&
         this.#simpleState.traffic[i].y < viewportBottom + 100
       ) {
-        this.#simpleState.traffic[i].draw(this.#parent.gameCtx, {});
+        drawCar(
+          this.#parent.gameCtx,
+          this.#simpleState.traffic[i].toDrawData(),
+          {},
+        );
       }
     }
 

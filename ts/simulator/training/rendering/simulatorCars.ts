@@ -1,5 +1,5 @@
 import {
-  CarRenderer,
+  drawCar,
   type CarDrawData,
 } from '../../../car/rendering/carRenderer.js';
 
@@ -36,10 +36,6 @@ export interface SimulatorCarDrawPlan {
   previousPoolColor: string;
 }
 
-// Created on first draw: constructing a CarRenderer touches `Image`, and this
-// module must stay importable outside the browser (unit tests).
-let renderer: CarRenderer | null = null;
-
 /**
  * Draws the simulator cars from a prepared {@link SimulatorCarDrawPlan}:
  * regular cars, then previous-pool cars, then current-pool cars, then the
@@ -50,7 +46,6 @@ export function drawSimulatorCars(
   ctx: CanvasRenderingContext2D,
   plan: SimulatorCarDrawPlan,
 ): void {
-  renderer ??= new CarRenderer();
   const { viewportTop, viewportBottom, viewportLeft, viewportRight } = plan;
 
   // 1. Regular AI cars — semi-transparent. Set the shared alpha once for the
@@ -65,7 +60,7 @@ export function drawSimulatorCars(
       data.x > viewportLeft &&
       data.x < viewportRight
     ) {
-      renderer.draw(ctx, data, { showMask: plan.drawMasks });
+      drawCar(ctx, data, { showMask: plan.drawMasks });
     }
   }
   ctx.globalAlpha = 1;
@@ -74,7 +69,7 @@ export function drawSimulatorCars(
   for (let i = plan.previousPool.length - 1; i >= 0; i--) {
     const { data } = plan.previousPool[i];
     if (data.y > viewportTop && data.y < viewportBottom) {
-      renderer.draw(ctx, data, {
+      drawCar(ctx, data, {
         showMask: true,
         showName: true,
         colorOverride: plan.previousPoolColor,
@@ -86,7 +81,7 @@ export function drawSimulatorCars(
   for (let i = plan.currentPool.length - 1; i >= 0; i--) {
     const { data, showSensor } = plan.currentPool[i];
     if (data.y > viewportTop && data.y < viewportBottom) {
-      renderer.draw(ctx, data, {
+      drawCar(ctx, data, {
         showSensor,
         showMask: true,
         showName: true,
@@ -99,7 +94,7 @@ export function drawSimulatorCars(
   // user is tracking it (so they can debug driving with the sensor visible).
   const keys = plan.keys;
   if (keys && keys.data.y > viewportTop && keys.data.y < viewportBottom) {
-    renderer.draw(ctx, keys.data, {
+    drawCar(ctx, keys.data, {
       showMask: plan.drawMasks,
       showSensor: keys.showSensor,
     });

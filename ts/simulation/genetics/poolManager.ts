@@ -42,9 +42,10 @@ export function createCarsForTraining(
  * stateAware=true → rayCount*2+1), cross-mode swaps are automatically
  * rejected — the input layer dimensions won't match.
  */
-export function brainsCompatible(a: unknown, b: unknown): boolean {
-  const na = a as NeuralNetwork | null;
-  const nb = b as NeuralNetwork | null;
+export function brainsCompatible(
+  na: NeuralNetwork | null | undefined,
+  nb: NeuralNetwork | null | undefined,
+): boolean {
   if (!na || !nb) return false;
   if (na.levels.length !== nb.levels.length) return false;
   for (let i = 0; i < na.levels.length; i++) {
@@ -73,14 +74,10 @@ export function applyPoolToCars(
     if (brains.length > 0 && cars[i].brain) {
       if (aiIndex < brains.length) {
         if (brainsCompatible(brains[aiIndex], cars[i].brain)) {
-          cars[i].brain = NeuralNetwork.clone(brains[aiIndex] as NeuralNetwork);
+          cars[i].brain = NeuralNetwork.clone(brains[aiIndex]);
         }
       } else {
-        const mutated = NeuralNetwork.mutateFromPool(
-          brains as NeuralNetwork[],
-          mutationRate,
-          rng,
-        );
+        const mutated = NeuralNetwork.mutateFromPool(brains, mutationRate, rng);
         if (brainsCompatible(mutated, cars[i].brain)) {
           cars[i].brain = mutated;
         }

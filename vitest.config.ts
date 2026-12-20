@@ -14,12 +14,16 @@ export default defineConfig({
       // `include`, untested files are silently left out of the percentage.
       include: ['ts/**/*.ts'],
       exclude: ['ts/**/*.d.ts'],
-      // Floors, re-measured on 2026-12-20 over ALL of ts/ (72.2 / 62.5 /
-      // 72.3 / 72.7). Raise them when coverage rises; never lower them.
+      // Floors, re-measured on 2026-12-20 over ALL of ts/ (70.8 / 61.3 /
+      // 70.5 / 71.3). Raise them when coverage rises; never lower them.
+      // One correction, same day: statements and functions were set to 71 on
+      // a measurement (72.2 / 72.3) inflated by tests that globbed ts/ sources
+      // with `?raw`, which hid untested files from the report. Those tests now
+      // read sources with scripts/sources.mjs and lint forbids the glob.
       thresholds: {
-        statements: 71,
+        statements: 70,
         branches: 61,
-        functions: 71,
+        functions: 70,
         lines: 71,
       },
     },

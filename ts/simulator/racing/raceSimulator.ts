@@ -7,7 +7,7 @@ import type { World } from '../../world/world.js';
 import { Graph } from '../../math/graph/graph.js';
 import type { CarInfo } from '../../car/car.js';
 import { Car } from '../../car/car.js';
-import type { CarControls } from '../../car/car.js';
+import type { ControlSource } from '../../car/controls/controlSource.js';
 import type { SensorTrafficControl } from '../../car/sensors/sensor.js';
 import { PhoneControls } from '../../car/controls/phoneControls.js';
 import { CameraControls } from '../../car/controls/cameraControls.js';
@@ -34,7 +34,7 @@ import { handleCollisionWithRoadBorders } from '../training/modes/borderCollisio
 import { SoundEngine, taDaa, explode } from '../../audio/sound.js';
 
 export class RaceSimulator extends SimulatorShell {
-  controls: CarControls | null;
+  controls: ControlSource | null;
   racePanel: RacePanel;
 
   #world!: World;
@@ -52,7 +52,7 @@ export class RaceSimulator extends SimulatorShell {
     miniMapCanvas: HTMLCanvasElement,
     cameraCanvas: HTMLCanvasElement,
     host: SimulatorPageHost,
-    controls: CarControls | null = null,
+    controls: ControlSource | null = null,
   ) {
     super(gameCanvas, networkCanvas, miniMapCanvas, cameraCanvas, host);
     // A human races here: one simulated second is one real second.

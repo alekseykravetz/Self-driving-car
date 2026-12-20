@@ -3,7 +3,14 @@ import type { RandomSource } from '../../math/utils.js';
 import { NeuralNetwork } from '../../neural-network/network.js';
 import type { SensorReading } from '../sensors/sensorReading.js';
 
-export type Brain = unknown;
+/**
+ * A car's brain. The alias is the network itself, so consumers get its shape
+ * without a cast; `ts/car/` still reaches the network only through this file
+ * (the one sanctioned import — see `scripts/layers.mjs`). A brain read from a
+ * `.car` file or from storage has the same shape (`levels` of plain arrays,
+ * checked by `parseCarInfo`), so saved brains are typed `Brain` too.
+ */
+export type Brain = NeuralNetwork;
 
 export interface BrainControlOutput {
   forward: boolean;
@@ -18,8 +25,8 @@ export class CarBrainAdapter {
     return new NeuralNetwork(layerCounts, rng);
   }
 
-  static serialize(brain: Brain): unknown {
-    return NeuralNetwork.clone(brain as NeuralNetwork);
+  static serialize(brain: Brain): Brain {
+    return NeuralNetwork.clone(brain);
   }
 
   static deserialize(data: unknown): Brain | undefined {
@@ -38,15 +45,14 @@ export class CarBrainAdapter {
   }
 
   static brainsCompatible(
-    brain: Brain,
+    brain: Brain | null | undefined,
     rayCount: number,
     stateAware: boolean,
   ): boolean {
     if (!brain) return false;
-    const nn = brain as NeuralNetwork;
-    if (!nn.levels || nn.levels.length === 0) return false;
+    if (!brain.levels || brain.levels.length === 0) return false;
     const expectedInput = CarBrainAdapter.inputLayerSize(rayCount, stateAware);
-    return nn.levels[0].inputs.length === expectedInput;
+    return brain.levels[0].inputs.length === expectedInput;
   }
 
   /**
@@ -83,7 +89,7 @@ export class CarBrainAdapter {
     targets: number[],
     lr: number | number[],
   ): boolean {
-    return NeuralNetwork.trainStep(brain as NeuralNetwork, inputs, targets, lr);
+    return NeuralNetwork.trainStep(brain, inputs, targets, lr);
   }
 
   static computeControls(
@@ -102,7 +108,7 @@ export class CarBrainAdapter {
       stateAware,
     );
 
-    const outputs = NeuralNetwork.feedForward(offsets, brain as NeuralNetwork);
+    const outputs = NeuralNetwork.feedForward(offsets, brain);
 
     return {
       forward: !!outputs[0],

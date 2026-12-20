@@ -1,3 +1,5 @@
+import type { ControlSource } from './controlSource.js';
+
 export enum ControlType {
   KEYS = 'KEYS',
   DUMMY = 'DUMMY',
@@ -6,7 +8,7 @@ export enum ControlType {
   // PHONE = 'PHONE', // Assuming possibility
 }
 
-export class Controls {
+export class Controls implements ControlSource {
   public forward: boolean;
   public left: boolean;
   public right: boolean;
@@ -49,6 +51,11 @@ export class Controls {
       //    // Potentially initialize or link phone controls
       //    break;
     }
+  }
+
+  /** Keys, the brain and dummy cars steer with `left` / `right`. */
+  analogSteering(): null {
+    return null;
   }
 
   /** Raw human key state, unaffected by `frozen`. Used for DAgger corrections. */

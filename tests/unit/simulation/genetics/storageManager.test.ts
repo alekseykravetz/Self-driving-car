@@ -265,10 +265,14 @@ describe('loadRaceCars / saveRaceCars', () => {
     for (const k in store) delete store[k];
   });
 
+  /** A stand-in brain: storage round-trips it without looking inside. */
+  const fakeBrain = (marker: number): CarInfo['brain'] =>
+    ({ levels: [marker] }) as unknown as CarInfo['brain'];
+
   it('saves and loads race cars round-trip', () => {
     const cars: CarInfo[] = [
-      makeCarInfo({ maxSpeed: 8, brain: { levels: [1] } }),
-      makeCarInfo({ maxSpeed: 10, brain: { levels: [2] } }),
+      makeCarInfo({ maxSpeed: 8, brain: fakeBrain(1) }),
+      makeCarInfo({ maxSpeed: 10, brain: fakeBrain(2) }),
     ];
     const logSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
     saveRaceCars(cars);

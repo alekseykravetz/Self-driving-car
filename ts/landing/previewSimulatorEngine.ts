@@ -24,6 +24,7 @@ import type { VisibleWorldRect } from '../math/primitives/rect.js';
 import { pointInView } from '../world/worldViewCulling.js';
 import type { Segment } from '../math/primitives/segment.js';
 import { FrameLoop } from '../rendering/frameLoop.js';
+import { drawCar } from '../car/rendering/carRenderer.js';
 
 /** Cell size (world px) for the border / traffic-control spatial grids. */
 const GRID_CELL_SIZE = 150;
@@ -360,7 +361,7 @@ export class PreviewSimulatorEngine {
 
     for (const car of this.#cars) {
       if (car.damaged || !pointInView(car, visible)) continue;
-      car.draw(this.#ctx, { showMask: true });
+      drawCar(this.#ctx, car.toDrawData(), { showMask: true });
     }
   }
 

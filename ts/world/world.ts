@@ -48,6 +48,7 @@ import {
 } from './worldViewCulling.js';
 import { StaticIndex, type Box } from '../math/staticIndex.js';
 import type { VisibleWorldRect } from '../math/primitives/rect.js';
+import { drawCar } from '../car/rendering/carRenderer.js';
 
 const segmentBox = (seg: Segment, out: Box): void => {
   out.minX = Math.min(seg.p1.x, seg.p2.x);
@@ -639,10 +640,16 @@ export class World implements IWorld {
     // sensor rays reach further than the cull margin.
     for (const car of cars) {
       if (screenBounds && !pointInView(car, screenBounds)) continue;
-      car.draw(ctx, { alpha: carAlpha, showName: showCarNames });
+      drawCar(ctx, car.toDrawData(), {
+        alpha: carAlpha,
+        showName: showCarNames,
+      });
     }
     if (bestCar) {
-      bestCar.draw(ctx, { showSensor: true, showName: showCarNames });
+      drawCar(ctx, bestCar.toDrawData(), {
+        showSensor: true,
+        showName: showCarNames,
+      });
     }
 
     // Decorative items: flat placeholders and distance-sorted pseudo-3D.

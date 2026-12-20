@@ -70,6 +70,42 @@ describe('layer model (scripts/layers.mjs)', () => {
       ),
     ).toBeNull();
   });
+
+  it('only the race page may import the phone and webcam controls', () => {
+    const sources = [
+      'car/controls/cameraControls.ts',
+      'car/controls/phoneControls.ts',
+      'car/controls/markerDetector.ts',
+    ];
+    for (const to of sources) {
+      for (const from of [
+        'car/car.ts',
+        'simulator/traffic/trafficSimulator.ts',
+        'landing/entry.ts',
+        'ui/organisms/worldSetup.ts',
+      ]) {
+        expect(importViolation(from, to), `${from} -> ${to}`).toMatch(
+          /ControlSource/,
+        );
+        // A type-only import is refused too: Car must not even name them.
+        expect(importViolation(from, to, true)).toMatch(/ControlSource/);
+      }
+      expect(importViolation('race/entry.ts', to)).toBeNull();
+      expect(
+        importViolation('simulator/racing/raceSimulator.ts', to),
+      ).toBeNull();
+    }
+    expect(
+      importViolation(
+        'car/controls/cameraControls.ts',
+        'car/controls/markerDetector.ts',
+      ),
+    ).toBeNull();
+    // The interface itself is open to everyone.
+    expect(
+      importViolation('car/car.ts', 'car/controls/controlSource.ts'),
+    ).toBeNull();
+  });
 });
 
 describe('views do not load the training logic', () => {

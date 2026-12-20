@@ -146,18 +146,30 @@ device tilt + tap for driving, not map navigation.
 
 ## Control Interface
 
-All control systems ultimately set these four boolean flags, consumed by `Car.#move()`:
+Every control system implements `ControlSource`
+(`ts/car/controls/controlSource.ts`), which is all `Car` knows about how it is
+driven:
 
 ```typescript
-interface ControlFlags {
+interface ControlSource {
   forward: boolean; // Accelerate
+  reverse: boolean; // Decelerate / reverse
   left: boolean; // Steer left
   right: boolean; // Steer right
-  reverse: boolean; // Decelerate / reverse
+  /** Tilt in radians, or null when this source steers with left / right. */
+  analogSteering(): number | null;
 }
 ```
 
-The `Car` class reads these flags once per frame during its physics update. The source of the flags is determined by the car's control type.
+The `Car` class reads the source once per step. A car built from a
+`controlType` gets the built-in `Controls` (keyboard, brain or dummy), whose
+`analogSteering()` is `null`. `PhoneControls` returns its tilt (and `null`
+while the phone is level, so it does not steer); `CameraControls` always
+returns its tilt. The race page builds those two and assigns one to
+`car.controls` — `car.ts` imports neither, so no other page loads the webcam
+marker detector (`tests/unit/car/controls/controlSource.test.ts` checks who
+imports them). The brain writes only to the built-in `Controls`, the one
+source with `frozen` and `humanControls`.
 
 ---
 
@@ -306,16 +318,10 @@ Single tap toggles between forward and reverse. Simple one-finger interaction fo
 
 ### Integration with Car
 
-The Race class applies phone controls to the car's angle and forward/reverse flags:
-
-```typescript
-// Each frame in Race:
-if (this.phoneControls) {
-  this.myCar.angle = this.phoneControls.tilt; // Direct angle control
-  this.myCar.controls.forward = this.phoneControls.forward;
-  this.myCar.controls.reverse = this.phoneControls.reverse;
-}
-```
+`RaceSimulator` assigns the phone controls to the player's car once
+(`myCar.controls = controls`). From then on the car reads `forward` /
+`reverse` from them and steers by `analogSteering()` — the tilt scaled by the
+turn rate each step — like any other `ControlSource`.
 
 ### Activation
 

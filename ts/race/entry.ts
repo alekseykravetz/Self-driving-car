@@ -10,7 +10,7 @@ import { SimulatorPageHost } from '../simulator/views/simulatorPageHost.js';
 import { RaceSimulator } from '../simulator/racing/raceSimulator.js';
 import { CameraControls } from '../car/controls/cameraControls.js';
 import { PhoneControls } from '../car/controls/phoneControls.js';
-import type { CarControls } from '../car/car.js';
+import type { ControlSource } from '../car/controls/controlSource.js';
 
 void bootPage(async () => {
   // The manifest, the cars and the body of the selected world.
@@ -30,7 +30,7 @@ void bootPage(async () => {
   miniMapCanvas.width = rightPanelWidth;
   miniMapCanvas.height = rightPanelWidth;
 
-  let controls: CarControls | null = null;
+  let controls: ControlSource | null = null;
 
   if (mode === 'camera') {
     gameCanvas.height = 0;

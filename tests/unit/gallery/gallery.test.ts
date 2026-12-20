@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-/// <reference types="vite/client" />
 /**
  * The component gallery (`html/gallery.html`): the exhibit list is complete
  * and well-formed, the page swaps exhibits cleanly, and every exhibit mounts.
  * The browser test (`tests/e2e/gallery.spec.ts`) checks the same in Chrome.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readTsSources } from '../../../scripts/sources.mjs';
 import { EXHIBITS } from '../../../ts/gallery/exhibits.js';
 import {
   EXHIBIT_GROUPS,
@@ -45,11 +45,7 @@ vi.stubGlobal(
 );
 
 /** Every tag registered by a file under `ts/ui/`, read from the source. */
-const UI_SOURCES = import.meta.glob<string>('../../../ts/ui/**/*.ts', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-});
+const UI_SOURCES = readTsSources(['ts/ui']);
 const REGISTERED_TAGS = Object.values(UI_SOURCES)
   .flatMap((source) => [
     ...source.matchAll(/customElements\.define\(\s*['"]([a-z-]+)['"]/g),

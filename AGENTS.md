@@ -57,9 +57,9 @@ A module imports only its own layer and lower ones. `scripts/layers.mjs` is the 
   - DOM-free logic shared by simulators goes in `ts/simulation/` (`ts/simulator/` is page code); shared domain types go in a domain types file (`ts/simulation/types.ts`, `ts/world/types.ts`), never in a UI file. `[lint]`
   - A `*Template.ts` sits beside the element that uses it; no `templates/` folder under a domain directory. `[review]`
 - **Car and simulation boundaries**
-  - `ts/car/` never imports `neural-network/` or `audio/`: bridge through `ts/car/brain/carBrainAdapter.ts` and `car.setCallbacks(...)`; the brain is the opaque `Brain = unknown`. `[lint]`
-  - Renderers take plain data: `CarRenderer.draw(ctx, CarDrawData)`; `ts/rendering/sensorRenderer.ts` imports nothing from `car/`; `ts/simulator/training/rendering/simulatorCars.ts` walks a plan and never imports `Car`. `[lint]`
-  - `Sensor` holds no `Car` (it receives `(x, y, angle, polygons)`); `CarPhysics.update(state, controls)` is stateless; constants live in `ts/car/config.ts`. `[review]`
+  - `ts/car/` never imports `neural-network/` or `audio/`: bridge through `ts/car/brain/carBrainAdapter.ts` and `car.setCallbacks(...)`; `Brain` is the adapter's alias of the network, so no consumer casts. `[lint]`
+  - Renderers take plain data: a car is drawn with `drawCar(ctx, car.toDrawData(), options)` (one shared `CarRenderer`; `Car` has no `draw`); `ts/rendering/sensorRenderer.ts` imports nothing from `car/`; `ts/simulator/training/rendering/simulatorCars.ts` walks a plan and never imports `Car`. `[lint]`
+  - `Car` reads a `ControlSource` and names no phone or webcam class (the race page builds those); `Sensor` holds no `Car` (it receives `(x, y, angle, polygons)`); `CarPhysics.update(state, controls)` is stateless; constants live in `ts/car/config.ts`. `[test: tests/unit/car/controls/controlSource.test.ts]` `[review]`
   - Simulation time advances in `update()`, never in `draw()`: every host calls `world.update()` exactly once per step, before the cars. `[test: tests/unit/world/world.test.ts]`
   - Simulation randomness (brains, mutation, crossover, traffic rows, tree placement) comes from an injected `RandomSource` that defaults to `Math.random`; never a bare `Math.random()` there. `[test: tests/unit/simulation/randomSource.test.ts]`
   - Training state lives in `TrainingSession`; `<training-panel>` is its view and an organism never value-imports `ts/simulation/genetics/`. `[lint]` `[test: tests/unit/simulation/genetics/trainingSession.test.ts]`
@@ -92,7 +92,7 @@ A module imports only its own layer and lower ones. `scripts/layers.mjs` is the 
   - `.world` / `.car` data is validated at every ingress by `parseWorldInfo` / `parseCarInfo`; a page host loads with `loadWorldOrEmpty`, never `World.load` on stored data. `[review]`
   - Bundled worlds are listed from `store/manifest.json` and fetched on use; an app entry starts with `StoreManager.initWithActiveWorld()`. `[check]` `[test: tests/e2e/store-lazy.spec.ts]`
 - **Tests**
-  - Never delete, skip or weaken a test; new behaviour comes with one; unit tests are deterministic (seed the PRNG) and need no browser; a test constructs an element with `new Class()` or asserts `instanceof Class`. `[review]`
+  - Never delete, skip or weaken a test; new behaviour comes with one; unit tests are deterministic (seed the PRNG) and need no browser; a test constructs an element with `new Class()` or asserts `instanceof Class` `[review]`; a test reads `ts/` sources with `readTsSources` (`scripts/sources.mjs`), never `import.meta.glob`. `[lint]`
 
 ## Gotchas
 
