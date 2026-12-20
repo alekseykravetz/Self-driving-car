@@ -34,15 +34,15 @@ Rules only, one line each, each ending with what enforces it: `[tsc]`, `[lint]`,
 
 A module imports only its own layer and lower ones. `scripts/layers.mjs` is the single source and this table mirrors it: a new top-level directory is added to `CLASSIFY`, and `ALLOWED_UPWARD` is empty and stays empty — add a port in the lower layer and inject the implementation from the page. `[lint]` `[check]`
 
-| #   | Layer    | Directories under `ts/`                                                        |
-| --- | -------- | ------------------------------------------------------------------------------ |
-| 0   | math     | `math/`                                                                        |
-| 1   | base     | `rendering/`, `input/`, `storage/`                                             |
-| 2   | domain   | `neural-network/`, `audio/`, `car/`, `world/` (except `world/page/`)           |
-| 3   | view     | `viewport/`, `mini-map/`, `camera/`                                            |
-| 4   | services | `store/`, `simulation/` (DOM-free: genetics, grids, shared types)              |
-| 5   | ui       | `ui/`                                                                          |
-| 6   | pages    | `simulator/`, `landing/`, `race/`, `traffic/`, `world/page/`, every `entry.ts` |
+| #   | Layer    | Directories under `ts/`                                                                    |
+| --- | -------- | ------------------------------------------------------------------------------------------ |
+| 0   | math     | `math/`                                                                                    |
+| 1   | base     | `rendering/`, `input/`, `storage/`                                                         |
+| 2   | domain   | `neural-network/`, `audio/`, `car/`, `world/` (except `world/page/`)                       |
+| 3   | view     | `viewport/`, `mini-map/`, `camera/`                                                        |
+| 4   | services | `store/`, `simulation/` (DOM-free: genetics, grids, shared types)                          |
+| 5   | ui       | `ui/`                                                                                      |
+| 6   | pages    | `simulator/`, `landing/`, `race/`, `traffic/`, `gallery/`, `world/page/`, every `entry.ts` |
 
 - **UI tiers** (a `ts/ui/` file's tier is its folder): atoms import atoms; molecules import atoms, molecules and VALUES from math / base / domain; organisms import anything the layer rule allows. A molecule that needs more moves to `organisms/`. `[lint]` `[test: tests/unit/scripts/layers.test.ts]`
 - Sanctioned exceptions, all of them: `ts/ui/molecules/collapsibleToolbar.ts` reads its collapsed flag from storage; `ts/world/page/` is page code inside the world directory.
@@ -110,14 +110,15 @@ A module imports only its own layer and lower ones. `scripts/layers.mjs` is the 
 
 ## Pages and stored keys
 
-| Page                       | Entry                                 | Purpose                                                   |
-| -------------------------- | ------------------------------------- | --------------------------------------------------------- |
-| `index.html`               | `ts/landing/entry.ts`                 | Landing page, store panel                                 |
-| `html/simulator.html`      | `ts/simulator/entry.ts`               | Training (world mode; `?mode=simple` for the simple road) |
-| `html/traffic.html`        | `ts/traffic/entry.ts`                 | Live traffic jam                                          |
-| `html/race.html`           | `ts/race/entry.ts`                    | Racing (`?mode=camera` or `?mode=phone`)                  |
-| `html/world.html`          | `ts/world/entry.ts`                   | World editor                                              |
-| `html/human-training.html` | `ts/simulator/humanTraining/entry.ts` | Human backpropagation (`?mode=simple`)                    |
+| Page                       | Entry                                 | Purpose                                                       |
+| -------------------------- | ------------------------------------- | ------------------------------------------------------------- |
+| `index.html`               | `ts/landing/entry.ts`                 | Landing page, store panel                                     |
+| `html/simulator.html`      | `ts/simulator/entry.ts`               | Training (world mode; `?mode=simple` for the simple road)     |
+| `html/traffic.html`        | `ts/traffic/entry.ts`                 | Live traffic jam                                              |
+| `html/race.html`           | `ts/race/entry.ts`                    | Racing (`?mode=camera` or `?mode=phone`)                      |
+| `html/world.html`          | `ts/world/entry.ts`                   | World editor                                                  |
+| `html/human-training.html` | `ts/simulator/humanTraining/entry.ts` | Human backpropagation (`?mode=simple`)                        |
+| `html/gallery.html`        | `ts/gallery/entry.ts`                 | Component gallery: every UI element on its own (`?show=<id>`) |
 
 Every key is declared in `LS_KEYS` and listed here `[check]`; the landing page's `<store-panel>` can export or delete each.
 

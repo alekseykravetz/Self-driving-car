@@ -14,7 +14,3 @@ playwright-report/
 # Compiled TS output — source of truth is ts/, rebuilt via `npm run rebuild`.
 # Publishing (scripts/publish-site.sh) compiles ts/ fresh; it never ships this folder.
 js/
-
-# Storybook
-storybook-static/
-stories/**/*.js
