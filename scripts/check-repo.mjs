@@ -6,13 +6,15 @@
  *   node scripts/check-repo.mjs --update-baseline  re-record the known debt
  *
  * Checks:
- *   layers   every ts/ module is classified by scripts/layers.mjs
+ *   layers   every ts/ module is classified by scripts/layers.mjs, and its
+ *            list of tolerated upward imports is empty
  *   cycles   no runtime (value) import cycle in ts/
  *   pages    each HTML page: charset first, one module entry that exists in
  *            ts/, stylesheets that exist, the web-font link
  *   css      no raw colours outside tokens.css; @import targets exist;
- *            raw font sizes/families and selectors defined in several files
- *            are frozen at today's list (the baseline)
+ *            raw font sizes/families, selectors defined in several files and
+ *            `#id` selectors in atom / molecule stylesheets are frozen at
+ *            today's list (the baseline)
  *   docs     backticked repo paths in AGENTS.md / README.md / docs/ exist
  *
  * Baseline (scripts/check-repo.baseline.json) is a ratchet: a finding listed
@@ -23,7 +25,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { layerOf } from './layers.mjs';
+import { ALLOWED_UPWARD, layerOf } from './layers.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_FILE = join(ROOT, 'scripts', 'check-repo.baseline.json');
@@ -80,6 +82,12 @@ function valueImports(src) {
 }
 
 function checkTsGraph() {
+  for (const entry of ALLOWED_UPWARD) {
+    fail(
+      'layers',
+      `ALLOWED_UPWARD in scripts/layers.mjs must stay empty, but lists "${entry}". Fix the import: add a port in the lower layer, move the module, or inject the dependency from the page.`,
+    );
+  }
   const files = walk('ts', '.ts').filter((f) => !f.endsWith('.d.ts'));
   const graph = new Map();
   for (const file of files) {
@@ -204,6 +212,9 @@ function checkPages() {
 const TOKENS = 'styles/tokens.css';
 const RAW_COLOR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl)a?\(/;
 
+/** Stylesheets of the two reusable tiers, where an `#id` selector is debt. */
+const TIERLESS_ID = /^styles\/(atoms|molecules)\//;
+
 function checkCss() {
   const files = walk('styles', '.css');
   const selectorFiles = new Map();
@@ -252,6 +263,11 @@ function checkCss() {
         if (!selectorFiles.has(selector))
           selectorFiles.set(selector, new Set());
         selectorFiles.get(selector).add(file);
+        // Atom and molecule styles are reusable: they must not be keyed on
+        // the id of one element. Style by tag name or class instead.
+        if (TIERLESS_ID.test(file) && /#[A-Za-z_]/.test(selector)) {
+          owe('css-id-selector', `${file} :: ${selector}`);
+        }
       }
     }
   }

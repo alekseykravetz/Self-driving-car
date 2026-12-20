@@ -1,8 +1,8 @@
-import { WorldSetupElement } from '../../ui/molecules/worldSetup.js';
+import { WorldSetupElement } from '../../ui/organisms/worldSetup.js';
 import { requireById, requireElement } from '../../ui/atoms/dom.js';
 import type { UnifiedWorldEntry } from '../../store/types.js';
-import type { BorderMode } from '../types.js';
-import type { TrackingMode } from '../types.js';
+import type { BorderMode } from '../../simulation/types.js';
+import type { TrackingMode } from '../../simulation/types.js';
 import type { Car } from '../../car/car.js';
 import { beep } from '../../audio/sound.js';
 

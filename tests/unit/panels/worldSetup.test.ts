@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { WorldSetupElement } from '../../../ts/ui/molecules/worldSetup.js';
+import { WorldSetupElement } from '../../../ts/ui/organisms/worldSetup.js';
 
 function createElement(): WorldSetupElement {
   const el = new WorldSetupElement();

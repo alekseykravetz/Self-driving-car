@@ -12,7 +12,7 @@ function createToolbarMock() {
     setShortcuts: vi.fn(),
     flash: vi.fn(),
     setActive: vi.fn(),
-    setToggleHandler: vi.fn(),
+    setToggleListener: vi.fn(),
   };
 }
 
@@ -238,8 +238,8 @@ describe('KeyboardManager', () => {
         }),
       ]);
 
-      expect(toolbar.setToggleHandler).toHaveBeenCalledTimes(1);
-      const handler = toolbar.setToggleHandler.mock.calls[0][0];
+      expect(toolbar.setToggleListener).toHaveBeenCalledTimes(1);
+      const handler = toolbar.setToggleListener.mock.calls[0][0];
       handler('o');
       expect(toolbar.setActive).toHaveBeenCalledWith('o', true);
     });

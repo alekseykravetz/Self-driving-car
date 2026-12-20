@@ -1,11 +1,11 @@
-import type { BorderMode } from '../../simulator/types.js';
-import { ToolbarModeControls } from './modeControls.js';
-import type { TrackingMode } from '../../simulator/types.js';
-import type { ToolbarViewportMode } from './modeControls.js';
+import type { BorderMode } from '../../simulation/types.js';
+import { ToolbarModeControls } from '../molecules/modeControls.js';
+import type { TrackingMode } from '../../simulation/types.js';
+import type { ToolbarViewportMode } from '../molecules/modeControls.js';
 import { ToolbarAssetSelectors } from './assetSelectors.js';
 import type { UnifiedWorldEntry } from '../../store/types.js';
 import type { CarInfo } from '../../car/car.js';
-import { makeToolbarCollapsible } from './collapsibleToolbar.js';
+import { makeToolbarCollapsible } from '../molecules/collapsibleToolbar.js';
 import { WORLD_SETUP_TEMPLATE } from './worldSetupTemplate.js';
 
 export class WorldSetupElement extends HTMLElement {
@@ -13,14 +13,22 @@ export class WorldSetupElement extends HTMLElement {
   #assetSelectors: ToolbarAssetSelectors;
   #_showCameraDebug: boolean = false;
 
+  /** Rendered once: a reconnect keeps the DOM, state and listeners. */
+  #rendered = false;
+
   constructor() {
     super();
-    this.id = 'topControls';
     this.#modeControls = new ToolbarModeControls(this);
     this.#assetSelectors = new ToolbarAssetSelectors(this);
   }
 
   connectedCallback(): void {
+    // The pickers close on a click anywhere on the page: that listener lives
+    // outside this element, so it follows connect / disconnect.
+    this.#assetSelectors.connect();
+    if (this.#rendered) return;
+    this.#rendered = true;
+    this.id = 'topControls';
     this.innerHTML = WorldSetupElement.template;
     this.#modeControls.init();
 
@@ -35,6 +43,10 @@ export class WorldSetupElement extends HTMLElement {
     }
 
     makeToolbarCollapsible(this, 'Setup');
+  }
+
+  disconnectedCallback(): void {
+    this.#assetSelectors.disconnect();
   }
 
   get borderMode(): BorderMode {

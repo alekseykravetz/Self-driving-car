@@ -11,25 +11,25 @@ import type { CarControls } from '../../car/car.js';
 import type { SensorTrafficControl } from '../../car/sensors/sensor.js';
 import { PhoneControls } from '../../car/controls/phoneControls.js';
 import { CameraControls } from '../../car/controls/cameraControls.js';
-import { Viewport } from '../../viewport/viewport.js';
-import { MiniMap, wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
-import { Camera } from '../../camera/camera.js';
+import { wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
 import { StoreManager } from '../../store/storeManager.js';
 import { loadWorldOrEmpty } from '../../world/loader/loadWorld.js';
 import { getRandomColor } from '../../math/color.js';
-import { buildRoadBorders, queryBordersNearCar } from '../spatialGridUtils.js';
+import {
+  buildRoadBorders,
+  queryBordersNearCar,
+} from '../../simulation/spatialGridUtils.js';
 import {
   buildTrafficControls,
   queryTrafficControlsNearCar,
-} from '../trafficControlUtils.js';
+} from '../../simulation/trafficControlUtils.js';
 import { Point } from '../../math/primitives/point.js';
 import { Segment } from '../../math/primitives/segment.js';
-import { Start } from '../../world/markings/start.js';
+import { getWorldStartInfo } from '../../world/startInfo.js';
 import { Target } from '../../world/markings/target.js';
 import { getNearestSegment, scale } from '../../math/utils.js';
-import { carAngleFromDirection } from '../../math/direction.js';
 
-import { loadPoolFromStorage } from '../training/genetics/storageManager.js';
+import { loadPoolFromStorage } from '../../simulation/genetics/storageManager.js';
 import { handleCollisionWithRoadBorders } from '../training/modes/borderCollision.js';
 import { SoundEngine, taDaa, explode } from '../../audio/sound.js';
 
@@ -87,16 +87,9 @@ export class RaceSimulator extends SimulatorShell {
   }
 
   #generateCars(): Car[] {
-    const startMarkings = this.#world.markings.filter(
-      (m): m is Start => m instanceof Start,
-    );
-    const startPoint = startMarkings.length
-      ? startMarkings[0].center
-      : new Point(100, 100);
-    const direction = startMarkings.length
-      ? startMarkings[0].directionVector
-      : new Point(0, -1);
-    const startAngle = carAngleFromDirection(direction);
+    const start = getWorldStartInfo(this.#world);
+    const startPoint = { x: start.x, y: start.y };
+    const startAngle = start.angle;
 
     const pool = loadPoolFromStorage();
     const selected = StoreManager.getActiveCars();
@@ -145,13 +138,6 @@ export class RaceSimulator extends SimulatorShell {
 
     this.resetHeatmap();
 
-    this.viewport = new Viewport(
-      this.gameCanvas,
-      this.#world.zoom,
-      this.#world.offset,
-    );
-    this.viewport.setMode(this.racePanel.viewportMode);
-
     this.#cars = this.#generateCars();
     this.#myCar = this.#cars[0];
 
@@ -159,8 +145,6 @@ export class RaceSimulator extends SimulatorShell {
     if (this.controls) {
       this.#myCar.controls = this.controls;
     }
-    this.camera = new Camera(this.#myCar);
-
     const target = this.#world.markings.find(
       (m): m is Target => m instanceof Target,
     );
@@ -183,21 +167,19 @@ export class RaceSimulator extends SimulatorShell {
     }
     this.#trafficGrid.rebuild(buildTrafficControls(this.#world));
 
-    if (this.#world.corridor) {
-      const miniMapGraph = new Graph([], this.#world.corridor.skeleton);
-      this.miniMap = new MiniMap(
-        this.miniMapCanvas,
-        miniMapGraph,
-        this.miniMapCanvas.width,
-        0.1,
-      );
-    } else {
-      this.miniMap = new MiniMap(
-        this.miniMapCanvas,
-        this.#world.graph,
-        this.miniMapCanvas.width,
-      );
-    }
+    // One view per race: a restart disposes the previous race's viewport and
+    // mini-map before building these. The mini-map shows the route when there
+    // is one, and does not recentre (the viewport follows the player's car).
+    const corridor = this.#world.corridor;
+    this.openWorldView({
+      graph: corridor ? new Graph([], corridor.skeleton) : this.#world.graph,
+      zoom: this.#world.zoom,
+      offset: this.#world.offset,
+      viewportMode: this.racePanel.viewportMode,
+      miniMapScaler: corridor ? 0.1 : undefined,
+      miniMapRecenter: false,
+      cameraStart: this.#myCar,
+    });
 
     this.racePanel.createStatistics(this.#cars);
 

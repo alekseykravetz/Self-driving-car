@@ -276,7 +276,7 @@ page.
 
 2. **Toolbar is presentation-only.** `ShortcutsToolbarElement` has no key listeners
    and knows nothing about what the shortcuts do. It only renders indicators and
-   exposes `flash()`, `setActive()`, and `setToggleHandler()`.
+   exposes `flash()`, `setActive()`, and `setToggleListener()`.
 
 3. **Bindings are self-documenting.** A `ShortcutBinding` describes everything
    about a shortcut — its visual appearance, its physical key, and its behaviour —

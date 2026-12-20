@@ -1,4 +1,4 @@
-import { PreviewSimulatorElement } from '../ui/organisms/previewSimulator.js';
+import { PreviewSimulatorElement } from '../ui/molecules/previewSimulator.js';
 import { optionalElement } from '../ui/atoms/dom.js';
 
 /**

@@ -555,7 +555,7 @@ class TrafficControlGrid {
 }
 ```
 
-`ts/simulator/trafficControlUtils.ts` exposes `buildTrafficControls(world)`
+`ts/simulation/trafficControlUtils.ts` exposes `buildTrafficControls(world)`
 (extract `Light` markings → entries) and `queryTrafficControlsNearCar(grid, car)`
 (broad phase + reach filter, mirroring `queryBordersNearCar`). World mode, Live
 Traffic Jam, and Racing own one grid each and forward the queried controls into

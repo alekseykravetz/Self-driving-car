@@ -137,7 +137,7 @@ const toolbarMocks = {
   }),
   shortcutsToolbar: makeMockElement({
     setShortcuts: vi.fn(),
-    setToggleHandler: vi.fn(),
+    setToggleListener: vi.fn(),
     setActive: vi.fn(),
     flash: vi.fn(),
   }),
@@ -155,8 +155,8 @@ const toolbarMocks = {
     setToggleOListener: vi.fn(),
     setToggleHListener: vi.fn(),
     setToggleTListener: vi.fn(),
-    setOnMetadataChange: vi.fn(),
-    setOnSignageLanguageChange: vi.fn(),
+    setMetadataChangeListener: vi.fn(),
+    setSignageLanguageChangeListener: vi.fn(),
     setToggleOActive: vi.fn(),
     setToggleHActive: vi.fn(),
     setToggleTActive: vi.fn(),
@@ -252,11 +252,19 @@ beforeEach(() => {
 
 // ── Module mocks ──────────────────────────────────────────
 
+// Order of the teardown/setup steps the editor runs when a world is replaced:
+// tools disabled, view disposed, next view built.
+const lifecycle = vi.hoisted(() => ({
+  events: [] as string[],
+  graphEditors: 0,
+}));
+
 vi.mock('../../../../ts/world/editors/graphEditor.js', () => ({
   GraphEditor: function () {
+    const id = ++lifecycle.graphEditors;
     return {
-      enable: vi.fn(),
-      disable: vi.fn(),
+      enable: vi.fn(() => lifecycle.events.push(`enable graph ${id}`)),
+      disable: vi.fn(() => lifecycle.events.push(`disable graph ${id}`)),
       display: vi.fn(),
       bindKeyboard: vi.fn(),
       dispose: vi.fn(),
@@ -389,12 +397,19 @@ vi.mock('../../../../ts/panels/keyboardManager.js', () => ({
 // Track constructed viewports so tests can change the live zoom/offset the
 // editor copies into the world on save.
 const viewportTracker = vi.hoisted(() => ({
-  instances: [] as { zoom: number; offset: { x: number; y: number } }[],
+  instances: [] as {
+    zoom: number;
+    offset: { x: number; y: number };
+    dispose: ReturnType<typeof vi.fn>;
+  }[],
 }));
 
 vi.mock('../../../../ts/viewport/viewport.js', () => ({
   Viewport: function () {
+    const id = viewportTracker.instances.length + 1;
+    lifecycle.events.push(`new viewport ${id}`);
     const instance = {
+      dispose: vi.fn(() => lifecycle.events.push(`dispose viewport ${id}`)),
       canvas: { getContext: vi.fn() } as unknown as HTMLCanvasElement,
       zoom: 1,
       offset: { x: 0, y: 0 },
@@ -428,6 +443,7 @@ vi.mock('../../../../ts/mini-map/miniMap.js', () => ({
       setOnRecenter: vi.fn(),
       enableInput: vi.fn(),
       disableInput: vi.fn(),
+      dispose: vi.fn(() => lifecycle.events.push('dispose mini-map')),
       viewport: {
         canvas: { getContext: vi.fn() } as unknown as HTMLCanvasElement,
         zoom: 1,
@@ -514,7 +530,7 @@ vi.mock('../../../../ts/world/markings/yield.js', () => ({
 vi.mock('../../../../ts/ui/molecules/editorToolbar.js', () => ({
   EditorToolbarElement: class {},
 }));
-vi.mock('../../../../ts/ui/molecules/worldSetup.js', () => ({
+vi.mock('../../../../ts/ui/organisms/worldSetup.js', () => ({
   WorldSetupElement: class {},
 }));
 vi.mock('../../../../ts/ui/molecules/shortcutsToolbar.js', () => ({
@@ -534,7 +550,7 @@ vi.mock('../../../../ts/ui/organisms/worldEditorPanel.js', () => ({
 
 import { WorldEditor } from '../../../../ts/world/page/worldEditorPage.js';
 import { EditorToolbarElement } from '../../../../ts/ui/molecules/editorToolbar.js';
-import { WorldSetupElement } from '../../../../ts/ui/molecules/worldSetup.js';
+import { WorldSetupElement } from '../../../../ts/ui/organisms/worldSetup.js';
 import { ShortcutsToolbarElement } from '../../../../ts/ui/molecules/shortcutsToolbar.js';
 import { WorldLayersToolbarElement } from '../../../../ts/ui/molecules/worldLayersToolbar.js';
 import { GenerationProgressElement } from '../../../../ts/ui/molecules/generationProgress.js';
@@ -826,6 +842,61 @@ describe('WorldEditor', () => {
     it('dispose recreates world without throwing', () => {
       const editor = createEditor();
       expect(() => editor.dispose()).not.toThrow();
+    });
+  });
+
+  describe('replacing the world', () => {
+    it('builds the first world without tearing anything down', () => {
+      lifecycle.events.length = 0;
+
+      createEditor();
+
+      expect(lifecycle.events.filter((e) => e.startsWith('dispose'))).toEqual(
+        [],
+      );
+      // setMode('graph') disables the new tools, then enables the graph tool.
+      expect(lifecycle.events[0]).toMatch(/^new viewport \d+$/);
+      expect(lifecycle.events.at(-1)).toMatch(/^enable graph \d+$/);
+    });
+
+    it('disables the old tools and disposes the old view before the new ones exist', () => {
+      const editor = createEditor();
+      const oldViewport = viewportTracker.instances.at(-1)!;
+      const oldViewportId = viewportTracker.instances.length;
+      const oldGraphId = lifecycle.graphEditors;
+      lifecycle.events.length = 0;
+
+      editor.dispose(); // re-initialises the editor with an empty world
+
+      const order = (event: string): number => lifecycle.events.indexOf(event);
+      const disabledOldTool = order(`disable graph ${oldGraphId}`);
+      const disposedOldView = order(`dispose viewport ${oldViewportId}`);
+      const builtNewView = order(`new viewport ${oldViewportId + 1}`);
+      const enabledNewTool = order(`enable graph ${oldGraphId + 1}`);
+
+      expect(disabledOldTool).toBeGreaterThanOrEqual(0);
+      expect(disposedOldView).toBeGreaterThan(disabledOldTool);
+      expect(lifecycle.events).toContain('dispose mini-map');
+      expect(builtNewView).toBeGreaterThan(disposedOldView);
+      expect(enabledNewTool).toBeGreaterThan(builtNewView);
+      expect(oldViewport.dispose).toHaveBeenCalledOnce();
+      // The old tool is never switched back on.
+      expect(lifecycle.events).not.toContain(`enable graph ${oldGraphId}`);
+    });
+
+    it('selecting another world in the toolbar tears the old one down too', () => {
+      createEditor();
+      const oldViewport = viewportTracker.instances.at(-1)!;
+
+      const { onWorldSelected } = (
+        toolbarMocks.worldToolbar.configureSelectors as ReturnType<typeof vi.fn>
+      ).mock.calls.at(-1)![0] as {
+        onWorldSelected: (entry: { data: unknown } | null) => void;
+      };
+      onWorldSelected(null);
+
+      expect(oldViewport.dispose).toHaveBeenCalledOnce();
+      expect(viewportTracker.instances.at(-1)).not.toBe(oldViewport);
     });
   });
 

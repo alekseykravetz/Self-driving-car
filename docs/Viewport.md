@@ -288,6 +288,50 @@ city of spawned traffic fits on screen; see the Live Traffic Jam simulator).
 
 **Note**: `mouseup` is on `window` rather than the canvas — this handles the case where the user drags outside the canvas boundaries and releases.
 
+`viewport.dispose()` removes all four listeners and the touch recognizer. It is
+idempotent, and a disposed viewport no longer reacts to its canvas.
+
+---
+
+## World view (`ts/viewport/worldView.ts`)
+
+A page shows one world at a time through three objects bound to its canvases:
+a `Viewport`, a `MiniMap` and (optionally) a 3D `Camera`. They are built and
+torn down together:
+
+```typescript
+const view = createWorldView({
+  gameCanvas,
+  miniMapCanvas,
+  graph: world.graph,
+  zoom: world.zoom,
+  offset: world.offset,
+  cameraStart: { x, y, angle }, // omit for a page with no 3D view
+});
+// view.viewport, view.miniMap, view.camera
+view.dispose(); // removes every listener the three registered
+```
+
+Options: `viewportMode`, `touchPanMode` (`'two-finger-only'` in the editor),
+`miniMapScaler`, and `miniMapRecenter` (default `true`: enables mini-map input
+and wires tap/click-to-recenter; the race page passes `false`).
+
+Hosts do not call `new Viewport` / `new MiniMap` / `new Camera`:
+
+- A simulator calls `this.openWorldView({ … })` (`SimulatorShell`), which
+  disposes the previous view first. `shell.viewport`, `shell.miniMap` and
+  `shell.camera` are read-only getters over the current view.
+- The world editor disposes its view (and disables its editors) **before**
+  loading the next world, then calls `createWorldView`.
+
+Before this, every world switch left the old viewport's `wheel` / `mousedown`
+/ `mousemove` / `mouseup` listeners and the old mini-map's recognizer attached
+to the same canvases, so each switch added another pan/zoom handler.
+`tests/unit/viewport/worldView.test.ts` pins the listener count across loads.
+
+The spawn pose comes from `getWorldStartInfo(world)` (`ts/world/startInfo.ts`):
+the first `Start` marking, else `{ x: 100, y: 100, angle: 0 }`.
+
 ---
 
 ## Touch & Pointer Gestures
@@ -348,10 +392,14 @@ World files save the viewport state:
 }
 ```
 
-When a world is loaded, the viewport is reconstructed with the saved zoom and offset:
+When a world is loaded, a new world view is opened with the saved zoom and offset (see "World view" above):
 
 ```typescript
-this.viewport = new Viewport(this.gameCanvas, world.zoom, world.offset);
+this.openWorldView({
+  graph: world.graph,
+  zoom: world.zoom,
+  offset: world.offset,
+});
 ```
 
 ---
@@ -444,7 +492,8 @@ ignores `mouse` pointers, `enableInput()` **also** wires raw
 `mousedown`/`mousemove` (canvas) + `mouseup` (window) listeners directly so a
 desktop **click or click-drag** recenters the viewport too (cursor set to
 `pointer`); `disableInput()` tears both the gestures and the mouse listeners
-down. The tapped/clicked pixel is converted back to a world coordinate with the
+down, and `dispose()` does that and drops the recenter callback
+(`createWorldView` enables the input and its `dispose()` calls this). The tapped/clicked pixel is converted back to a world coordinate with the
 inverse of `draw()`'s transform, using the last drawn `viewPoint`. Wired in the
 training (simple + world), traffic, human-backprop, and world-editor hosts (not
 race, whose view follows the car).
@@ -488,7 +537,8 @@ draw(options: MiniMapDrawOptions): void {
 ### Usage in Simulator
 
 ```typescript
-this.miniMap = new MiniMap(miniMapCanvas, world.graph, 300);
+// Built by createWorldView / openWorldView — see "World view".
+const { miniMap } = this.openWorldView({ graph: world.graph });
 
 // Each frame (cars passed in, not stored):
 this.miniMap.draw({
@@ -503,7 +553,11 @@ this.miniMap.draw({
 ```typescript
 // If corridor exists: show corridor skeleton (cleaner)
 const miniMapGraph = new Graph([], world.corridor.skeleton);
-this.miniMap = new MiniMap(miniMapCanvas, miniMapGraph, 300, 0.1);
+this.openWorldView({
+  graph: miniMapGraph,
+  miniMapScaler: 0.1,
+  miniMapRecenter: false, // the race view follows the car
+});
 
 // Each frame:
 this.miniMap.draw({

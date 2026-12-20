@@ -3,9 +3,9 @@ import {
   getSortedAICars,
   getTopAICars,
   applyPoolToCars,
-} from '../../../ts/simulator/training/genetics/poolManager.js';
-import { NeuralNetwork } from '../../../ts/neural-network/network.js';
-import type { Car } from '../../../ts/car/car.js';
+} from '../../../../ts/simulation/genetics/poolManager.js';
+import { NeuralNetwork } from '../../../../ts/neural-network/network.js';
+import type { Car } from '../../../../ts/car/car.js';
 
 interface MockCar {
   brain?: unknown;

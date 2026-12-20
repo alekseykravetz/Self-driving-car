@@ -756,7 +756,7 @@ in the [animation-loop-toolbar panel](#control-panel-ui) and applies to both
 world and simple modes. Training throughput and outcomes are unaffected — only
 visual smoothness.
 
-### Shared Spatial Grid Utilities (`ts/simulator/spatialGridUtils.ts`)
+### Shared Spatial Grid Utilities (`ts/simulation/spatialGridUtils.ts`)
 
 Three functions shared by all canvas-based simulators to avoid duplicating the
 grid-query-and-filter pattern:
@@ -770,7 +770,7 @@ grid-query-and-filter pattern:
 Simple mode does **not** use the grid — its two full-length borders are passed
 directly via `roadBorders`.
 
-### Traffic-Control Grid (`ts/simulator/trafficControlUtils.ts` + `ts/math/trafficControlGrid.ts`)
+### Traffic-Control Grid (`ts/simulation/trafficControlUtils.ts` + `ts/math/trafficControlGrid.ts`)
 
 A second spatial hash grid (also 150px cells) dedicated to indexing `Light`
 marking polygons for AI traffic-light perception. It mirrors the border grid's
@@ -1381,7 +1381,8 @@ The `<human-training-panel>` displays live training information:
   **saved** (green) or has **unsaved** changes (orange). The dot flips orange the
   moment training changes a weight and back to green on the next auto-save.
 - **Car Config** — a collapsible section (the shared `CarConfigPanel`, same as
-  the training panel) for live car/sensor edits; changing a param rebuilds the
+  the training panel; both it and the two start dialogs read and write through
+  the one `CarConfigForm` in `ts/ui/molecules/carConfigForm.ts`) for live car/sensor edits; changing a param rebuilds the
   car (see Car lifecycle step 5).
 - **Session** — **Restart drive** (respawn, keep brain) and **New brain**
   (reopen the config modal for a fresh brain).
@@ -1564,7 +1565,7 @@ drawn before the sprite image has loaded) fall back to the plain car image.
 
 ---
 
-## Pool Manager (`ts/simulator/training/genetics/poolManager.ts`)
+## Pool Manager (`ts/simulation/genetics/poolManager.ts`)
 
 Pure functions for car population management:
 
@@ -1612,7 +1613,7 @@ Returns the top K car configurations as `CarInfo[]` for storage/next generation.
 
 ---
 
-## Storage Manager (`ts/simulator/training/genetics/storageManager.ts`)
+## Storage Manager (`ts/simulation/genetics/storageManager.ts`)
 
 ### `loadPoolFromStorage(fallbackConfig?): CarInfo[]`
 
@@ -1677,11 +1678,15 @@ landing scroll sequence below).
 
 ### Architecture
 
-`PreviewSimulatorElement` (`ts/ui/organisms/previewSimulator.ts`, the
+`PreviewSimulatorElement` (`ts/ui/molecules/previewSimulator.ts`, the
 `<preview-simulator>` custom element) reuses the real `World` / `Car` /
 `Viewport` stack — the same driving brains and physics as the Live Traffic Jam
-simulator — but owns a **tiny purpose-built RAF loop** instead of extending
-`SimulatorShell`. This keeps the landing page light: no scaffolding, no panels,
+simulator — through `PreviewSimulatorEngine` (`ts/landing/previewSimulatorEngine.ts`),
+a small purpose-built engine over `FrameLoop`, instead of extending
+`SimulatorShell`. The element is a molecule and does not import the engine:
+it exports the `PreviewEngine` port (`activate` / `deactivate` / `resize`) and
+`ts/landing/entry.ts` injects a factory with `setEngineFactory(...)`. Without
+a factory `activate()` resolves and nothing runs. This keeps the landing page light: no scaffolding, no panels,
 and the loop is inert until scrolled into view.
 
 ```typescript

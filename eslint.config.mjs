@@ -47,6 +47,20 @@ const GUARD = {
     message:
       'No side-effect imports outside a page entry.ts: nothing shows whether the line is needed, and deleting a needed one passes every check. Import what you use — a custom element is obtained with requireElement(tag, Class) from ts/ui/atoms/dom.ts, whose value import of the class is what registers it.',
   },
+  elementConstructorWrite: {
+    selector: [
+      "AssignmentExpression[left.object.type='ThisExpression'][left.property.type='Identifier'][left.property.name=/^(id|className|innerHTML|outerHTML|textContent|innerText|hidden|title|slot|tabIndex|role|lang|dir)$/]",
+      "CallExpression[callee.object.type='ThisExpression'][callee.property.name=/^(setAttribute|toggleAttribute|removeAttribute|append|appendChild|prepend|replaceChildren|insertAdjacentElement)$/]",
+      "MemberExpression[object.type='ThisExpression'][property.type='Identifier'][property.name=/^(classList|dataset|style)$/]",
+    ]
+      .map(
+        (inner) =>
+          `ClassDeclaration[superClass.name='HTMLElement'] MethodDefinition[kind='constructor'] ${inner}`,
+      )
+      .join(', '),
+    message:
+      'A custom element must not write attributes or children in its constructor: document.createElement(tag) throws for such an element in a real browser. Do it in connectedCallback (see the custom-element convention in AGENTS.md; golden file ts/ui/organisms/trafficPanel.ts).',
+  },
   ambientGlobal: {
     selector: 'VariableDeclaration[declare=true]',
     message:
@@ -77,9 +91,15 @@ function syntaxGuardBlocks() {
     dynamicHtml,
     sideEffectImport,
     ambientGlobal,
+    elementConstructorWrite,
   } = GUARD;
   // Guards that hold in every source file but one kind (see the last block).
-  const everywhere = [privateKeyword, sideEffectImport, ambientGlobal];
+  const everywhere = [
+    privateKeyword,
+    sideEffectImport,
+    ambientGlobal,
+    elementConstructorWrite,
+  ];
   return [
     block(
       ['ts/**/*.ts'],
@@ -232,7 +252,9 @@ const localPlugin = {
           const toRel = toTsRel(
             path.resolve(path.dirname(context.filename), spec),
           ).replace(/\.js$/, '.ts');
-          const why = importViolation(fromRel, toRel);
+          const typeOnly =
+            node.importKind === 'type' || node.exportKind === 'type';
+          const why = importViolation(fromRel, toRel, typeOnly);
           if (why) {
             context.report({
               node: source,

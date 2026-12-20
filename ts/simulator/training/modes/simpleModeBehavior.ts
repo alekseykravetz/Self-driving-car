@@ -2,9 +2,6 @@ import type { TrainingSimulator } from '../trainingSimulator.js';
 import { SimpleWorld } from '../../../world/simple/simpleWorld.js';
 import type { Car } from '../../../car/car.js';
 import { Point } from '../../../math/primitives/point.js';
-import { Viewport } from '../../../viewport/viewport.js';
-import { MiniMap } from '../../../mini-map/miniMap.js';
-import { Camera } from '../../../camera/camera.js';
 import {
   generateInitialTraffic,
   generateTrafficRow,
@@ -158,25 +155,14 @@ export class SimpleTrainingStrategy {
     );
     this.#parent.world = simpleWorld;
 
-    this.#parent.viewport = new Viewport(
-      this.#parent.gameCanvas,
-      1,
-      new Point(-simpleWorld.getCenter(), -100),
-    );
-    this.#parent.viewport.setMode(this.#parent.toolbarPanel.viewportMode);
-
-    this.#parent.miniMap = new MiniMap(
-      this.#parent.miniMapCanvas,
-      simpleWorld.graph,
-      this.#parent.miniMapCanvas.width,
-    );
-    this.#parent.miniMap.setOnRecenter((p) =>
-      this.#parent.viewport?.recenterOn(p),
-    );
-    this.#parent.miniMap.enableInput();
-
     const startInfo = this.#parent.getStartInfo();
-    this.#parent.camera = new Camera(startInfo);
+    this.#parent.openWorldView({
+      graph: simpleWorld.graph,
+      zoom: 1,
+      offset: new Point(-simpleWorld.getCenter(), -100),
+      viewportMode: this.#parent.toolbarPanel.viewportMode,
+      cameraStart: startInfo,
+    });
 
     this.#parent.trainingManager.configure({
       evaluateFitness: (car: Car) => startInfo.y - car.y,

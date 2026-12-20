@@ -142,7 +142,7 @@ describe('ShortcutsToolbarElement', () => {
     expect(el.querySelector('#keyO')!.classList.contains('active')).toBe(false);
   });
 
-  it('setToggleHandler registers click handler', () => {
+  it('setToggleListener registers click handler', () => {
     const defs: ShortcutDef[] = [
       {
         id: 'keyO',
@@ -155,7 +155,7 @@ describe('ShortcutsToolbarElement', () => {
     el.setShortcuts(defs);
 
     const handler = vi.fn();
-    el.setToggleHandler(handler);
+    el.setToggleListener(handler);
 
     el.querySelector<HTMLElement>('#keyO')!.click();
     expect(handler).toHaveBeenCalledWith('keyO');

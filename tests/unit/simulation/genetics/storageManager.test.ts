@@ -6,10 +6,10 @@ import {
   loadRaceCars,
   saveRaceCars,
   downloadCarFiles,
-} from '../../../../../ts/simulator/training/genetics/storageManager.js';
-import { DEFAULT_CAR_CONFIG } from '../../../../../ts/car/config.js';
-import type { CarInfo } from '../../../../../ts/car/car.js';
-import type { Car } from '../../../../../ts/car/car.js';
+} from '../../../../ts/simulation/genetics/storageManager.js';
+import { DEFAULT_CAR_CONFIG } from '../../../../ts/car/config.js';
+import type { CarInfo } from '../../../../ts/car/car.js';
+import type { Car } from '../../../../ts/car/car.js';
 
 const store: Record<string, string> = {};
 vi.stubGlobal('localStorage', {

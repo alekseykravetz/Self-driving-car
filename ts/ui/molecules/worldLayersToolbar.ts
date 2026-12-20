@@ -61,12 +61,13 @@ export class WorldLayersToolbarElement extends HTMLElement {
   #autoRegen: boolean = false;
   #onHeatmapChange: ((on: boolean) => void) | null = null;
 
-  constructor() {
-    super();
-    this.id = 'worldLayersToolbar';
-  }
+  /** Rendered once: a reconnect keeps the DOM, state and listeners. */
+  #rendered = false;
 
   connectedCallback(): void {
+    if (this.#rendered) return;
+    this.#rendered = true;
+    this.id = 'worldLayersToolbar';
     this.innerHTML = WorldLayersToolbarElement.template;
     this.#render();
     makeToolbarCollapsible(this, 'Layers');

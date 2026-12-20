@@ -1,4 +1,4 @@
-import type { LayoutMode } from '../types.js';
+import type { LayoutMode } from '../../simulation/types.js';
 import type { Viewport } from '../../viewport/viewport.js';
 import { Point } from '../../math/primitives/point.js';
 

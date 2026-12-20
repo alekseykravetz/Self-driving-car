@@ -31,12 +31,13 @@ export class AnimationLoopToolbarElement extends HTMLElement {
   #onRenderIntervalChange: ((interval: number) => void) | null = null;
   #onResetTime: (() => void) | null = null;
 
-  constructor() {
-    super();
-    this.id = 'animationLoopToolbar';
-  }
+  /** Rendered once: a reconnect keeps the DOM, state and listeners. */
+  #rendered = false;
 
   connectedCallback(): void {
+    if (this.#rendered) return;
+    this.#rendered = true;
+    this.id = 'animationLoopToolbar';
     this.innerHTML = AnimationLoopToolbarElement.template;
     this.#pauseBtn = this.querySelector('#loopPauseBtn');
     this.#pauseBtn?.addEventListener('click', () => this.#onPauseToggle?.());

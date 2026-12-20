@@ -11,11 +11,11 @@ import { TrafficControlGrid } from '../math/trafficControlGrid.js';
 import {
   buildRoadBorders,
   queryBordersNearCar,
-} from '../simulator/spatialGridUtils.js';
+} from '../simulation/spatialGridUtils.js';
 import {
   buildTrafficControls,
   queryTrafficControlsNearCar,
-} from '../simulator/trafficControlUtils.js';
+} from '../simulation/trafficControlUtils.js';
 import { getRandomColor } from '../math/color.js';
 import { carAngleFromDirection } from '../math/direction.js';
 import { Point } from '../math/primitives/point.js';

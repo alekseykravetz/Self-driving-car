@@ -4,8 +4,9 @@ import type { Meta, StoryObj } from '@storybook/web-components';
 // preview.ts. The landing-card markup below mirrors index.html exactly so the
 // story stays a faithful preview of the real main page.
 import '../ts/ui/organisms/storePanel.js';
-import '../ts/ui/organisms/previewSimulator.js';
-import type { PreviewSimulatorElement } from '../ts/ui/organisms/previewSimulator.js';
+import '../ts/ui/molecules/previewSimulator.js';
+import type { PreviewSimulatorElement } from '../ts/ui/molecules/previewSimulator.js';
+import { PreviewSimulatorEngine } from '../ts/landing/previewSimulatorEngine.js';
 
 /**
  * Templates — full page layouts assembled from organisms. These mirror the
@@ -231,7 +232,10 @@ export const LivePreview: StoryObj = {
     requestAnimationFrame(() => {
       const sim =
         root.querySelector<PreviewSimulatorElement>('preview-simulator');
-      sim?.activate();
+      sim?.setEngineFactory(
+        (canvas) => new PreviewSimulatorEngine({ canvas, paused: false }),
+      );
+      void sim?.activate();
     });
     return root;
   },

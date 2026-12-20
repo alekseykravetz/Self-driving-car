@@ -5,12 +5,13 @@ import { EDITOR_TOOLBAR_TEMPLATE } from './editorToolbarTemplate.js';
 export class EditorToolbarElement extends HTMLElement {
   #onModeChange: ((mode: EditorType) => void) | null = null;
 
-  constructor() {
-    super();
-    this.id = 'editorToolbar';
-  }
+  /** Rendered once: a reconnect keeps the DOM, state and listeners. */
+  #rendered = false;
 
   connectedCallback(): void {
+    if (this.#rendered) return;
+    this.#rendered = true;
+    this.id = 'editorToolbar';
     this.innerHTML = EditorToolbarElement.template;
     this.querySelectorAll<HTMLButtonElement>('.editor-mode-btn').forEach(
       (btn) => {

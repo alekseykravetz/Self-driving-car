@@ -15,7 +15,12 @@ export class GenerationProgressElement extends HTMLElement {
   #pct: HTMLElement | null = null;
   #title: HTMLElement | null = null;
 
+  /** Rendered once: a reconnect keeps the DOM, state and listeners. */
+  #rendered = false;
+
   connectedCallback(): void {
+    if (this.#rendered) return;
+    this.#rendered = true;
     this.innerHTML = `
       <div class="gen-progress-overlay" role="status" aria-live="polite">
         <div class="gen-progress-dialog">

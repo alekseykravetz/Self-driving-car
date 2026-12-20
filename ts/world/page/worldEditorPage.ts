@@ -34,11 +34,14 @@ import {
   applyMetadataToSegment,
 } from '../editors/segmentMetadata.js';
 import { scale } from '../../math/utils.js';
-import { Viewport } from '../../viewport/viewport.js';
-import { MiniMap, wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
+import type { Viewport } from '../../viewport/viewport.js';
+import { createWorldView } from '../../viewport/worldView.js';
+import type { WorldView } from '../../viewport/worldView.js';
+import { wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
+import type { MiniMap } from '../../mini-map/miniMap.js';
 import { KeyboardManager } from '../../input/keyboardManager.js';
 import { zoomViewBindings } from '../../input/viewShortcuts.js';
-import { WorldSetupElement } from '../../ui/molecules/worldSetup.js';
+import { WorldSetupElement } from '../../ui/organisms/worldSetup.js';
 import { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
 import { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
 import { EditorToolbarElement } from '../../ui/molecules/editorToolbar.js';
@@ -66,9 +69,12 @@ export class WorldEditor {
   #miniMapCanvas: HTMLCanvasElement;
 
   #world!: World;
+  // The current world's viewport and mini-map, built and disposed together.
+  #worldView: WorldView | null = null;
   #viewport!: Viewport;
   #miniMap!: MiniMap;
-  #editors!: Editors;
+  // Unset until the first world is initialised (in the constructor).
+  #editors: Editors | undefined;
   #mode: EditorType = 'graph';
   #viewportMode: 'mouse' | 'touchpad' = 'mouse';
   #oldGraphHash: string | null = null;
@@ -331,47 +337,51 @@ export class WorldEditor {
 
   /* Initializes or re-initializes the world, viewport, minimap, and tools. */
   #initializeWorldEditor(worldInfo: World | null): void {
+    // Release what the previous world registered BEFORE replacing it: the
+    // active tool's canvas listeners and keyboard bindings, then the viewport
+    // and mini-map listeners. Otherwise every world switch leaves the old
+    // tool drawing into the old graph and one more viewport on the canvas.
+    this.disableEditors();
+    this.#worldView?.dispose();
+
     this.#world = loadWorldOrEmpty(worldInfo);
 
-    this.#viewport = new Viewport(
-      this.#canvas,
-      this.#world.zoom,
-      this.#world.offset,
-    );
-    this.#viewport.setMode(this.#viewportMode);
-    // A drawing tool is always active in the editor, so single-finger touches
-    // draw/select and only two-finger gestures pan/zoom the map.
-    this.#viewport.setTouchPanMode('two-finger-only');
+    this.#worldView = createWorldView({
+      gameCanvas: this.#canvas,
+      miniMapCanvas: this.#miniMapCanvas,
+      graph: this.#world.graph,
+      zoom: this.#world.zoom,
+      offset: this.#world.offset,
+      viewportMode: this.#viewportMode,
+      // A drawing tool is always active in the editor, so single-finger
+      // touches draw/select and only two-finger gestures pan/zoom the map.
+      touchPanMode: 'two-finger-only',
+      miniMapScaler: 0.02,
+    });
+    this.#viewport = this.#worldView.viewport;
+    this.#miniMap = this.#worldView.miniMap;
 
-    this.#editors = this.initializeEditors(this.#viewport, this.#world);
+    const editors = this.initializeEditors(this.#viewport, this.#world);
+    this.#editors = editors;
 
     this.#oldGraphHash = this.#world.graph.hash();
 
     this.setMode('graph');
 
-    this.#miniMap = new MiniMap(
-      this.#miniMapCanvas,
-      this.#world.graph,
-      this.#miniMapCanvas.width, // Use canvas width for size
-      0.02, // Scaler
-    );
-    this.#miniMap.setOnRecenter((p) => this.#viewport.recenterOn(p));
-    this.#miniMap.enableInput();
-
     // Wire brush state + metadata + editor toggle sync (after editors exist)
     this.#worldEditorPanel?.setBrushChangeListener((state) => {
-      (this.#editors.graph as GraphEditor).setBrushState(state);
+      (editors.graph as GraphEditor).setBrushState(state);
     });
-    (this.#editors.graph as GraphEditor).setOnToggleChange((key, active) => {
+    (editors.graph as GraphEditor).setOnToggleChange((key, active) => {
       if (key === 'O') this.#worldEditorPanel?.setToggleOActive(active);
       if (key === 'H') this.#worldEditorPanel?.setToggleHActive(active);
     });
-    this.#worldEditorPanel?.setOnMetadataChange((meta) => {
+    this.#worldEditorPanel?.setMetadataChangeListener((meta) => {
       this.#applyMetadataToSelectedSegment(meta);
     });
     // Language changes only affect label text; the signage cache key folds the
     // language, so a redraw re-renders the labels in the chosen language.
-    this.#worldEditorPanel?.setOnSignageLanguageChange(() => {
+    this.#worldEditorPanel?.setSignageLanguageChangeListener(() => {
       this.draw();
     });
     // A freshly loaded/created world already has its items generated in memory.
@@ -422,7 +432,7 @@ export class WorldEditor {
   setMode(mode: EditorType): void {
     this.#mode = mode;
     this.disableEditors();
-    this.#editors[mode].enable();
+    this.#editors?.[mode].enable();
     // Keep the editor-toolbar button highlight in sync (e.g. when the mode is
     // switched via the G / I keyboard shortcuts rather than a button click).
     this.#editorToolbar.highlightMode(mode);
@@ -439,9 +449,9 @@ export class WorldEditor {
     applyMetadataToSegment(seg, meta);
   }
 
-  /* Disables all editor tools and resets button styles. */
+  /* Disables all editor tools (a no-op before the first world is set up). */
   disableEditors(): void {
-    for (const editor of Object.values(this.#editors)) {
+    for (const editor of Object.values(this.#editors ?? {})) {
       editor.disable();
     }
   }
@@ -620,7 +630,7 @@ export class WorldEditor {
     // opacity for its own highlight internally.
     this.#ctx.globalAlpha =
       this.#mode === 'graph' ? 0.5 : this.#mode === 'inspect' ? 0.06 : 0.2;
-    for (const editor of Object.values(this.#editors)) {
+    for (const editor of Object.values(this.#editors ?? {})) {
       editor.display();
     }
     this.#ctx.globalAlpha = 1.0; // Reset alpha

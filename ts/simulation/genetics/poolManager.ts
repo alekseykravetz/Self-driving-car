@@ -1,6 +1,6 @@
-import { Car } from '../../../car/car.js';
-import type { CarInfo } from '../../../car/car.js';
-import { NeuralNetwork } from '../../../neural-network/network.js';
+import { Car } from '../../car/car.js';
+import type { CarInfo } from '../../car/car.js';
+import { NeuralNetwork } from '../../neural-network/network.js';
 
 export function createCarsForTraining(
   count: number,
@@ -53,12 +53,6 @@ export function brainsCompatible(a: unknown, b: unknown): boolean {
     }
   }
   return true;
-}
-
-export function inferHiddenLayers(brain?: unknown): number[] | null {
-  const nn = brain as NeuralNetwork | undefined;
-  if (!nn || nn.levels.length < 2) return null;
-  return nn.levels.slice(0, -1).map((l) => l.outputs.length);
 }
 
 export function applyPoolToCars(

@@ -32,12 +32,13 @@ export class ShortcutsToolbarElement
 {
   #onToggle: ((id: string) => void) | null = null;
 
-  constructor() {
-    super();
-    this.id = 'shortcutsToolbar';
-  }
+  /** Rendered once: a reconnect keeps the DOM, state and listeners. */
+  #rendered = false;
 
   connectedCallback(): void {
+    if (this.#rendered) return;
+    this.#rendered = true;
+    this.id = 'shortcutsToolbar';
     this.innerHTML = ShortcutsToolbarElement.template;
     makeToolbarCollapsible(this, 'Keys');
   }
@@ -108,7 +109,7 @@ export class ShortcutsToolbarElement
    * Register a handler called with the indicator id when a toggle indicator
    * is clicked. Used by {@link KeyboardManager} to implement click-to-latch.
    */
-  setToggleHandler(handler: (id: string) => void): void {
+  setToggleListener(handler: (id: string) => void): void {
     this.#onToggle = handler;
   }
 

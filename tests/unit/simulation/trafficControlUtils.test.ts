@@ -5,7 +5,7 @@ import { TrafficControlGrid } from '../../../ts/math/trafficControlGrid.js';
 import {
   buildTrafficControls,
   queryTrafficControlsNearCar,
-} from '../../../ts/simulator/trafficControlUtils.js';
+} from '../../../ts/simulation/trafficControlUtils.js';
 import type { IWorld } from '../../../ts/world/types.js';
 import type { Marking } from '../../../ts/world/markings/marking.js';
 import type { Car } from '../../../ts/car/car.js';

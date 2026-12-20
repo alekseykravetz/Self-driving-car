@@ -4,8 +4,8 @@ import type { CarInfo } from '../../car/car.js';
 import { StoreManager } from '../../store/storeManager.js';
 import { CarLoader } from '../../car/loader/carLoader.js';
 import { stripFileExtension } from '../../math/serialization.js';
-import { inferHiddenLayers } from '../../simulator/training/genetics/poolManager.js';
-import { wireNumInputRows } from '../molecules/numInputRow.js';
+import { CarConfigForm } from '../molecules/carConfigForm.js';
+import { readNumInput, wireNumInputRows } from '../molecules/numInputRow.js';
 import { html, setHtml } from '../atoms/html.js';
 import { LS_KEYS, readJson } from '../../storage/localStore.js';
 import type { KeyboardManager } from '../../input/keyboardManager.js';
@@ -49,14 +49,17 @@ export class TrainingInitModalElement extends HTMLElement {
   #selectedCars: CarInfo[] = [];
   #keyboardManager: KeyboardManager | null = null;
   #isWorldMode = true;
+  #form: CarConfigForm | null = null;
 
-  constructor() {
-    super();
-    this.id = 'trainingInitModal';
-  }
+  /** Rendered once: a reconnect keeps the DOM, state and listeners. */
+  #rendered = false;
 
   connectedCallback(): void {
+    if (this.#rendered) return;
+    this.#rendered = true;
+    this.id = 'trainingInitModal';
     this.innerHTML = TRAINING_INIT_MODAL_TEMPLATE;
+    this.#form = new CarConfigForm(this, 'tiCar');
     this.#bindEvents();
     wireNumInputRows(this);
   }
@@ -80,7 +83,7 @@ export class TrainingInitModalElement extends HTMLElement {
     }
 
     this.#fillTrainingParams(options.defaults);
-    this.#fillCarConfig(options.defaults.carConfig);
+    this.#form?.write(options.defaults.carConfig);
     this.#refreshSources();
 
     this.#keyboardManager?.pushBindings([
@@ -140,32 +143,6 @@ export class TrainingInitModalElement extends HTMLElement {
     this.#setValue('#tiMutation', d.mutationRate);
     this.#setValue('#tiPoolCount', d.poolSize);
     this.#setValue('#tiIdleRange', d.idleRange);
-  }
-
-  #fillCarConfig(c: CarInfo): void {
-    this.#setValue('#tiCarHeight', c.height);
-    this.#setValue('#tiCarWidth', c.width);
-    this.#setValue(
-      '#tiCarHiddenLayers',
-      (c.hiddenLayers ?? inferHiddenLayers(c.brain) ?? [6]).join(', '),
-    );
-    this.#setValue('#tiCarMaxSpeed', c.maxSpeed);
-    this.#setValue('#tiCarAcceleration', c.acceleration);
-    this.#setValue('#tiCarFriction', c.friction);
-    this.#setValue('#tiCarRayCount', c.sensor.rayCount);
-    this.#setValue('#tiCarRayLength', c.sensor.rayLength);
-    this.#setValue('#tiCarRaySpread', c.sensor.raySpread);
-    this.#setValue('#tiCarRayOffset', c.sensor.rayOffset);
-    const saCheck = this.querySelector<HTMLInputElement>('#tiCarStateAware');
-    if (saCheck) {
-      saCheck.checked = c.sensor.stateAware ?? false;
-    }
-    const rpCheck = this.querySelector<HTMLInputElement>(
-      '#tiCarRealisticPhysics',
-    );
-    if (rpCheck) {
-      rpCheck.checked = c.physicsModel === 'realistic';
-    }
   }
 
   /** Re-read the available brain sources and enable/disable the radios. */
@@ -313,11 +290,11 @@ export class TrainingInitModalElement extends HTMLElement {
     if (selector) selector.hidden = source !== 'selected';
 
     if (sourceConfig) {
-      this.#fillCarConfig(sourceConfig);
+      this.#form?.write(sourceConfig);
       if (note) note.textContent = '(locked to brain source)';
     } else {
       if (source === 'fresh') {
-        this.#fillCarConfig(this.#freshCarDefaults());
+        this.#form?.write(this.#freshCarDefaults());
       }
       if (note) note.textContent = '';
     }
@@ -329,7 +306,7 @@ export class TrainingInitModalElement extends HTMLElement {
       this.#setValue('#tiPoolCount', this.#selectedCars.length);
     }
 
-    this.#setConfigLocked(sourceConfig !== null);
+    this.#form?.setLocked(sourceConfig !== null);
   }
 
   /** Fresh-brain defaults, with a smaller/faster car for the simple road. */
@@ -352,30 +329,11 @@ export class TrainingInitModalElement extends HTMLElement {
     };
   }
 
-  #setConfigLocked(locked: boolean): void {
-    this.querySelectorAll<HTMLInputElement>('#tiCarConfigGrid input').forEach(
-      (input) => {
-        input.disabled = locked;
-      },
-    );
-    this.querySelectorAll<HTMLButtonElement>(
-      '#tiCarConfigGrid .num-btn',
-    ).forEach((btn) => {
-      btn.disabled = locked;
-    });
-    const saCheck = this.querySelector<HTMLInputElement>('#tiCarStateAware');
-    if (saCheck) saCheck.disabled = locked;
-    const rpCheck = this.querySelector<HTMLInputElement>(
-      '#tiCarRealisticPhysics',
-    );
-    if (rpCheck) rpCheck.disabled = locked;
-  }
-
   // ── Result ───────────────────────────────────────────
 
   #start(): void {
     const options = this.#options;
-    if (!options) return;
+    if (!options || !this.#form) return;
 
     const source =
       this.querySelector<HTMLInputElement>(
@@ -387,7 +345,7 @@ export class TrainingInitModalElement extends HTMLElement {
       poolSize: this.#num('#tiPoolCount', options.defaults.poolSize, true),
       mutationRate: this.#num('#tiMutation', options.defaults.mutationRate),
       idleRange: this.#num('#tiIdleRange', options.defaults.idleRange, true),
-      carConfig: this.#readCarConfig(),
+      carConfig: this.#form.read(),
       brainSource: source as TrainingInitResult['brainSource'],
     };
 
@@ -406,55 +364,18 @@ export class TrainingInitModalElement extends HTMLElement {
     options.onCancel();
   }
 
-  #readCarConfig(): CarInfo {
-    const hidden = this.#parseHiddenLayers(
-      this.querySelector<HTMLInputElement>('#tiCarHiddenLayers')?.value ?? '6',
-    );
-    return {
-      maxSpeed: this.#num('#tiCarMaxSpeed', DEFAULT_CAR_CONFIG.maxSpeed),
-      acceleration: this.#num(
-        '#tiCarAcceleration',
-        DEFAULT_CAR_CONFIG.acceleration,
-      ),
-      friction: this.#num('#tiCarFriction', DEFAULT_CAR_CONFIG.friction),
-      width: this.#num('#tiCarWidth', DEFAULT_CAR_CONFIG.width, true),
-      height: this.#num('#tiCarHeight', DEFAULT_CAR_CONFIG.height, true),
-      hiddenLayers: hidden,
-      physicsModel: this.querySelector<HTMLInputElement>(
-        '#tiCarRealisticPhysics',
-      )?.checked
-        ? 'realistic'
-        : 'arcade',
-      sensor: {
-        rayCount: this.#num('#tiCarRayCount', 5, true),
-        rayLength: this.#num('#tiCarRayLength', 150, true),
-        raySpread: this.#num('#tiCarRaySpread', Math.PI / 2),
-        rayOffset: this.#num('#tiCarRayOffset', 0),
-        stateAware:
-          this.querySelector<HTMLInputElement>('#tiCarStateAware')?.checked ??
-          false,
-      },
-    };
-  }
-
-  #parseHiddenLayers(value: string): number[] {
-    const parts = value
-      .split(',')
-      .map((s) => parseInt(s.trim()))
-      .filter((n) => !isNaN(n) && n > 0);
-    return parts.length > 0 ? parts : [6];
-  }
-
   #setValue(selector: string, value: string | number): void {
     const el = this.querySelector<HTMLInputElement>(selector);
     if (el) el.value = String(value);
   }
 
+  /** A training parameter; a 0 counts where the input allows it (0 cars). */
   #num(selector: string, fallback: number, isInt = false): number {
-    const el = this.querySelector<HTMLInputElement>(selector);
-    if (!el) return fallback;
-    const parsed = isInt ? parseInt(el.value) : parseFloat(el.value);
-    return Number.isNaN(parsed) ? fallback : parsed;
+    return readNumInput(
+      this.querySelector<HTMLInputElement>(selector),
+      fallback,
+      isInt,
+    );
   }
 }
 

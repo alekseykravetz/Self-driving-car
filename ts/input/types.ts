@@ -40,7 +40,7 @@ export interface ToolbarUpdater {
   flash(key: string): void;
   setActive(key: string, active: boolean): void;
   setShortcuts(defs: ShortcutDef[]): void;
-  setToggleHandler(handler: (id: string) => void): void;
+  setToggleListener(handler: (id: string) => void): void;
 }
 
 /**

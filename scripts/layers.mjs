@@ -24,23 +24,20 @@ export const LAYER_NAMES = [
 ];
 
 /**
- * Path → layer. First match wins, so the specific rows (page hosts and
- * DOM-free services that live inside a lower/higher directory) come first.
+ * Path → layer. First match wins, so the specific rows (page bootstraps and
+ * the page host that lives inside a lower directory) come first.
  */
 export const CLASSIFY = [
   // Every entry.ts is a page bootstrap, wherever it lives.
   [/(^|\/)entry\.ts$/, 6],
   // The world-editor page host lives inside the world domain directory.
   [/^world\/page\//, 6],
-  // DOM-free simulation services that live inside the simulator directory.
-  [/^simulator\/training\/genetics\//, 4],
-  [/^simulator\/(spatialGridUtils|trafficControlUtils|types)\.ts$/, 4],
 
   [/^math\//, 0],
   [/^(rendering|input|storage)\//, 1],
   [/^(neural-network|audio|car|world)\//, 2],
   [/^(viewport|mini-map|camera)\//, 3],
-  [/^store\//, 4],
+  [/^(store|simulation)\//, 4],
   [/^ui\//, 5],
   [/^(simulator|landing|race|traffic)\//, 6],
 ];
@@ -54,15 +51,12 @@ export function layerOf(relPath) {
 }
 
 /**
- * Upward imports that exist today and are tolerated until fixed. Each entry
- * is "<importer> -> <imported>". Do not add to this list: fix the import (add
- * a port, move the module, or inject the dependency from the page).
+ * Tolerated upward imports, each "<importer> -> <imported>". The list is
+ * EMPTY and must stay empty: fix the import instead (add a port in the lower
+ * layer, move the module, or inject the dependency from the page — the way
+ * ts/landing/entry.ts hands <preview-simulator> its engine).
  */
-export const ALLOWED_UPWARD = new Set([
-  // <preview-simulator> constructs the landing page's engine itself. Target:
-  // ts/landing/entry.ts injects the engine (review roadmap item 25).
-  'ui/organisms/previewSimulator.ts -> landing/previewSimulatorEngine.ts',
-]);
+export const ALLOWED_UPWARD = new Set([]);
 
 /**
  * Extra same-layer or downward imports that are forbidden by design.
@@ -82,22 +76,88 @@ export const RESTRICTIONS = [
 ];
 
 /**
- * Why an import from `fromRel` to `toRel` is not allowed, or null when it is
- * fine. Both paths are `ts/`-relative with a `.ts` extension.
+ * Atomic tiers of `ts/ui/`. A file's tier is its folder, and the folder is
+ * CHECKED by what the file imports — so "is this a molecule?" has an answer
+ * a machine can give:
+ *
+ *   atoms      import only other atoms.
+ *   molecules  import atoms, molecules, and VALUES from the math / base /
+ *              domain layers (constants, pure helpers) — never browser
+ *              storage, the store, simulation services, the view layer or an
+ *              organism. A type-only import is erased, so a molecule may
+ *              name a type from any lower layer.
+ *   organisms  import anything the layer rule allows.
+ *
+ * A molecule that needs more is an organism: move the file.
  */
-export function importViolation(fromRel, toRel) {
+const UI_TIER = /^ui\/(atoms|molecules|organisms)\//;
+/** Highest layer a molecule may take a value from (domain). */
+const MOLECULE_MAX_VALUE_LAYER = 2;
+/**
+ * The one molecule that reads storage: the collapsed flag of a toolbar is a
+ * view preference with no owner above it. Do not add to this list.
+ */
+const MOLECULE_STORAGE_EXCEPTION =
+  'ui/molecules/collapsibleToolbar.ts -> storage/localStore.ts';
+
+function uiTierViolation(fromRel, toRel, typeOnly) {
+  const tier = UI_TIER.exec(fromRel)?.[1];
+  if (!tier || tier === 'organisms') return null;
+  const toTier = UI_TIER.exec(toRel)?.[1];
+
+  if (tier === 'atoms') {
+    if (toTier === 'atoms') return null;
+    return (
+      `UI tier violation: ${fromRel} is an atom and may import only other ` +
+      `atoms (ts/ui/atoms/), not ${toRel}. An atom that needs more is a ` +
+      `molecule — move the file. See "UI tiers" in AGENTS.md ` +
+      `(source: scripts/layers.mjs).`
+    );
+  }
+
+  // molecules
+  if (toTier === 'atoms' || toTier === 'molecules') return null;
+  const moveIt =
+    `A molecule that needs it is an organism — move the file to ` +
+    `ts/ui/organisms/. See "UI tiers" in AGENTS.md (source: scripts/layers.mjs).`;
+  if (toTier === 'organisms') {
+    return `UI tier violation: ${fromRel} is a molecule and must not import the organism ${toRel}. ${moveIt}`;
+  }
+  if (typeOnly) return null;
+  if (`${fromRel} -> ${toRel}` === MOLECULE_STORAGE_EXCEPTION) return null;
+  const to = layerOf(toRel);
+  if (to >= 0 && to <= MOLECULE_MAX_VALUE_LAYER && !/^storage\//.test(toRel)) {
+    return null;
+  }
+  return (
+    `UI tier violation: ${fromRel} is a molecule and must not load ${toRel}: ` +
+    `a molecule takes values only from atoms, molecules and the math / base / ` +
+    `domain layers, and never from browser storage (a type-only import is ` +
+    `fine). ${moveIt}`
+  );
+}
+
+/**
+ * Why an import from `fromRel` to `toRel` is not allowed, or null when it is
+ * fine. Both paths are `ts/`-relative with a `.ts` extension. `typeOnly` is
+ * true for `import type` / `export type` (erased, so no browser request).
+ */
+export function importViolation(fromRel, toRel, typeOnly = false) {
   for (const r of RESTRICTIONS) {
     if (r.from.test(fromRel) && r.to.test(toRel)) return r.why;
   }
   const from = layerOf(fromRel);
   const to = layerOf(toRel);
-  if (from < 0 || to < 0 || to <= from) return null;
-  if (ALLOWED_UPWARD.has(`${fromRel} -> ${toRel}`)) return null;
-  return (
-    `Layer violation: ${fromRel} is layer ${from} (${LAYER_NAMES[from]}) and ` +
-    `must not import ${toRel}, layer ${to} (${LAYER_NAMES[to]}). A module may ` +
-    `import only its own layer and lower ones — see the layer table in ` +
-    `AGENTS.md (source: scripts/layers.mjs). Add a port in the lower layer ` +
-    `or wire the dependency from the page host instead.`
-  );
+  if (from < 0 || to < 0) return null;
+  if (to > from) {
+    if (ALLOWED_UPWARD.has(`${fromRel} -> ${toRel}`)) return null;
+    return (
+      `Layer violation: ${fromRel} is layer ${from} (${LAYER_NAMES[from]}) and ` +
+      `must not import ${toRel}, layer ${to} (${LAYER_NAMES[to]}). A module may ` +
+      `import only its own layer and lower ones — see the layer table in ` +
+      `AGENTS.md (source: scripts/layers.mjs). Add a port in the lower layer ` +
+      `or wire the dependency from the page host instead.`
+    );
+  }
+  return uiTierViolation(fromRel, toRel, typeOnly);
 }
