@@ -87,9 +87,8 @@ export class WorldTrainingStrategy {
         this.initializeSimulator((entry?.data as World) ?? null),
     });
 
-    this.#parent.trainingManager.configure({
+    this.#parent.startSession({
       evaluateFitness: (car: Car) => car.fitness,
-      getStartInfo: () => this.#parent.getStartInfo(),
       onCarsCreated: () => {
         this.#parent.updateRoadBorders();
         this.#rebuildGrid();
@@ -134,8 +133,8 @@ export class WorldTrainingStrategy {
     // One world step per simulation step (traffic-light clock).
     this.#parent.world?.update();
 
-    const cars = this.#parent.trainingManager.cars;
-    const bestCar = this.#parent.trainingManager.bestCar;
+    const cars = this.#parent.session.cars;
+    const bestCar = this.#parent.session.bestCar;
 
     if (
       !cars.length ||
@@ -155,7 +154,7 @@ export class WorldTrainingStrategy {
           ...this.#parent.world.roadBorders,
           ...this.#parent.world.separatorBorders,
         ];
-    const { idleRange } = this.#parent.trainingManager.getSettings();
+    const { idleRange } = this.#parent.session.settings;
     const { aliveCount, deadCount, frozenCount } = updateWorldCars(
       cars,
       this.#borderGrid,
@@ -163,7 +162,7 @@ export class WorldTrainingStrategy {
       this.#parent.toolbarPanel.borderMode,
       collisionBorders,
       bestCar,
-      this.#parent.trainingManager.idleEnabled,
+      this.#parent.session.idleEnabled,
       idleRange,
     );
 
@@ -177,7 +176,7 @@ export class WorldTrainingStrategy {
 
     this.#parent.recordHeatmap(cars);
 
-    const currentBestCar = this.#parent.trainingManager.bestCar || bestCar;
+    const currentBestCar = this.#parent.session.bestCar || bestCar;
     const trackTarget = this.#parent.getTrackTarget(currentBestCar);
 
     if (trackTarget) {
@@ -191,8 +190,8 @@ export class WorldTrainingStrategy {
   }
 
   draw(time: number): void {
-    const cars = this.#parent.trainingManager.cars;
-    const bestCar = this.#parent.trainingManager.bestCar;
+    const cars = this.#parent.session.cars;
+    const bestCar = this.#parent.session.bestCar;
 
     // Size the canvas layout first so the game canvas has a valid width even
     // before any cars are spawned (e.g. an idle/paused page on first load).
@@ -228,7 +227,7 @@ export class WorldTrainingStrategy {
     const viewportBottom = viewPoint.y + this.#parent.gameCanvas.height * 2;
     const viewportLeft = viewPoint.x - this.#parent.gameCanvas.width * 2;
     const viewportRight = viewPoint.x + this.#parent.gameCanvas.width * 2;
-    const settings = this.#parent.trainingManager.getSettings();
+    const settings = this.#parent.session.settings;
     const drawMasks = settings.carCount <= 5000;
 
     const trackingKeys = this.#parent.toolbarPanel.trackingMode === 'keys';
@@ -240,12 +239,12 @@ export class WorldTrainingStrategy {
     drawSimulatorCars(
       this.#parent.gameCtx,
       cars,
-      this.#parent.trainingManager.bestPool,
+      this.#parent.session.bestPool,
       viewportTop,
       viewportBottom,
       drawMasks,
       'gold',
-      this.#parent.trainingManager.prevPoolCars,
+      this.#parent.session.prevPoolCars,
       'deepskyblue',
       viewportLeft,
       viewportRight,

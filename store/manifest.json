@@ -1,11 +1,47 @@
 {
   "worlds": [
-    "circle.world",
-    "circle_corridor.world",
-    "mirror.world",
-    "mirror_corridor.world",
-    "Ashkelon_city.world",
-    "Ashkelon_part.world"
+    {
+      "file": "circle.world",
+      "bytes": 15701,
+      "roads": 23,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "circle_corridor.world",
+      "bytes": 16810,
+      "roads": 23,
+      "hasStart": true,
+      "hasTarget": true
+    },
+    {
+      "file": "mirror.world",
+      "bytes": 15473,
+      "roads": 32,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "mirror_corridor.world",
+      "bytes": 16570,
+      "roads": 32,
+      "hasStart": true,
+      "hasTarget": true
+    },
+    {
+      "file": "Ashkelon_city.world",
+      "bytes": 10628100,
+      "roads": 19854,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Ashkelon_part.world",
+      "bytes": 497046,
+      "roads": 890,
+      "hasStart": true,
+      "hasTarget": false
+    }
   ],
   "cars": [
     "best_b6_s45_r5-150.car",

@@ -17,6 +17,11 @@ function removeLegacyPoolKeys(): void {
   remove(LEGACY_LS_KEYS.bestCarInfo);
 }
 
+/** The stored pool exactly as saved, or `null` — no legacy migration. */
+export function readStoredPool(): CarInfo[] | null {
+  return readJson<CarInfo[]>(LS_KEYS.bestPool);
+}
+
 export function loadPoolFromStorage(fallbackConfig?: CarInfo): CarInfo[] {
   const storedPool = readJson<CarInfo[]>(LS_KEYS.bestPool);
   if (storedPool) {

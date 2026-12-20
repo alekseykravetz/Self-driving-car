@@ -164,9 +164,8 @@ export class SimpleTrainingStrategy {
       cameraStart: startInfo,
     });
 
-    this.#parent.trainingManager.configure({
+    this.#parent.startSession({
       evaluateFitness: (car: Car) => startInfo.y - car.y,
-      getStartInfo: () => this.#parent.getStartInfo(),
       onCarsCreated: () => {
         this.#simpleState.traffic = generateInitialTraffic(
           (lane) => (this.#parent.world as SimpleWorld).getLaneCenter(lane),
@@ -190,7 +189,7 @@ export class SimpleTrainingStrategy {
   }
 
   update(): void {
-    const cars = this.#parent.trainingManager.cars;
+    const cars = this.#parent.session.cars;
     const { bestCar, trackTarget } = this.#parent.resolveTrackTarget();
 
     if (
@@ -213,12 +212,12 @@ export class SimpleTrainingStrategy {
       this.#parent.getStartInfo(),
     );
 
-    const { idleRange } = this.#parent.trainingManager.getSettings();
+    const { idleRange } = this.#parent.session.settings;
     const { aliveCount, deadCount, frozenCount } = updateSimpleCars(
       cars,
       this.#simpleState,
       this.#parent.roadBorders,
-      this.#parent.trainingManager.idleEnabled,
+      this.#parent.session.idleEnabled,
       bestCar,
       idleRange,
     );
@@ -248,8 +247,8 @@ export class SimpleTrainingStrategy {
   }
 
   draw(time: number): void {
-    const cars = this.#parent.trainingManager.cars;
-    const bestCar = this.#parent.trainingManager.bestCar;
+    const cars = this.#parent.session.cars;
+    const bestCar = this.#parent.session.bestCar;
 
     // Size the canvas layout first so the game canvas has a valid width even
     // before any cars are spawned (e.g. an idle/paused page on first load).
@@ -274,7 +273,7 @@ export class SimpleTrainingStrategy {
       this.#simpleState.simpleViewY +
       this.#parent.gameCanvas.height * 0.5 * this.#parent.viewport.zoom;
 
-    const settings = this.#parent.trainingManager.getSettings();
+    const settings = this.#parent.session.settings;
     const drawMasks = settings.carCount <= 5000;
 
     this.#parent.viewport.reset();
@@ -299,12 +298,12 @@ export class SimpleTrainingStrategy {
     drawSimulatorCars(
       this.#parent.gameCtx,
       cars,
-      this.#parent.trainingManager.bestPool,
+      this.#parent.session.bestPool,
       viewportTop - 100,
       viewportBottom + 100,
       drawMasks,
       'gold',
-      this.#parent.trainingManager.prevPoolCars,
+      this.#parent.session.prevPoolCars,
       'deepskyblue',
       -Infinity,
       Infinity,

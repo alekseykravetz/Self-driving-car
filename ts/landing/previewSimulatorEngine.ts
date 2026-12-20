@@ -140,7 +140,7 @@ export class PreviewSimulatorEngine {
     this.#initialized = true;
     await StoreManager.init();
 
-    const worldInfo = this.#pickWorld();
+    const worldInfo = await this.#pickWorld();
     if (!worldInfo) return;
 
     // A world that fails to load leaves the preview empty; the landing page
@@ -191,20 +191,34 @@ export class PreviewSimulatorEngine {
     return near.length >= MIN_CLUSTER_SEGMENTS ? near : segments;
   }
 
-  /** Pick a store world with roads, preferring the curated city maps. */
-  #pickWorld(): object | null {
+  /**
+   * Pick a store world with roads, preferring the curated city maps. Only the
+   * chosen world's body is fetched: the list rows say which worlds have roads.
+   */
+  async #pickWorld(): Promise<object | null> {
     const worlds = StoreManager.getAllWorlds();
+    const withRoads = async (id: string): Promise<object | null> => {
+      const data = await StoreManager.loadWorldData(id);
+      return data && this.#hasRoads(data) ? data : null;
+    };
+
     for (const name of PREFERRED_WORLDS) {
-      const match = worlds.find(
-        (w) => w.name === name && this.#hasRoads(w.data),
-      );
-      if (match) return match.data;
+      // A road count of 0 rules a world out; `null` means "not known yet".
+      const match = worlds.find((w) => w.name === name && w.roadCount !== 0);
+      const data = match ? await withRoads(match.id) : null;
+      if (data) return data;
     }
 
-    const active = StoreManager.getActiveWorld();
-    if (active && this.#hasRoads(active)) return active;
+    const activeId = StoreManager.getActiveWorldId();
+    const active = activeId ? await withRoads(activeId) : null;
+    if (active) return active;
 
-    return worlds.find((w) => this.#hasRoads(w.data))?.data ?? null;
+    for (const w of worlds) {
+      if (w.roadCount === 0) continue;
+      const data = await withRoads(w.id);
+      if (data) return data;
+    }
+    return null;
   }
 
   #hasRoads(worldInfo: object): boolean {

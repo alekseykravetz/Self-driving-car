@@ -862,3 +862,352 @@ describe('StoreManager: a loaded file that does not fit in storage', () => {
     expect(mgr.getActiveCarIds()).toEqual(['store:a.car']);
   });
 });
+
+describe('StoreManager: bundled world bodies are fetched on demand', () => {
+  const world = (roads: number, markings: string[] = []): object => ({
+    graph: {
+      points: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      segments: Array.from({ length: roads }, () => ({
+        p1: { x: 0, y: 0 },
+        p2: { x: 10, y: 0 },
+      })),
+    },
+    markings: markings.map((type) => ({
+      type,
+      center: { x: 0, y: 0 },
+      directionVector: { x: 0, y: -1 },
+      width: 10,
+      height: 10,
+    })),
+  });
+
+  const MANIFEST = {
+    worlds: [
+      {
+        file: 'small.world',
+        bytes: 100,
+        roads: 2,
+        hasStart: true,
+        hasTarget: false,
+      },
+      {
+        file: 'city.world',
+        bytes: 9000000,
+        roads: 500,
+        hasStart: true,
+        hasTarget: true,
+      },
+      {
+        file: 'empty.world',
+        bytes: 40,
+        roads: 0,
+        hasStart: false,
+        hasTarget: false,
+      },
+    ],
+    cars: ['good.car'],
+  };
+
+  const BODIES: Record<string, unknown> = {
+    '/store/world/small.world': world(2, ['start']),
+    '/store/world/city.world': world(3, ['start', 'target']),
+    '/store/world/empty.world': world(0),
+  };
+
+  /** A fresh StoreManager class over a fetch that records every URL. */
+  async function freshStore(
+    bodies: Record<string, unknown> = BODIES,
+    manifest: unknown = MANIFEST,
+  ): Promise<{
+    Fresh: typeof StoreManager;
+    requested: string[];
+    worldRequests: () => string[];
+  }> {
+    const requested: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        requested.push(url);
+        if (url === '/store/manifest.json') return mockResponse(manifest);
+        if (url === '/store/car/good.car') {
+          return mockResponse(JSON.stringify(VALID_CAR));
+        }
+        if (url in bodies) return mockResponse(JSON.stringify(bodies[url]));
+        return mockResponse(null, false, 404);
+      }),
+    );
+    vi.resetModules();
+    const { StoreManager: Fresh } = await import(
+      '../../../ts/store/storeManager.js'
+    );
+    return {
+      Fresh,
+      requested,
+      worldRequests: () => requested.filter((u) => u.includes('/world/')),
+    };
+  }
+
+  beforeEach(() => {
+    for (const k in store) delete store[k];
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    installLocalStorageMock();
+  });
+
+  it('init fetches the manifest and the cars, and no world', async () => {
+    const { Fresh, requested } = await freshStore();
+    const mgr = await Fresh.init();
+
+    expect(requested).toEqual(['/store/manifest.json', '/store/car/good.car']);
+    expect(mgr.getCars()).toEqual([{ filename: 'good.car', data: VALID_CAR }]);
+  });
+
+  it('lists every bundled world from the manifest alone', async () => {
+    const { Fresh, worldRequests } = await freshStore();
+    const mgr = await Fresh.init();
+
+    expect(mgr.getAllWorlds()).toEqual([
+      {
+        id: 'store:small.world',
+        name: 'small.world',
+        source: 'store',
+        hasStartMarker: true,
+        hasEndMarker: false,
+        roadCount: 2,
+        bytes: 100,
+      },
+      {
+        id: 'store:city.world',
+        name: 'city.world',
+        source: 'store',
+        hasStartMarker: true,
+        hasEndMarker: true,
+        roadCount: 500,
+        bytes: 9000000,
+      },
+      {
+        id: 'store:empty.world',
+        name: 'empty.world',
+        source: 'store',
+        hasStartMarker: false,
+        hasEndMarker: false,
+        roadCount: 0,
+        bytes: 40,
+      },
+    ]);
+    expect(mgr.getWorlds().map((w) => w.data)).toEqual([null, null, null]);
+    expect(worldRequests()).toEqual([]);
+  });
+
+  it('auto-selects the first listed world without fetching it', async () => {
+    const { Fresh, worldRequests } = await freshStore();
+    const mgr = await Fresh.init();
+
+    expect(store['store:activeWorld']).toBe('store:small.world');
+    expect(mgr.getActiveWorldName()).toBe('small.world');
+    // Listed and selected, but the body is not in memory yet.
+    expect(mgr.getActiveWorld()).toBeNull();
+    expect(worldRequests()).toEqual([]);
+  });
+
+  it('initWithActiveWorld fetches only the selected world', async () => {
+    store['store:activeWorld'] = 'store:city.world';
+    const { Fresh, worldRequests } = await freshStore();
+    const mgr = await Fresh.initWithActiveWorld();
+
+    expect(worldRequests()).toEqual(['/store/world/city.world']);
+    expect(mgr.getActiveWorld()).toEqual(BODIES['/store/world/city.world']);
+    expect(Fresh.getActiveWorld()).toBe(mgr.getActiveWorld());
+    expect(mgr.getWorldData('store:small.world')).toBeNull();
+  });
+
+  it('initWithActiveWorld fetches nothing when the editor world is selected', async () => {
+    store['editorWorld'] = JSON.stringify(VALID_WORLD);
+    store['store:activeWorld'] = 'editor';
+    const { Fresh, worldRequests } = await freshStore();
+    const mgr = await Fresh.initWithActiveWorld();
+
+    expect(worldRequests()).toEqual([]);
+    expect(mgr.getActiveWorld()).toEqual(VALID_WORLD);
+  });
+
+  it('loadWorldData fetches a body once and then answers from memory', async () => {
+    const { Fresh, worldRequests } = await freshStore();
+    const mgr = await Fresh.init();
+
+    const first = await mgr.loadWorldData('store:city.world');
+    const second = await mgr.loadWorldData('store:city.world');
+    const viaStatic = await Fresh.loadWorldData('store:city.world');
+
+    expect(first).toEqual(BODIES['/store/world/city.world']);
+    expect(second).toBe(first);
+    expect(viaStatic).toBe(first);
+    expect(mgr.getWorldData('store:city.world')).toBe(first);
+    expect(worldRequests()).toEqual(['/store/world/city.world']);
+  });
+
+  it('two callers asking at once share one request', async () => {
+    const { Fresh, worldRequests } = await freshStore();
+    const mgr = await Fresh.init();
+
+    const [a, b] = await Promise.all([
+      mgr.loadWorldData('store:city.world'),
+      mgr.loadWorldData('store:city.world'),
+    ]);
+
+    expect(a).toBe(b);
+    expect(worldRequests()).toEqual(['/store/world/city.world']);
+  });
+
+  it('the fetched body corrects a manifest that is out of date', async () => {
+    const { Fresh } = await freshStore();
+    const mgr = await Fresh.init();
+    const before = mgr.getAllWorlds().find((w) => w.id === 'store:city.world');
+    expect(before?.roadCount).toBe(500);
+
+    const entry = await mgr.loadWorldEntry('store:city.world');
+
+    expect(entry).toMatchObject({
+      id: 'store:city.world',
+      name: 'city.world',
+      source: 'store',
+      hasStartMarker: true,
+      hasEndMarker: true,
+      roadCount: 3,
+      data: BODIES['/store/world/city.world'],
+    });
+    const after = mgr.getAllWorlds().find((w) => w.id === 'store:city.world');
+    expect(after?.roadCount).toBe(3);
+  });
+
+  it('a world that cannot be fetched is null, and can be asked for again', async () => {
+    const bodies = { ...BODIES };
+    delete bodies['/store/world/city.world'];
+    const { Fresh, worldRequests } = await freshStore(bodies);
+    const mgr = await Fresh.init();
+
+    expect(await mgr.loadWorldData('store:city.world')).toBeNull();
+    expect(await mgr.loadWorldEntry('store:city.world')).toBeNull();
+    expect(mgr.getWorldData('store:city.world')).toBeNull();
+    // Still listed: the failure may be the network, not the file.
+    expect(mgr.getAllWorlds().map((w) => w.id)).toContain('store:city.world');
+
+    bodies['/store/world/city.world'] = world(1);
+    expect(await mgr.loadWorldData('store:city.world')).toEqual(world(1));
+    expect(worldRequests()).toHaveLength(3);
+  });
+
+  it('a file that is not a world is refused, not kept', async () => {
+    const { Fresh } = await freshStore({
+      ...BODIES,
+      '/store/world/city.world': VALID_CAR,
+    });
+    const mgr = await Fresh.init();
+
+    expect(await mgr.loadWorldData('store:city.world')).toBeNull();
+    expect(mgr.getWorldData('store:city.world')).toBeNull();
+  });
+
+  it('a rejected fetch is null, not a throw', async () => {
+    const { Fresh } = await freshStore();
+    const mgr = await Fresh.init();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('offline');
+      }),
+    );
+
+    await expect(mgr.loadWorldData('store:city.world')).resolves.toBeNull();
+  });
+
+  it('an unknown id is null and fetches nothing', async () => {
+    const { Fresh, worldRequests } = await freshStore();
+    const mgr = await Fresh.init();
+
+    expect(await mgr.loadWorldData('store:nope.world')).toBeNull();
+    expect(await mgr.loadWorldData('loaded:nope')).toBeNull();
+    expect(await mgr.loadWorldEntry('nope')).toBeNull();
+    expect(worldRequests()).toEqual([]);
+  });
+
+  it('loaded and editor worlds are always in memory, with their rows', async () => {
+    store['editorWorld'] = JSON.stringify(world(4, ['target']));
+    const { Fresh, worldRequests } = await freshStore();
+    const mgr = await Fresh.init();
+    const loaded = mgr.addLoadedWorld('mine.world', world(1, ['start']));
+
+    expect(loaded.roadCount).toBe(1);
+    expect(mgr.getWorldData(loaded.id)).toEqual(world(1, ['start']));
+    expect(await mgr.loadWorldData('editor')).toEqual(world(4, ['target']));
+    expect(mgr.getAllWorlds().slice(0, 2)).toEqual([
+      {
+        id: loaded.id,
+        name: 'mine.world',
+        source: 'loaded',
+        hasStartMarker: true,
+        hasEndMarker: false,
+        roadCount: 1,
+      },
+      {
+        id: 'editor',
+        name: 'Editor World',
+        source: 'editor',
+        hasStartMarker: false,
+        hasEndMarker: true,
+        roadCount: 4,
+      },
+    ]);
+    expect(await mgr.loadWorldEntry(loaded.id)).toMatchObject({
+      id: loaded.id,
+      data: world(1, ['start']),
+    });
+    expect(worldRequests()).toEqual([]);
+  });
+
+  it('a world the manifest only names is fetched at init, as before', async () => {
+    const { Fresh, worldRequests } = await freshStore(BODIES, {
+      worlds: [
+        'small.world',
+        { file: 'city.world', hasStart: true, hasTarget: true },
+        'missing.world',
+      ],
+      cars: [],
+    });
+    const mgr = await Fresh.init();
+
+    expect(worldRequests().sort()).toEqual([
+      '/store/world/missing.world',
+      '/store/world/small.world',
+    ]);
+    // The named world that failed is dropped; the described one is listed.
+    expect(mgr.getAllWorlds().map((w) => w.id)).toEqual([
+      'store:small.world',
+      'store:city.world',
+    ]);
+    expect(mgr.getWorldData('store:small.world')).toEqual(
+      BODIES['/store/world/small.world'],
+    );
+    expect(mgr.getAllWorlds()[0]).toMatchObject({
+      hasStartMarker: true,
+      hasEndMarker: false,
+      roadCount: 2,
+    });
+  });
+
+  it('static loaders answer null before init', async () => {
+    vi.resetModules();
+    const { StoreManager: Fresh } = await import(
+      '../../../ts/store/storeManager.js'
+    );
+    expect(await Fresh.loadWorldData('store:city.world')).toBeNull();
+    expect(await Fresh.loadWorldEntry('store:city.world')).toBeNull();
+    expect(await Fresh.loadActiveWorld()).toBeNull();
+  });
+});

@@ -9,7 +9,8 @@ import { SimulatorPageHost } from '../simulator/views/simulatorPageHost.js';
 import { TrafficSimulator } from '../simulator/traffic/trafficSimulator.js';
 
 void bootPage(async () => {
-  await StoreManager.init();
+  // The manifest, the cars and the body of the selected world.
+  await StoreManager.initWithActiveWorld();
   const host = new SimulatorPageHost();
   const sim = new TrafficSimulator(
     host.gameCanvas,

@@ -17,10 +17,11 @@ import {
 import { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
 import { StoreManager } from '../../store/storeManager.js';
 import { CarLoader } from '../../car/loader/carLoader.js';
+import { downloadCarFiles } from '../../simulation/genetics/storageManager.js';
 import {
-  discardStoredPool,
-  savePoolToStorage,
-} from '../../simulation/genetics/storageManager.js';
+  TrainingSession,
+  resolveInitialTrainingConfig,
+} from '../../simulation/genetics/trainingSession.js';
 import { getWorldStartInfo } from '../../world/startInfo.js';
 import type { StartInfo } from '../../world/startInfo.js';
 import { Target } from '../../world/markings/target.js';
@@ -32,12 +33,29 @@ import { World } from '../../world/world.js';
 import { Light } from '../../world/markings/light.js';
 import { buildRoadBorders } from '../../simulation/spatialGridUtils.js';
 
+/** What a training mode supplies when it starts the session. */
+export interface TrainingModeHooks {
+  evaluateFitness: (car: Car) => number;
+  onCarsCreated: (cars: Car[]) => void;
+}
+
+/**
+ * The pool table and the status dots are refreshed every this many frames
+ * (about 4 times a second): the pool and best car are re-selected every
+ * frame, but the DOM work is rate-limited.
+ */
+export const POOL_VIEW_REFRESH_INTERVAL = 15;
+
 export class TrainingSimulator extends SimulatorShell {
   #strategy!: SimpleTrainingStrategy | WorldTrainingStrategy;
   #keyboardManager: KeyboardManager | null = null;
   world: IWorld | null = null;
   roadBorders: Point[][] | null = null;
-  trainingManager!: TrainingPanelElement;
+  /** The population and the genetic step; created by `startSession()`. */
+  session!: TrainingSession;
+  /** The view of `session`: stats, pool table, parameter inputs. */
+  #panel: TrainingPanelElement;
+  #poolViewCounter = 0;
   // While the init modal is open, the population (often thousands of cars) and
   // the full canvas/minimap/camera/pool-table redraw would otherwise keep
   // running behind it every animation frame, starving the main thread and
@@ -57,12 +75,9 @@ export class TrainingSimulator extends SimulatorShell {
     // Scroll-to-zoom the mini-map (the main viewport already zooms on wheel).
     wireMiniMapWheelZoom(this.miniMapCanvas, () => this.miniMap);
 
-    this.trainingManager = requireElement(
-      'training-panel',
-      TrainingPanelElement,
-    );
+    this.#panel = requireElement('training-panel', TrainingPanelElement);
     this.toolbarPanel.setTrackingCarListener((index) => {
-      const pool = this.trainingManager.bestPool;
+      const pool = this.session.bestPool;
       this.toolbarPanel.setTrackingCarDisplay(
         index,
         pool.length,
@@ -83,10 +98,6 @@ export class TrainingSimulator extends SimulatorShell {
       this.#strategy = new WorldTrainingStrategy(this);
       this.#strategy.init(null);
     }
-
-    this.trainingManager.setNewTrainingListener(() =>
-      this.openInitModal('new'),
-    );
 
     this.#initPauseToggleClicks();
     this.#initKeyboardManager();
@@ -139,19 +150,119 @@ export class TrainingSimulator extends SimulatorShell {
     this.world.trafficManager.releaseAllOverrides();
   }
 
+  /**
+   * Create the session for this page. Called once by the mode strategy, which
+   * knows what fitness means and what a new population needs.
+   */
+  startSession(hooks: TrainingModeHooks): void {
+    const panel = this.#panel;
+
+    // Prefill the car-config form from the stored pool, else the selected
+    // store car(s). The actual pool seeding / brain source is decided
+    // explicitly via the training-init modal, so this only mirrors values
+    // into the inputs.
+    const initial = resolveInitialTrainingConfig(
+      panel.getCarSettings(),
+      StoreManager.getActiveCars(),
+    );
+    if (initial.carConfig) panel.setCarSettings(initial.carConfig);
+    if (initial.poolSize !== null) {
+      panel.setTrainingParams({ poolSize: initial.poolSize });
+    }
+
+    this.session = new TrainingSession({
+      evaluateFitness: hooks.evaluateFitness,
+      onCarsCreated: hooks.onCarsCreated,
+      getStartInfo: () => this.getStartInfo(),
+      settings: panel.getSettings(),
+      carConfig: panel.getCarSettings(),
+    });
+
+    panel.setNextGenerationListener(() => {
+      this.#syncSettingsFromPanel();
+      panel.clearPoolSelection();
+      this.session.nextGeneration();
+    });
+    panel.setNewTrainingListener(() => this.openInitModal('new'));
+    panel.setSaveListener(() => this.#savePool());
+    panel.setDiscardListener(() => {
+      this.session.discardPool();
+      this.#renderPoolNow();
+    });
+    panel.setIdleToggleListener(() => {
+      this.session.idleEnabled = !this.session.idleEnabled;
+      panel.setIdleEnabled(this.session.idleEnabled);
+    });
+    panel.setSettingsChangeListener((settings) =>
+      this.session.setSettings(settings),
+    );
+    // A changed car parameter restarts training.
+    panel.setCarConfigChangeListener(() => this.#newTraining());
+  }
+
+  /** The panel's inputs are the source of the settings: copy them in. */
+  #syncSettingsFromPanel(): void {
+    this.session.setSettings(this.#panel.getSettings());
+    this.session.setCarConfig(this.#panel.getCarSettings());
+  }
+
+  #newTraining(): void {
+    this.#syncSettingsFromPanel();
+    this.#panel.clearPoolSelection();
+    this.session.newTraining();
+  }
+
+  #savePool(): void {
+    this.#syncSettingsFromPanel();
+    const { persistFailed, selected } = this.session.save(
+      this.#panel.selectedPoolIndices,
+    );
+    if (persistFailed) {
+      alert(
+        'Could not save the pool: browser storage is full or unavailable. ' +
+          'Select the cars in the pool table and save again to download them as .car files.',
+      );
+    }
+    // Download .car files only for selected pool cars
+    downloadCarFiles(selected);
+    // Reflect the new storage state immediately (the per-frame refresh is
+    // throttled and is paused while training is paused).
+    this.#renderPoolNow();
+  }
+
+  /** Re-render the pool table and status dots now (bypasses the throttle). */
+  #renderPoolNow(): void {
+    this.#poolViewCounter = 0;
+    this.#panel.renderPool({
+      rows: this.session.poolRows(),
+      storedPool: this.session.storedPool(),
+      poolSize: this.session.settings.poolSize,
+      carConfig: this.session.carConfig,
+    });
+  }
+
+  /** Re-select the pool every frame; refresh its view every 15th. */
+  #updateBestCarAndPool(): void {
+    this.session.updateBestCarAndPool();
+    if (++this.#poolViewCounter >= POOL_VIEW_REFRESH_INTERVAL) {
+      this.#renderPoolNow();
+    }
+  }
+
   openInitModal(context: 'entry' | 'new'): void {
-    const settings = this.trainingManager.getSettings();
+    this.#syncSettingsFromPanel();
+    const settings = this.session.settings;
     const defaults = {
       carCount: settings.carCount,
       poolSize: settings.poolSize,
       mutationRate: settings.mutationRate,
       idleRange: settings.idleRange,
-      carConfig: this.trainingManager.getCarSettings(),
+      carConfig: this.session.carConfig,
     };
 
     if (!this.initModal) {
-      if (context === 'new') this.trainingManager.newTraining();
-      else this.trainingManager.initializeCars();
+      if (context === 'new') this.#newTraining();
+      else this.session.initializeCars();
       return;
     }
 
@@ -166,23 +277,26 @@ export class TrainingSimulator extends SimulatorShell {
       },
       onCancel: () => {
         this.setModalOpen(false);
-        if (context === 'entry') this.trainingManager.initializeCars();
+        if (context === 'entry') {
+          this.#syncSettingsFromPanel();
+          this.session.initializeCars();
+        }
       },
     });
   }
 
   applyInitConfig(result: TrainingInitResult): void {
-    this.trainingManager.setTrainingParams({
+    this.#panel.setTrainingParams({
       carCount: result.carCount,
       poolSize: result.poolSize,
       mutationRate: result.mutationRate,
       idleRange: result.idleRange,
     });
-    this.trainingManager.setCarSettings(result.carConfig);
+    this.#panel.setCarSettings(result.carConfig);
 
     switch (result.brainSource) {
       case 'fresh':
-        discardStoredPool();
+        this.session.discardPool();
         break;
       case 'pool':
         break;
@@ -191,12 +305,12 @@ export class TrainingSimulator extends SimulatorShell {
         const pool = CarLoader.allParamsMatch(active)
           ? active
           : active.slice(0, 1);
-        savePoolToStorage(pool);
+        this.session.storePool(pool);
         break;
       }
     }
 
-    this.trainingManager.newTraining();
+    this.#newTraining();
   }
 
   getStartInfo(): StartInfo {
@@ -205,7 +319,7 @@ export class TrainingSimulator extends SimulatorShell {
 
   updateRoadBorders(): void {
     if (!this.world) return;
-    const bestCar = this.trainingManager.bestCar;
+    const bestCar = this.session.bestCar;
     const target = this.world.markings.find(
       (m): m is Target => m instanceof Target,
     );
@@ -224,10 +338,7 @@ export class TrainingSimulator extends SimulatorShell {
   }
 
   getBestTrackingCar(bestCar: Car): Car {
-    return (
-      this.trainingManager.bestPool[this.toolbarPanel.trackingCarIndex] ??
-      bestCar
-    );
+    return this.session.bestPool[this.toolbarPanel.trackingCarIndex] ?? bestCar;
   }
 
   getTrackTarget(bestCar: Car): Car | null {
@@ -237,9 +348,7 @@ export class TrainingSimulator extends SimulatorShell {
       case 'best':
         return this.getBestTrackingCar(bestCar);
       case 'keys': {
-        const keysCar = this.trainingManager.cars.find(
-          (c) => c.type === 'KEYS',
-        );
+        const keysCar = this.session.cars.find((c) => c.type === 'KEYS');
         return keysCar || bestCar;
       }
     }
@@ -257,27 +366,29 @@ export class TrainingSimulator extends SimulatorShell {
     deadCount: number,
     frozenCount: number,
   ): void {
-    this.trainingManager.updateDistance(distance);
-    this.trainingManager.updateBestCarAndPool();
+    const session = this.session;
+    session.updateDistance(distance);
+    this.#updateBestCarAndPool();
     const trackingIndex = this.toolbarPanel.trackingCarIndex;
-    const trackingCar = this.trainingManager.bestPool[trackingIndex];
+    const trackingCar = session.bestPool[trackingIndex];
     this.toolbarPanel.setTrackingCarDisplay(
       trackingIndex,
-      this.trainingManager.bestPool.length,
+      session.bestPool.length,
       trackingCar?.name,
     );
-    this.trainingManager.updateStatsDisplay(
-      aliveCount,
-      deadCount,
-      frozenCount,
-      this.trainingManager.maxDistancePassed,
-      this.trainingManager.bestCar?.speed ?? 0,
-    );
+    this.#panel.renderStats({
+      iteration: session.iteration,
+      alive: aliveCount,
+      dead: deadCount,
+      frozen: frozenCount,
+      maxDistance: session.maxDistancePassed,
+      bestSpeed: session.bestCar?.speed ?? 0,
+    });
   }
 
   resolveTrackTarget(): { bestCar: Car; trackTarget: Car | null } {
-    const cars = this.trainingManager.cars;
-    const bestCar = this.trainingManager.bestCar || cars[0];
+    const cars = this.session.cars;
+    const bestCar = this.session.bestCar || cars[0];
     const trackTarget = this.getTrackTarget(bestCar);
     return { bestCar, trackTarget };
   }
@@ -288,11 +399,11 @@ export class TrainingSimulator extends SimulatorShell {
   ): void {
     if (!this.layoutToolbar.showCameraView || !this.camera) return;
 
-    const keysCar = this.trainingManager.cars.find((c) => c.type === 'KEYS');
+    const keysCar = this.session.cars.find((c) => c.type === 'KEYS');
     this.camera.render(this.cameraCtx, this.world!, {
       keyCar: keysCar || bestCar,
       bestCar: keysCar ? bestCar : undefined,
-      cars: this.trainingManager.cars,
+      cars: this.session.cars,
       showTrees: this.worldLayers.trees,
       showBuildings: this.worldLayers.buildings,
       ...opts,
@@ -308,6 +419,6 @@ export class TrainingSimulator extends SimulatorShell {
   }
 
   protected override onPausedRender(): void {
-    this.trainingManager.updateBestCarAndPool();
+    this.#updateBestCarAndPool();
   }
 }

@@ -13,7 +13,8 @@ import { PhoneControls } from '../car/controls/phoneControls.js';
 import type { CarControls } from '../car/car.js';
 
 void bootPage(async () => {
-  await StoreManager.init();
+  // The manifest, the cars and the body of the selected world.
+  await StoreManager.initWithActiveWorld();
   const host = new SimulatorPageHost();
   const { gameCanvas, networkCanvas, miniMapCanvas, cameraCanvas } = host;
   const ironManCanvas = requireById('ironManCanvas', HTMLCanvasElement);

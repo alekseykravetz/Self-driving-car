@@ -143,7 +143,7 @@ math/primitives (Point, Segment, Polygon, Envelope)
 1. **No circular imports** — The graph must remain acyclic. If a cycle appears, extract shared types into a new file.
 2. **Import from `.js` files** — TypeScript for `nodenext` needs the `.js` extension in import paths.
 3. **Single entry per page** — All dependencies are reachable via the import graph from one entry point.
-4. **`StoreManager.init()`** is called at the top of each entry module — it fetches bundled assets before the app boots.
+4. **`StoreManager.initWithActiveWorld()`** is called at the top of each app entry module — it fetches the manifest, the bundled cars and the body of the selected world before the app boots. Other bundled worlds are listed from the manifest and fetched when picked (see [Store.md](Store.md)).
 
 ---
 
@@ -270,19 +270,20 @@ Environment generation and interactive editing.
 
 Training environments and genetic algorithm orchestration.
 
-| Module                                     | Responsibility                                                                                                                                                                                                               |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trainingPanel.ts`                         | Custom element: training UI + genetic algorithm orchestration + car generation                                                                                                                                               |
-| `trainingSimulator.ts`                     | Strategy host: shared state + helpers, delegates per-mode behavior to a strategy object                                                                                                                                      |
-| `ts/simulation/genetics/poolManager.ts`    | Pure functions for car creation, brain application, pool sorting                                                                                                                                                             |
-| `ts/simulation/genetics/storageManager.ts` | localStorage persistence: load/save/discard/legacy migration                                                                                                                                                                 |
-| `modes/trafficFactory.ts`                  | Traffic row generation for simple mode                                                                                                                                                                                       |
-| `modes/simpleModeBehavior.ts`              | `SimpleSimState` + pure update functions + `SimpleTrainingStrategy` class                                                                                                                                                    |
-| `modes/worldModeBehavior.ts`               | Pure `updateWorldCars()` function + `WorldTrainingStrategy` class                                                                                                                                                            |
-| `modes/borderCollision.ts`                 | Collision response: push cars back onto road instead of stopping                                                                                                                                                             |
-| `rendering/simulatorCars.ts`               | Pure renderer: walks a `SimulatorCarDrawPlan` (layer order, viewport cull, alpha, pool colours, name labels) and calls `CarRenderer.draw` — no `Car` or pool knowledge                                                       |
-| `simulatorCarDrawPlan.ts`                  | `buildSimulatorCarDrawPlan()` — classifies cars into regular / previous-pool / current-pool / KEYS layers as plain `CarDrawData` and picks the sensor car; plus the `drawSimulatorCars()` wrapper used by the mode behaviors |
-| `ts/ui/organisms/*Template.ts`             | HTML template strings live beside their custom element (no `templates/` folders in domain directories)                                                                                                                       |
+| Module                                      | Responsibility                                                                                                                                                                                                               |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ts/simulation/genetics/trainingSession.ts` | `TrainingSession` — DOM-free owner of the population, best pool, generation counter and the genetic step (`nextGeneration`, `newTraining`, `save`); takes its settings as plain objects                                      |
+| `ts/ui/organisms/trainingPanel.ts`          | `<training-panel>` — the session's view: shows the stats and pool it is given, holds the parameter inputs, reports clicks through `setXListener`                                                                             |
+| `trainingSimulator.ts`                      | Strategy host: creates the `TrainingSession`, wires the panel to it, pushes stats and pool rows into the panel, delegates per-mode behavior to a strategy object                                                             |
+| `ts/simulation/genetics/poolManager.ts`     | Pure functions for car creation, brain application, pool sorting                                                                                                                                                             |
+| `ts/simulation/genetics/storageManager.ts`  | localStorage persistence: load/save/discard/legacy migration                                                                                                                                                                 |
+| `modes/trafficFactory.ts`                   | Traffic row generation for simple mode                                                                                                                                                                                       |
+| `modes/simpleModeBehavior.ts`               | `SimpleSimState` + pure update functions + `SimpleTrainingStrategy` class                                                                                                                                                    |
+| `modes/worldModeBehavior.ts`                | Pure `updateWorldCars()` function + `WorldTrainingStrategy` class                                                                                                                                                            |
+| `modes/borderCollision.ts`                  | Collision response: push cars back onto road instead of stopping                                                                                                                                                             |
+| `rendering/simulatorCars.ts`                | Pure renderer: walks a `SimulatorCarDrawPlan` (layer order, viewport cull, alpha, pool colours, name labels) and calls `CarRenderer.draw` — no `Car` or pool knowledge                                                       |
+| `simulatorCarDrawPlan.ts`                   | `buildSimulatorCarDrawPlan()` — classifies cars into regular / previous-pool / current-pool / KEYS layers as plain `CarDrawData` and picks the sensor car; plus the `drawSimulatorCars()` wrapper used by the mode behaviors |
+| `ts/ui/organisms/*Template.ts`              | HTML template strings live beside their custom element (no `templates/` folders in domain directories)                                                                                                                       |
 
 ### 5b. Shared Simulation Services (`ts/simulation/`)
 
@@ -422,7 +423,7 @@ into three layers under `ts/ui/`:
 
 | Module                                | Tag                             | Responsibility                                                                                 |
 | ------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `trainingPanel.ts`                    | `<training-panel>`              | Training UI + genetic algorithm + car generation                                               |
+| `trainingPanel.ts`                    | `<training-panel>`              | Training view: stats, pool table, parameter and car-config inputs (state is `TrainingSession`) |
 | `trainingPanelTemplate.ts`            | —                               | HTML template for the training panel                                                           |
 | `trainingInitModal.ts`                | `<training-init-modal>`         | Training init modal (params + car config + brain source)                                       |
 | `trainingInitModalTemplate.ts`        | —                               | HTML template for the init modal                                                               |
@@ -437,7 +438,7 @@ into three layers under `ts/ui/`:
 | `worldSetup.ts`                       | `<world-setup>`                 | Composition root: file I/O, border/tracking mode (+ best-pool car picker), camera debug toggle |
 | `worldSetupTemplate.ts`               | —                               | HTML template for the toolbar                                                                  |
 | `assetSelectors.ts`                   | —                               | `ToolbarAssetSelectors` — world/car picker popovers and file I/O binding (reads the store)     |
-| `poolTable.ts`                        | —                               | `PoolTable` — the best-pool table of the training panel (reads the stored pool)                |
+| `poolTable.ts`                        | —                               | `PoolTable` — the best-pool table and status dots of the training panel (given rows + pool)    |
 
 The landing preview's simulation state and frame loop live in the plain
 `ts/landing/previewSimulatorEngine.ts` engine (a page module). The
@@ -463,8 +464,8 @@ A type-only import is erased, so a molecule may name a type from any lower
 layer (`BorderMode` from `ts/simulation/types.ts`). The one molecule that reads
 storage is `collapsibleToolbar.ts` (a toolbar's collapsed flag). A molecule
 that needs more is an organism: move the file. That is why `worldSetup.ts`,
-`assetSelectors.ts` and `poolTable.ts` (they read the store or stored data) are
-organisms and `previewSimulator.ts` (one canvas, no imports) is a molecule.
+`assetSelectors.ts` (they read the store) and `poolTable.ts` (it compares cars
+with `CarLoader`, part of the training panel) are organisms and `previewSimulator.ts` (one canvas, no imports) is a molecule.
 
 #### Custom-element convention
 
@@ -485,9 +486,13 @@ Golden file: `ts/ui/organisms/trafficPanel.ts`. Checked for every element by
   and `connectedCallback` registers it again.
 - Dynamic markup only through `setHtml(el, html`…`)`.
 
-Still open: `configureSelectors({ onWorldSelected, … })`,
-`TrainingPanelElement.configure(...)` and the modals' `open({ onStart,
-onCancel })` take callbacks in an options object.
+Still open: `configureSelectors({ onWorldSelected, … })` and the modals'
+`open({ onStart, onCancel })` take callbacks in an options object.
+
+An organism is a view, not an owner of simulation state: `ts/ui/organisms/` may
+name a type from `ts/simulation/genetics/` but must not load it (a `local/layers`
+restriction). `<training-panel>` is the example — it renders what
+`TrainingSimulator` pushes from its `TrainingSession`.
 
 > All UI components live under `ts/ui/` following Atomic Design. `worldSetup.ts`
 > is an **organism** reused by the simulator, race, Live Traffic Jam, and
@@ -543,7 +548,7 @@ CarPhysics.assessDamage() ── polygon intersection ──▶ damaged?
 handleCollisionWithRoadBorders() ── push back    │
     │                                            │
     ▼                                            ▼
-TrainingManager.updateBestCarAndPool()    car stops (dead)
+TrainingSession.updateBestCarAndPool()    car stops (dead)
     │
     ▼
 fitness = distance traveled along corridor/road
@@ -552,7 +557,7 @@ fitness = distance traveled along corridor/road
 ### Generation Cycle
 
 ```
-1. trainingManager.initializeCars()
+1. session.initializeCars()                                 [trainingSession.ts]
    → createCarsForTraining(count, type, config, startInfo)  [poolManager.ts]
 2. applyPoolToCars(cars, pool, mutationRate)                [poolManager.ts]
    → First K cars: exact copies from pool (elitism)
@@ -765,10 +770,10 @@ were rewritten to allocate nothing per car/ray/segment:
 - **Layout resize skip-on-no-change**: `resizeSimulatorLayout` compares cached viewport
   width, panel width, inner height, and toggle states against the previous call — if nothing
   changed the entire function returns before any DOM reads or writes.
-- **Dirty-checked stats display**: `updateStatsDisplay` skips `.textContent` writes when the
+- **Dirty-checked stats display**: `TrainingPanelElement.renderStats` skips `.textContent` writes when the
   value hasn't changed since the last render frame, avoiding unnecessary repaints.
-- **Cached localStorage reads**: `#updateStatusDots` reads `localStorage` once and caches
-  the result in memory; the cache is invalidated only on `save()` / `discard()`.
+- **Cached localStorage reads**: `TrainingSession.storedPool()` reads `localStorage` once and
+  keeps the result; it re-reads only after the session changed the stored pool.
 - **Batched alpha + per-car transform**: regular cars set `globalAlpha` once for
   the whole batch and draw their sprite via a manual transform inverse instead of
   paying a `save`/`restore` pair each — removing ~2 context-state ops per car.

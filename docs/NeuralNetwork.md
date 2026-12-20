@@ -453,7 +453,7 @@ This combines **exploitation** (crossover from proven parents) with **exploratio
 
 ## Training Manager Integration
 
-The `<training-panel>` element orchestrates the evolutionary process using `poolManager.ts` functions:
+`TrainingSession` (`ts/simulation/genetics/trainingSession.ts`) runs the evolutionary process using `poolManager.ts` functions; `<training-panel>` only displays it:
 
 ### Population Generation (`createCarsForTraining`)
 

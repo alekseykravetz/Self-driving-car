@@ -265,6 +265,118 @@ describe('ToolbarAssetSelectors', () => {
     });
   });
 
+  describe('selecting a world fetches its body first', () => {
+    const rows = [
+      { id: 'store:a.world', name: 'a.world', source: 'store' as const },
+      { id: 'store:b.world', name: 'b.world', source: 'store' as const },
+    ].map((w) => ({ ...w, hasStartMarker: false, hasEndMarker: false }));
+    const entryOf = (id: string): UnifiedWorldEntry => ({
+      ...rows.find((w) => w.id === id)!,
+      data: { graph: { points: [], segments: [] }, id },
+    });
+
+    let activeId: string;
+    let onWorldSelected: ReturnType<
+      typeof vi.fn<(entry: UnifiedWorldEntry | null) => void>
+    >;
+    /** Resolvers of the bodies being "fetched", by world id. */
+    let pending: Map<string, (entry: UnifiedWorldEntry | null) => void>;
+
+    const pick = (id: string): void => {
+      const radio = host.querySelector<HTMLInputElement>(
+        `input[name="wt-world"][value="${id}"]`,
+      )!;
+      radio.checked = true;
+      radio.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    /** Let the awaiting selection continue. */
+    const settle = async (): Promise<void> => {
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+
+    beforeEach(() => {
+      activeId = 'store:a.world';
+      pending = new Map();
+      onWorldSelected = vi.fn<(entry: UnifiedWorldEntry | null) => void>();
+      instance.setActiveWorldId.mockImplementation((id: string) => {
+        activeId = id;
+      });
+      vi.spyOn(StoreManager, 'getAllWorlds').mockReturnValue(rows);
+      vi.spyOn(StoreManager, 'getActiveWorldId').mockImplementation(
+        () => activeId,
+      );
+      vi.spyOn(StoreManager, 'loadWorldEntry').mockImplementation(
+        (id: string) =>
+          new Promise<UnifiedWorldEntry | null>((resolve) => {
+            pending.set(id, resolve);
+          }),
+      );
+      vi.stubGlobal('alert', vi.fn());
+      selectors.configureSelectors({ onWorldSelected });
+    });
+
+    it('tells the page only once the body has arrived', async () => {
+      pick('store:b.world');
+
+      expect(activeId).toBe('store:b.world');
+      expect(StoreManager.loadWorldEntry).toHaveBeenCalledWith('store:b.world');
+      await settle();
+      expect(onWorldSelected).not.toHaveBeenCalled();
+
+      pending.get('store:b.world')!(entryOf('store:b.world'));
+      await settle();
+
+      expect(onWorldSelected).toHaveBeenCalledTimes(1);
+      expect(onWorldSelected).toHaveBeenCalledWith(entryOf('store:b.world'));
+      expect(alert).not.toHaveBeenCalled();
+    });
+
+    it('a world that cannot be loaded keeps the previous selection', async () => {
+      pick('store:b.world');
+      pending.get('store:b.world')!(null);
+      await settle();
+
+      expect(onWorldSelected).not.toHaveBeenCalled();
+      expect(activeId).toBe('store:a.world');
+      expect(alert).toHaveBeenCalledWith('"b.world" could not be loaded.');
+      // The list is re-rendered, so the radio shows the restored selection.
+      const checked = host.querySelector<HTMLInputElement>(
+        'input[name="wt-world"]:checked',
+      );
+      expect(checked?.value).toBe('store:a.world');
+    });
+
+    it('a later pick wins over a slower earlier one', async () => {
+      activeId = '';
+      pick('store:a.world');
+      pick('store:b.world');
+
+      // The second body arrives first, then the first.
+      pending.get('store:b.world')!(entryOf('store:b.world'));
+      await settle();
+      pending.get('store:a.world')!(entryOf('store:a.world'));
+      await settle();
+
+      expect(activeId).toBe('store:b.world');
+      expect(onWorldSelected).toHaveBeenCalledTimes(1);
+      expect(onWorldSelected).toHaveBeenCalledWith(entryOf('store:b.world'));
+    });
+
+    it('a slow failure does not undo a later successful pick', async () => {
+      pick('store:b.world');
+      pick('store:a.world');
+      pending.get('store:a.world')!(entryOf('store:a.world'));
+      await settle();
+      pending.get('store:b.world')!(null);
+      await settle();
+
+      expect(activeId).toBe('store:a.world');
+      expect(alert).not.toHaveBeenCalled();
+      expect(onWorldSelected).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('getSelectedCars', () => {
     it('returns active cars from StoreManager', () => {
       const mockCars: CarInfo[] = [SAMPLE_CAR_DATA];

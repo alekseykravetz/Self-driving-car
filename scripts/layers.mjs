@@ -60,7 +60,8 @@ export const ALLOWED_UPWARD = new Set([]);
 
 /**
  * Extra same-layer or downward imports that are forbidden by design.
- * `from` and `to` are tested against `ts/`-relative paths.
+ * `from` and `to` are tested against `ts/`-relative paths. A `valueOnly`
+ * restriction lets a type-only import through (it is erased).
  */
 export const RESTRICTIONS = [
   {
@@ -72,6 +73,13 @@ export const RESTRICTIONS = [
     from: /^simulator\/training\/rendering\/simulatorCars\.ts$/,
     to: /^car\/car\.ts$/,
     why: 'simulatorCars.ts is the pure renderer: it walks a SimulatorCarDrawPlan and must not import Car.',
+  },
+  {
+    // Atoms and molecules are already kept out by the tier rule below.
+    from: /^ui\/organisms\//,
+    to: /^simulation\/genetics\//,
+    valueOnly: true,
+    why: 'A UI element is a view and must not load the training logic (pool, pool storage, TrainingSession). Take plain data in, report through setXListener, and let the simulator drive the session. A type-only import is fine.',
   },
 ];
 
@@ -144,6 +152,7 @@ function uiTierViolation(fromRel, toRel, typeOnly) {
  */
 export function importViolation(fromRel, toRel, typeOnly = false) {
   for (const r of RESTRICTIONS) {
+    if (r.valueOnly && typeOnly) continue;
     if (r.from.test(fromRel) && r.to.test(toRel)) return r.why;
   }
   const from = layerOf(fromRel);

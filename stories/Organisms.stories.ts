@@ -13,7 +13,6 @@ import type { TrainingInitModalElement } from '../ts/ui/organisms/trainingInitMo
 import type { HumanTrainingConfigModalElement } from '../ts/ui/organisms/humanTrainingConfigModal.js';
 import type { PreviewSimulatorElement } from '../ts/ui/molecules/previewSimulator.js';
 import { PreviewSimulatorEngine } from '../ts/landing/previewSimulatorEngine.js';
-import type { TrainingPanelElement } from '../ts/ui/organisms/trainingPanel.js';
 import { DEFAULT_CAR_CONFIG } from '../ts/car/config.js';
 
 /**
@@ -70,19 +69,9 @@ function make(tag: string): HTMLElement {
 export const TrainingPanel: StoryObj = {
   name: 'Training Panel',
   render: () => {
+    // The panel wires itself on connect; with no simulator attached its
+    // buttons report to no-op listeners.
     const el = make('training-panel');
-    el.id = 'trainingManagerPanel';
-    // configure() wires up the event listeners (collapse toggles, idle row) and
-    // populates the car-config summary. connectedCallback only sets innerHTML,
-    // so without configure() the Car Config / idle sections are inert. The
-    // callbacks are stubs — no simulator drives the panel in Storybook.
-    requestAnimationFrame(() =>
-      (el as TrainingPanelElement).configure({
-        evaluateFitness: () => 0,
-        getStartInfo: () => ({ x: 0, y: 0, angle: 0 }),
-        onCarsCreated: () => {},
-      }),
-    );
     return stage(el, {
       sidebar: true,
       note: 'The genetic-training side panel: storage controls, generation stats, population/mutation/pool settings and the full car-config editor (click the <strong>Car Config</strong> header to expand). Live metrics are driven by the simulator at runtime.',

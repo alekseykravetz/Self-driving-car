@@ -233,6 +233,7 @@ Self-driving-car/
 │   │   ├── spatialGridUtils.ts # Spatial-grid helpers for collision queries
 │   │   ├── trafficControlUtils.ts # Traffic-light grid build/query helpers for AI perception
 │   │   └── genetics/
+│   │       ├── trainingSession.ts # TrainingSession: population, best pool, generations (DOM-free)
 │   │       ├── poolManager.ts   # Car creation & pool/brain application
 │   │       └── storageManager.ts # localStorage persistence & .car file download
 │   │
@@ -252,7 +253,7 @@ Self-driving-car/
 │   │   │   └── layoutManager.ts   # Canvas resize/layout logic
 │   │   ├── training/
 │   │   │   ├── trainingSimulator.ts # Unified training environment (world + simple modes)
-│   │   │   ├── trainingPanel.ts     # Custom element <training-panel>: training UI + genetic algorithm
+│   │   │   ├── trainingPanel.ts     # Custom element <training-panel>: the view of a TrainingSession
 │   │   │   ├── trainingInitModal.ts # Custom element <training-init-modal>: brain-source picker
 │   │   │   ├── modes/
 │   │   │   │   ├── simpleModeBehavior.ts # Simple-mode traffic & car update loops
@@ -270,7 +271,7 @@ Self-driving-car/
 │   │
 │   ├── store/                  # Bundled store assets (worlds + cars)
 │   │   ├── entry.ts            # Store page entry point
-│   │   ├── storeManager.ts     # Singleton: fetches manifest + assets, active selection
+│   │   ├── storeManager.ts     # Singleton: manifest + cars, world bodies on demand, active selection
 │   │   ├── storePanel.ts       # Custom element <store-panel>: landing-page browser
 │   │   ├── types.ts            # Store type definitions
 │   │   └── templates/          # HTML template for the store panel
@@ -324,7 +325,7 @@ Self-driving-car/
 │   └── world/                  # World textures and sprites
 │
 ├── store/                      # Bundled asset packages
-│   ├── manifest.json           # Asset manifest (id → name/description)
+│   ├── manifest.json           # Asset manifest: files + each world's size, roads, start/target flags
 │   ├── world/                  # Pre-built world files (*.world)
 │   └── car/                    # Pre-trained car brains (*.car)
 │

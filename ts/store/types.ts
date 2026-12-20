@@ -1,13 +1,9 @@
 import type { CarInfo } from '../car/car.js';
 
-export interface StoreManifest {
-  worlds: string[];
-  cars: string[];
-}
-
+/** A bundled world. `data` is `null` until its body has been fetched. */
 export interface StoreWorldEntry {
   filename: string;
-  data: object;
+  data: object | null;
   hasStartMarker: boolean;
   hasEndMarker: boolean;
 }
@@ -42,17 +38,28 @@ export interface LoadedCarEntry {
   data: CarInfo;
 }
 
-/** A world entry from any source, ready for the selector list. */
-export interface UnifiedWorldEntry {
+/**
+ * A world from any source as a selector row: everything but the body. A
+ * bundled world is listed from the manifest before its file is fetched.
+ */
+export interface WorldListEntry {
   /** Full asset id: `store:<file>` | `loaded:<id>` | `editor`. */
   id: string;
   name: string;
   source: AssetSource;
   /** False when a just-loaded file did not fit in browser storage. */
   persisted?: boolean;
-  data: object;
   hasStartMarker: boolean;
   hasEndMarker: boolean;
+  /** Number of road segments; absent or `null` when not known without the body. */
+  roadCount?: number | null;
+  /** File size in bytes, when the manifest gives it. */
+  bytes?: number | null;
+}
+
+/** A world with its body, as handed to `onWorldSelected`. */
+export interface UnifiedWorldEntry extends WorldListEntry {
+  data: object;
 }
 
 /** A car entry from any source, ready for the selector list. */

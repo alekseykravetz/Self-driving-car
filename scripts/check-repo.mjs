@@ -16,6 +16,8 @@
  *            `#id` selectors in atom / molecule stylesheets are frozen at
  *            today's list (the baseline)
  *   docs     backticked repo paths in AGENTS.md / README.md / docs/ exist
+ *   store    store/manifest.json describes the bundled world and car files
+ *            as they are (pages list a world from it without fetching it)
  *
  * Baseline (scripts/check-repo.baseline.json) is a ratchet: a finding listed
  * there is tolerated, a new one fails, and a listed one that has been fixed
@@ -26,6 +28,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ALLOWED_UPWARD, layerOf } from './layers.mjs';
+import { storeManifestProblems } from './store-manifest.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_FILE = join(ROOT, 'scripts', 'check-repo.baseline.json');
@@ -312,12 +315,25 @@ function checkDocs() {
   return docs.length;
 }
 
+// ─────────────────────────────────── store ─────────────────────────────────
+
+/**
+ * Pages list a bundled world from store/manifest.json and fetch its body
+ * only when it is used, so the manifest must describe the files as they are.
+ */
+function checkStore() {
+  for (const problem of storeManifestProblems(ROOT)) {
+    fail('store', `${problem} — run: npm run store:manifest`);
+  }
+}
+
 // ─────────────────────────────────── run ───────────────────────────────────
 
 const tsCount = checkTsGraph();
 checkPages();
 const cssCount = checkCss();
 const docCount = checkDocs();
+checkStore();
 
 for (const list of Object.values(debt)) list.sort();
 

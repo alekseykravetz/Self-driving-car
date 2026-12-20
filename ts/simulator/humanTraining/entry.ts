@@ -9,7 +9,8 @@ import { SimulatorPageHost } from '../views/simulatorPageHost.js';
 import { HumanBackpropSimulator } from './humanBackpropSimulator.js';
 
 void bootPage(async () => {
-  await StoreManager.init();
+  // The manifest, the cars and the body of the selected world.
+  await StoreManager.initWithActiveWorld();
   const host = new SimulatorPageHost();
   const sim = new HumanBackpropSimulator(
     host.gameCanvas,

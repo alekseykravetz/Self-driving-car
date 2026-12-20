@@ -70,6 +70,41 @@ describe('layer model (scripts/layers.mjs)', () => {
   });
 });
 
+describe('views do not load the training logic', () => {
+  const panel = 'ui/organisms/trainingPanel.ts';
+  const logic = [
+    'simulation/genetics/trainingSession.ts',
+    'simulation/genetics/poolManager.ts',
+    'simulation/genetics/storageManager.ts',
+  ];
+
+  it('an organism must not value-import simulation/genetics', () => {
+    for (const to of logic) {
+      expect(importViolation(panel, to), to).toMatch(/is a view/);
+      expect(importViolation('ui/organisms/poolTable.ts', to), to).toMatch(
+        /is a view/,
+      );
+    }
+  });
+
+  it('an organism may name a type from it', () => {
+    for (const to of logic) {
+      expect(importViolation(panel, to, true), to).toBeNull();
+    }
+  });
+
+  it('other services stay importable, and pages drive the session', () => {
+    expect(importViolation(panel, 'simulation/types.ts')).toBeNull();
+    expect(importViolation(panel, 'store/storeManager.ts')).toBeNull();
+    expect(
+      importViolation(
+        'simulator/training/trainingSimulator.ts',
+        'simulation/genetics/trainingSession.ts',
+      ),
+    ).toBeNull();
+  });
+});
+
 describe('UI tiers', () => {
   const atom = 'ui/atoms/html.ts';
   const molecule = 'ui/molecules/carConfigForm.ts';
@@ -147,7 +182,9 @@ describe('UI tiers', () => {
     for (const to of [
       'store/storeManager.ts',
       'storage/localStore.ts',
-      'simulation/genetics/poolManager.ts',
+      // A services module an organism may load. The training logic under
+      // simulation/genetics is the one exception — see the suite above.
+      'simulation/spatialGridUtils.ts',
       'ui/molecules/carConfigForm.ts',
       'ui/organisms/poolTable.ts',
       'viewport/viewport.ts',

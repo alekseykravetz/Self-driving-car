@@ -136,7 +136,7 @@ export class ToolbarAssetSelectors {
       .querySelectorAll<HTMLInputElement>('input[name="wt-world"]')
       .forEach((radio) => {
         radio.addEventListener('change', () => {
-          if (radio.checked) this.#selectWorld(radio.value);
+          if (radio.checked) void this.#selectWorld(radio.value);
         });
       });
   }
@@ -179,10 +179,30 @@ export class ToolbarAssetSelectors {
       });
   }
 
-  #selectWorld(id: string): void {
-    StoreManager.getInstance()?.setActiveWorldId(id);
-    const entry = StoreManager.getAllWorlds().find((w) => w.id === id) ?? null;
+  /**
+   * Select a world. A bundled world's body is fetched on first use, so the
+   * page is told (`onWorldSelected`) once the body is there. If it cannot be
+   * loaded the previous selection is restored and the user is told.
+   */
+  async #selectWorld(id: string): Promise<void> {
+    const mgr = StoreManager.getInstance();
+    const previousId = StoreManager.getActiveWorldId();
+    mgr?.setActiveWorldId(id);
     this.#updateSelectedDisplay();
+
+    const entry = await StoreManager.loadWorldEntry(id);
+    // A later pick made while this one was loading wins.
+    if (StoreManager.getActiveWorldId() !== id) return;
+
+    if (!entry) {
+      const name =
+        StoreManager.getAllWorlds().find((w) => w.id === id)?.name ?? id;
+      if (previousId && previousId !== id) mgr?.setActiveWorldId(previousId);
+      this.refreshWorldList();
+      this.#updateSelectedDisplay();
+      alert(`"${name}" could not be loaded.`);
+      return;
+    }
     if (this.#onWorldSelected) this.#onWorldSelected(entry);
   }
 
@@ -262,7 +282,7 @@ export class ToolbarAssetSelectors {
           this.refreshWorldList();
           if (entry?.persisted === false) alert(sessionOnlyMessage(file.name));
           if (entry && this.#selectOnWorldFileLoad) {
-            this.#selectWorld(entry.id);
+            void this.#selectWorld(entry.id);
           }
         }
         input.value = '';

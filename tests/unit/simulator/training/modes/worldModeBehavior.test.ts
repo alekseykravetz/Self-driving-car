@@ -480,7 +480,7 @@ describe('WorldTrainingStrategy.update', () => {
     const world = { update: vi.fn() };
     const parent = {
       world,
-      trainingManager: { cars: [], bestCar: null },
+      session: { cars: [], bestCar: null },
     } as unknown as TrainingSimulator;
     const strategy = new WorldTrainingStrategy(parent);
 
@@ -495,7 +495,7 @@ describe('WorldTrainingStrategy.update', () => {
   it('does not throw before a world is loaded', () => {
     const parent = {
       world: null,
-      trainingManager: { cars: [], bestCar: null },
+      session: { cars: [], bestCar: null },
     } as unknown as TrainingSimulator;
 
     expect(() => new WorldTrainingStrategy(parent).update()).not.toThrow();
