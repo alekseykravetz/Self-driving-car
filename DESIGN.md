@@ -117,8 +117,8 @@ A custom line-icon set (`<app-icon>`, rendered from an inline SVG registry) prov
 
 ### Font Families
 
-- **UI & Display**: Space Grotesk, sans-serif — all UI chrome, buttons, panels, headings, body text (loaded from Google Fonts CDN)
-- **Monospace Data**: JetBrains Mono, monospace — elapsed time, FPS, stat values, car name labels (loaded from Google Fonts CDN)
+- **UI & Display**: Space Grotesk, sans-serif — all UI chrome, buttons, panels, headings, body text (self-hosted, `assets/fonts/`)
+- **Monospace Data**: JetBrains Mono, monospace — elapsed time, FPS, stat values, car name labels (self-hosted, `assets/fonts/`)
 - **Canvas Text**: Space Grotesk — in-world labels (STOP, YIELD, P markings)
 
 ### Principles

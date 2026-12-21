@@ -6,9 +6,12 @@ import { describe, expect, it } from 'vitest';
 import {
   CSS_LAYERS,
   ENTRY,
+  fontFaceProblems,
   LAYER_ORDER,
   layerOfStylesheet,
+  pageFontProblems,
   pageStylesheetProblems,
+  PRELOADED_FONT,
   splitSelectorList,
   stylesheetLayerProblems,
   topLevelItems,
@@ -281,5 +284,141 @@ describe('stylesheet links of a page', () => {
     expect(problems[0]).toMatch(
       /^html\/a\.html: must link \/styles\/index\.css/,
     );
+  });
+});
+
+describe('fonts of a page', () => {
+  const PRELOAD = `<link rel="preload" href="/${PRELOADED_FONT}" as="font" type="font/woff2" crossorigin />`;
+  const page = (...tags: string[]): string => `<head>${tags.join('\n')}</head>`;
+
+  it('accepts a page that preloads the UI font and loads nothing remote', () => {
+    expect(
+      pageFontProblems(
+        'html/a.html',
+        page(
+          '<link rel="icon" href="/assets/favicon.svg" />',
+          PRELOAD,
+          '<link rel="stylesheet" href="/styles/index.css" />',
+          // A canonical URL is not a load.
+          '<link rel="canonical" href="https://example.org/" />',
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a web-font stylesheet',
+      '<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk" rel="stylesheet" />',
+    ],
+    [
+      'a preconnect',
+      '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
+    ],
+    [
+      'a protocol-relative stylesheet',
+      '<link rel="stylesheet" href="//cdn.example.org/a.css" />',
+    ],
+  ])('refuses %s from another origin', (_name, tag) => {
+    const problems = pageFontProblems('html/a.html', page(PRELOAD, tag));
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/loads from another origin/);
+  });
+
+  it('refuses a page without the preload, or with two', () => {
+    expect(pageFontProblems('html/a.html', page()).join('\n')).toMatch(
+      /must preload \/assets\/fonts\/space-grotesk-latin\.woff2 exactly once \(found 0\)/,
+    );
+    expect(
+      pageFontProblems('html/a.html', page(PRELOAD, PRELOAD)).join('\n'),
+    ).toMatch(/exactly once \(found 2\)/);
+  });
+
+  it('refuses a preload the browser would fetch twice', () => {
+    const noCors = PRELOAD.replace(' crossorigin', '');
+    expect(pageFontProblems('html/a.html', page(noCors)).join('\n')).toMatch(
+      /needs as="font", type="font\/woff2" and crossorigin/,
+    );
+    const noType = PRELOAD.replace(' type="font/woff2"', '');
+    expect(pageFontProblems('html/a.html', page(noType))).toHaveLength(1);
+  });
+});
+
+describe('@font-face rules', () => {
+  const FILES = [PRELOADED_FONT, 'assets/fonts/mono-latin.woff2'];
+  const face = (family: string, file: string, extra = ''): string =>
+    `@font-face { font-family: '${family}'; font-weight: 400; font-display: swap; src: url('../assets/fonts/${file}') format('woff2'); ${extra} }`;
+  const tokens = (...rules: string[]): Record<string, string> => ({
+    'styles/tokens.css': rules.join('\n') + '\n:root { --a: 1; }',
+  });
+  const GOOD = [
+    face('UI', 'space-grotesk-latin.woff2'),
+    face('Mono', 'mono-latin.woff2'),
+    // Two weights may share one variable file.
+    face('Mono', 'mono-latin.woff2').replace('400', '700'),
+  ];
+
+  it('accepts rules that use every local file', () => {
+    expect(fontFaceProblems(tokens(...GOOD), FILES)).toEqual([]);
+  });
+
+  it('refuses a rule whose file does not exist', () => {
+    expect(
+      fontFaceProblems(tokens(...GOOD, face('X', 'gone.woff2')), FILES),
+    ).toEqual([
+      "styles/tokens.css: the @font-face for 'X' points at assets/fonts/gone.woff2, which does not exist.",
+    ]);
+  });
+
+  it('refuses a font file no rule uses, and a missing preloaded font', () => {
+    expect(fontFaceProblems(tokens(GOOD[0]), FILES)).toEqual([
+      'assets/fonts/mono-latin.woff2: no @font-face rule uses this file.',
+    ]);
+    expect(
+      fontFaceProblems(tokens(GOOD[1]), ['assets/fonts/mono-latin.woff2']),
+    ).toEqual([`${PRELOADED_FONT}: the font every page preloads is missing.`]);
+  });
+
+  it.each([
+    ['a remote url', "url('https://fonts.gstatic.com/s/x.woff2')"],
+    ['an absolute path', "url('/assets/fonts/mono-latin.woff2')"],
+  ])('refuses %s', (_name, url) => {
+    const rule = `@font-face { font-family: 'Mono'; font-display: swap; src: ${url} format('woff2'); }`;
+    const problems = fontFaceProblems(tokens(GOOD[0], rule), [PRELOADED_FONT]);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/must use a relative url into assets\/fonts\//);
+  });
+
+  it('refuses a rule without font-display: swap, or outside tokens.css', () => {
+    const blocking = face('Mono', 'mono-latin.woff2').replace(
+      'font-display: swap; ',
+      '',
+    );
+    expect(fontFaceProblems(tokens(GOOD[0], blocking), FILES)).toEqual([
+      "styles/tokens.css: the @font-face for 'Mono' needs font-display: swap (text must show before the font arrives).",
+    ]);
+    expect(
+      fontFaceProblems(
+        {
+          ...tokens(GOOD[0]),
+          'styles/atoms/_a.css': face('Mono', 'mono-latin.woff2').replace(
+            '../assets',
+            '../../assets',
+          ),
+        },
+        FILES,
+      ),
+    ).toEqual([
+      'styles/atoms/_a.css: @font-face rules belong in styles/tokens.css.',
+    ]);
+  });
+
+  it('ignores a rule that is commented out', () => {
+    expect(
+      fontFaceProblems(
+        tokens(...GOOD, `/* ${face('X', 'gone.woff2')} */`),
+        FILES,
+      ),
+    ).toEqual([]);
   });
 });

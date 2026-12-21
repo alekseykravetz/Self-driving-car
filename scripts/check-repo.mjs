@@ -33,6 +33,9 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  FONT_DIR,
+  fontFaceProblems,
+  pageFontProblems,
   pageStylesheetProblems,
   splitSelectorList,
   stylesheetLayerProblems,
@@ -181,9 +184,7 @@ function checkPages() {
     if (!firstTag || !/^<meta\s+charset=/i.test(firstTag[0])) {
       fail('pages', `${page}: <meta charset> must be the first tag in <head>.`);
     }
-    if (!/fonts\.googleapis\.com\/css2\?[^"']*Space\+Grotesk/.test(html)) {
-      fail('pages', `${page}: the Google Fonts <link> is missing.`);
-    }
+    for (const problem of pageFontProblems(page, html)) fail('pages', problem);
 
     const scripts = [...html.matchAll(/<script\b([^>]*)>/gi)].map((m) => m[1]);
     const modules = scripts.filter((attrs) => /type="module"/.test(attrs));
@@ -237,6 +238,9 @@ function checkCss() {
 
   const sources = Object.fromEntries(files.map((file) => [file, read(file)]));
   for (const problem of stylesheetLayerProblems(sources)) fail('css', problem);
+  for (const problem of fontFaceProblems(sources, walk(FONT_DIR, '.woff2'))) {
+    fail('css', problem);
+  }
 
   for (const file of files) {
     const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '');

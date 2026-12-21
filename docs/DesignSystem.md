@@ -198,9 +198,10 @@ Weights: `--weight-normal` (400), `--weight-medium` (500),
 `--weight-semibold` (600), `--weight-bold` (700), `--weight-extrabold` (800,
 maps to the font's maximum weight, 700 for Space Grotesk).
 
-All three font families are loaded from Google Fonts CDN via a `<link>` in each
-HTML page. This ensures identical rendering across macOS, Linux, and CI — without
-the CDN link, pages fall back to system fonts which differ per platform.
+Both web fonts are self-hosted: the `woff2` files are in `assets/fonts/` and
+the `@font-face` rules are at the top of `styles/tokens.css`. No page loads
+anything from another origin, so rendering is identical on macOS, Linux and CI
+and does not depend on a CDN being reachable. See "Self-hosted fonts" below.
 
 Letter-spacing: `--tracking-wide` (0.5px), `--tracking-wider` (1px),
 `--tracking-widest` (0.05em).
@@ -528,6 +529,11 @@ active, checked, hidden and disabled states and with every class named in the
 CSS switched on. The harness was a one-off and is not in the repo; the visual
 suite (`npm run test:visual`) is the standing check.
 
-### Google Fonts CDN required for font rendering
+### Self-hosted fonts
 
-all six HTML pages must include a `<link>` to `fonts.googleapis.com` loading Space Grotesk (weights 300–700) and JetBrains Mono (weights 400, 700). Without this link, pages fall back to system fonts (Arial/Courier New) which render differently on macOS vs Linux, breaking cross-platform visual tests. When adding a new HTML page, copy the `<link>` from any existing simulator page.
+Space Grotesk (weights 300–700) and JetBrains Mono (weights 400 and 700) are served from `assets/fonts/`: one variable `woff2` per family and subset (`latin`, `latin-ext`), 84 KB in all. `assets/fonts/README.md` lists the files, their licence (SIL OFL 1.1) and how to update them.
+
+- **Rules.** The `@font-face` rules are at the top of `styles/tokens.css`, with `font-display: swap` and the `unicode-range` of each subset, so a browser fetches `latin-ext` only when a page uses such a character. Space Grotesk is declared as the range `300 700`. JetBrains Mono is declared as two fixed weights (400, 700) on the same file, because that is what the pages loaded before: a 500 still resolves to 400 and a 600 to 700.
+- **Preload.** Every page has `<link rel="preload" href="/assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />`. Without it the font is found only after `index.css` and `tokens.css` have arrived. `crossorigin` is required even on the same origin, or the browser fetches the file twice. When adding a page, copy the tag from any existing page.
+- **Not covered.** Characters outside `latin` and `latin-ext` (Cyrillic, Greek, Vietnamese — and Hebrew, which neither family has) fall back to the system font.
+- **Checks.** `npm run check:repo` refuses a page that loads a stylesheet or font from another origin or lacks the preload, a `@font-face` outside `tokens.css`, a rule whose file is missing, and a font file no rule uses (`tests/unit/scripts/cssLayers.test.ts`). `tests/e2e/fonts.spec.ts` opens every page and asserts that no request leaves the origin, that the UI font is fetched once as a `woff2`, and that the face loads.

@@ -20,7 +20,7 @@ export function readTokens(sheets: Iterable<CSSStyleSheet>): Token[] {
     try {
       rules = sheet.cssRules;
     } catch {
-      return; // a cross-origin sheet (the web font) cannot be read
+      return; // a cross-origin sheet cannot be read
     }
     for (let i = 0; i < rules.length; i++) {
       const rule = rules[i];

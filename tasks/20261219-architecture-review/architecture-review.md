@@ -970,6 +970,15 @@ Each item is independently shippable and written to be handed to the planner. Or
 - **Deviations.** (1) Six duplicates stay frozen: `#gameCanvas`, `#cameraCanvas`, `#networkCanvas`, `#miniMapCanvas` are defined by two or three templates that are never loaded together, and `*` / `body` by `_base.css` and the world-editor template's `base` block. (2) `tests/visual/playwright.config.ts` now honours `PW_CHANNEL`, like the browser tests. (3) The pages need a browser with `@layer` (Chrome 99, Firefox 97, Safari 15.4 — early 2022); an older one shows them unstyled.
 - **Open.** 14 `#id` selectors remain in molecules (`_asset-picker.css`, `_controls-group.css`) and one in `_base.css`. The specificity escalations that layers make unnecessary (for example `#trainingManagerPanel .num-input-row-sm input`) were kept as they are: removing them is a separate, visual change.
 
+**Status (2026-12-21, tenth batch):** item 38 is applied on branch `architecture-longterm-4` (uncommitted), in the reduced scope the owner chose. No roadmap item is open.
+
+- **`removeComments`.** Already on in `tsconfig.json` since the first enforcement batch; nothing to do.
+- **Versioned `js/<build-id>/` deploys: not done, by decision.** How the host caches files was never measured (B5: "Host caching behaviour not checked"), so the benefit is unproven. `scripts/publish-site.sh` is unchanged; it already compiles fresh into the stage (B2).
+- **Self-hosted fonts.** Four variable `woff2` files (Space Grotesk and JetBrains Mono, `latin` and `latin-ext`, 84 KB in all) are in `assets/fonts/`, with a README naming source, versions and licence (SIL OFL 1.1). The `@font-face` rules are at the top of `styles/tokens.css` with the subsets' `unicode-range` and `font-display: swap`. Every page drops the Google Fonts stylesheet (and the gallery its two preconnects) and preloads the UI font instead.
+- **Checks.** `check:repo` replaces "the Google Fonts link is present" with: no `<link>` that loads from another origin, exactly one correct preload, `@font-face` only in `tokens.css`, every rule's file exists, every font file is used (`pageFontProblems`, `fontFaceProblems` in `scripts/css-layers.mjs`; 13 new cases in `tests/unit/scripts/cssLayers.test.ts`). New `tests/e2e/fonts.spec.ts` is the finding's "network panel" verification: on all seven pages no request leaves the origin, the UI font is fetched once as `font/woff2`, and the face loads.
+- **Behaviour.** No page contacts `fonts.googleapis.com` or `fonts.gstatic.com`. Cyrillic, Greek and Vietnamese text (subsets Google served on demand) now falls back to the system font; Latin text renders from the same font data as before. Weights resolve as before (JetBrains Mono keeps two fixed faces, 400 and 700).
+- **Open.** The font files carry their copyright notice and the licence URL in their metadata; the full OFL text is not in the repo. The site still cannot be hosted under a sub-path (absolute `/js/`, `/styles/`, `/assets/` URLs), and `modulepreload` lists were not generated (B5 marks both as optional).
+
 ---
 
 ## 10. Scope and confidence
