@@ -716,3 +716,25 @@ app-icon:hover .app-icon-svg {
     transition: none !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   Icon chip: the rounded tile behind the icon of a landing card and of
+   the store panel's title (each adds its own hover glow).
+   ═══════════════════════════════════════════════════════════════════ */
+.card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.5rem;
+  flex-shrink: 0;
+  color: var(--color-accent-green);
+  background: var(--color-accent-green-bg);
+  border: 1px solid var(--color-accent-green-border);
+  border-radius: var(--radius-xl);
+  box-shadow: inset 0 0 18px var(--color-glow-green-inset);
+  transition:
+    transform var(--transition-normal),
+    box-shadow var(--transition-normal);
+}

@@ -43,39 +43,6 @@
   color: var(--color-text-primary);
 }
 
-/* ── Store tab count ───────────────────────────────────────────── */
-
-.store-tab-count {
-  color: var(--color-text-muted);
-  font-size: 0.78rem;
-  font-weight: var(--weight-semibold);
-}
-
-.store-tab.active .store-tab-count {
-  color: var(--color-text-muted);
-}
-
-/* ── Store source / marker ─────────────────────────────────────── */
-
-.store-source {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-widest);
-  color: var(--color-text-muted);
-}
-
-.store-marker {
-  text-align: center;
-  font-size: 0.9rem;
-}
-
-.store-empty {
-  text-align: center;
-  padding: var(--space-6);
-  color: var(--color-text-dim);
-  font-style: italic;
-}
-
 /* ── Selected info ─────────────────────────────────────────────── */
 
 .selected-row {
@@ -95,20 +62,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* ── Traffic badge ─────────────────────────────────────────────── */
-
-.traffic-count {
-  margin-top: var(--space-1\.5);
-  font-size: var(--text-base);
-  color: var(--color-text-muted);
-  text-align: center;
-}
-
-.traffic-empty {
-  font-size: var(--text-base);
-  color: var(--color-text-dim);
-  line-height: 1.4;
-  padding: var(--space-1) 0;
 }

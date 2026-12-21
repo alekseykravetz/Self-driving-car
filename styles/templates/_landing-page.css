@@ -1,222 +1,266 @@
-.landing-header {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  padding: var(--space-8) var(--space-5) var(--space-4);
-  text-align: center;
-  transition: opacity var(--transition-normal) ease;
-}
+@layer tokens, base, atoms, molecules, organisms, templates, pages;
 
-/* Hide the fixed header while the first page transitions away. Its layout
+@layer templates {
+  .landing-header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    padding: var(--space-8) var(--space-5) var(--space-4);
+    text-align: center;
+    transition: opacity var(--transition-normal) ease;
+  }
+
+  /* Hide the fixed header while the first page transitions away. Its layout
    footprint remains unchanged so scroll geometry stays stable. */
-body.header-hidden .landing-header {
-  opacity: 0;
-  pointer-events: none;
-}
+  body.header-hidden .landing-header {
+    opacity: 0;
+    pointer-events: none;
+  }
 
-.landing-header h1 {
-  font-size: 2.4rem;
-  font-weight: var(--weight-extrabold);
-  letter-spacing: -0.02em;
-  margin: 0 0 var(--space-2);
-  background: linear-gradient(
-    115deg,
-    var(--color-accent-green) 0%,
-    var(--color-accent-green-strong) 40%,
-    var(--color-accent-cyan) 100%
-  );
-  background-size: 100% auto;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
+  .landing-header h1 {
+    font-size: 2.4rem;
+    font-weight: var(--weight-extrabold);
+    letter-spacing: -0.02em;
+    margin: 0 0 var(--space-2);
+    background: linear-gradient(
+      115deg,
+      var(--color-accent-green) 0%,
+      var(--color-accent-green-strong) 40%,
+      var(--color-accent-cyan) 100%
+    );
+    background-size: 100% auto;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
 
-.landing-title {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: var(--space-3\.5);
-  max-width: 100%;
-}
+  .landing-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: var(--space-3\.5);
+    max-width: 100%;
+  }
 
-.landing-logo {
-  flex-shrink: 0;
-  width: var(--space-14);
-  height: var(--space-14);
-  filter: drop-shadow(var(--shadow-logo-glow));
-}
+  .landing-logo {
+    flex-shrink: 0;
+    width: var(--space-14);
+    height: var(--space-14);
+    filter: drop-shadow(var(--shadow-logo-glow));
+  }
 
-.landing-header .subtitle {
-  font-size: 1.05rem;
-  color: var(--color-text-secondary);
-  margin: 0;
-  overflow: hidden;
-  max-height: 2.5em;
-}
+  .landing-header .subtitle {
+    font-size: 1.05rem;
+    color: var(--color-text-secondary);
+    margin: 0;
+    overflow: hidden;
+    max-height: 2.5em;
+  }
 
-/* ── Grid ──────────────────────────────────────────────────────────── */
-.landing-sections {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-5);
-  max-width: 1500px;
-  margin: 0 auto;
-  padding: var(--space-4) var(--space-6) var(--space-8);
-}
+  /* ── Grid ──────────────────────────────────────────────────────────── */
+  .landing-sections {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-5);
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: var(--space-4) var(--space-6) var(--space-8);
+  }
 
-/* ── Feature card ──────────────────────────────────────────────────── */
-.landing-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  background: var(--gradient-card-sheen);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-2xl);
-  padding: var(--space-7) var(--space-6);
-  text-align: left;
-  min-width: 0;
-  overflow: hidden;
-  transition:
-    border-color var(--transition-normal),
-    transform var(--transition-normal),
-    box-shadow var(--transition-normal);
-}
+  /* ── Feature card ──────────────────────────────────────────────────── */
+  .landing-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: var(--gradient-card-sheen);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-2xl);
+    padding: var(--space-7) var(--space-6);
+    text-align: left;
+    min-width: 0;
+    overflow: hidden;
+    transition:
+      border-color var(--transition-normal),
+      transform var(--transition-normal),
+      box-shadow var(--transition-normal);
+  }
 
-/* Green accent line along the top edge, revealed on hover. */
-.landing-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 2px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--color-accent-green),
-    var(--color-accent-cyan),
-    transparent
-  );
-  opacity: 0;
-  transition: opacity var(--transition-normal);
-}
+  /* Green accent line along the top edge, revealed on hover. */
+  .landing-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--color-accent-green),
+      var(--color-accent-cyan),
+      transparent
+    );
+    opacity: 0;
+    transition: opacity var(--transition-normal);
+  }
 
-.landing-card:hover {
-  border-color: var(--color-accent-green-border);
-  transform: translateY(calc(-1 * var(--space-1)));
-  box-shadow:
-    var(--shadow-card-hover),
-    0 0 0 1px var(--color-accent-green-border-strong);
-}
+  .landing-card:hover {
+    border-color: var(--color-accent-green-border);
+    transform: translateY(calc(-1 * var(--space-1)));
+    box-shadow:
+      var(--shadow-card-hover),
+      0 0 0 1px var(--color-accent-green-border-strong);
+  }
 
-.landing-card:hover::before {
-  opacity: 1;
-}
+  .landing-card:hover::before {
+    opacity: 1;
+  }
 
-/* ── Icon badge ────────────────────────────────────────────────────── */
-.card-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
+  /* ── Icon badge ────────────────────────────────────────────────────── */
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
 
-.card-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  font-size: 1.5rem;
-  flex-shrink: 0;
-  color: var(--color-accent-green);
-  background: var(--color-accent-green-bg);
-  border: 1px solid var(--color-accent-green-border);
-  border-radius: var(--radius-xl);
-  box-shadow: inset 0 0 18px var(--color-glow-green-inset);
-  transition:
-    transform var(--transition-normal),
-    box-shadow var(--transition-normal);
-}
+  .landing-card:hover .card-icon {
+    transform: scale(1.06);
+    box-shadow:
+      inset 0 0 18px var(--color-glow-green-inset-strong),
+      0 0 20px var(--color-glow-green-outer);
+  }
 
-.landing-card:hover .card-icon {
-  transform: scale(1.06);
-  box-shadow:
-    inset 0 0 18px var(--color-glow-green-inset-strong),
-    0 0 20px var(--color-glow-green-outer);
-}
+  .landing-card h2 {
+    font-size: 1.2rem;
+    font-weight: var(--weight-bold);
+    letter-spacing: -0.01em;
+    margin: 0;
+    color: var(--color-text-primary);
+  }
 
-.landing-card h2 {
-  font-size: 1.2rem;
-  font-weight: var(--weight-bold);
-  letter-spacing: -0.01em;
-  margin: 0;
-  color: var(--color-text-primary);
-}
+  .card-desc {
+    font-size: 0.9rem;
+    color: var(--color-text-secondary);
+    line-height: 1.6;
+    margin: 0 0 var(--space-5);
+  }
 
-.card-desc {
-  font-size: 0.9rem;
-  color: var(--color-text-secondary);
-  line-height: 1.6;
-  margin: 0 0 var(--space-5);
-}
+  /* ── Link buttons ──────────────────────────────────────────────────── */
+  .card-links {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2\.5);
+  }
 
-/* ── Link buttons ──────────────────────────────────────────────────── */
-.card-links {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2\.5);
-}
+  .card-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3\.5);
+    padding: var(--space-3\.5) var(--space-4);
+    background: var(--color-bg-link);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-xl);
+    text-decoration: none;
+    color: inherit;
+    transition:
+      background var(--transition-fast),
+      border-color var(--transition-fast),
+      transform var(--transition-fast);
+  }
 
-.card-btn {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3\.5);
-  padding: var(--space-3\.5) var(--space-4);
-  background: var(--color-bg-link);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-  text-decoration: none;
-  color: inherit;
-  transition:
-    background var(--transition-fast),
-    border-color var(--transition-fast),
-    transform var(--transition-fast);
-}
+  .card-btn:hover {
+    background: var(--color-accent-green-bg);
+    border-color: var(--color-accent-green-border);
+    transform: translateX(var(--space-1));
+  }
 
-.card-btn:hover {
-  background: var(--color-accent-green-bg);
-  border-color: var(--color-accent-green-border);
-  transform: translateX(var(--space-1));
-}
+  .card-btn .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    flex-shrink: 0;
+    color: var(--color-accent-green);
+    transition: transform var(--transition-fast);
+  }
 
-.card-btn .btn-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.4rem;
-  flex-shrink: 0;
-  color: var(--color-accent-green);
-  transition: transform var(--transition-fast);
-}
+  .card-btn:hover .btn-icon {
+    transform: scale(1.12);
+  }
 
-.card-btn:hover .btn-icon {
-  transform: scale(1.12);
-}
+  .card-btn span {
+    display: flex;
+    flex-direction: column;
+  }
 
-.card-btn span {
-  display: flex;
-  flex-direction: column;
-}
+  .card-btn strong {
+    font-size: 0.95rem;
+    font-weight: var(--weight-semibold);
+    color: var(--color-text-primary);
+  }
 
-.card-btn strong {
-  font-size: 0.95rem;
-  font-weight: var(--weight-semibold);
-  color: var(--color-text-primary);
-}
+  .card-btn small {
+    font-size: 0.78rem;
+    color: var(--color-text-dim);
+    margin-top: var(--space-0\.5);
+  }
 
-.card-btn small {
-  font-size: 0.78rem;
-  color: var(--color-text-dim);
-  margin-top: var(--space-0\.5);
+  /* ── Live-preview scene ─────────────────────────────────────────
+     Scroll-linked reveal + slide (ts/landing/landingPreview.ts): a pop-up
+     panel rises over the landing grid, then a wide live-preview card slides
+     up to fill the screen under the sticky header. Symmetric both ways. */
+
+  /* Keep browser scroll anchoring from changing the scroll-linked scene position. */
+  html {
+    overflow-anchor: none;
+  }
+
+  /* Once page 2 fully covers the viewport, hide page 1 so the transparent scene
+   reveals only the body's fixed (stationary) glow — not the page-1 cards. */
+  body.preview-page2 .landing-sections {
+    visibility: hidden;
+  }
+
+  /* Scroll budget for the bottom reveal gate, auto-slide zone, and top reveal
+   gate (way back). */
+  .preview-track {
+    height: 125vh;
+  }
+
+  /* ── Live-preview card — matches the grid's width + side padding ─────── */
+  .preview-scene {
+    position: fixed;
+    top: var(--header-h, 0px);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: flex;
+    padding: var(--space-5) var(--space-6);
+    /* Transparent so the frozen page-1 backdrop shows through unchanged — no
+     duplicate corner glow appears to “move” with the sliding second page. */
+    background: transparent;
+    /* Slide is set inline per scroll frame — no CSS easing so it tracks 1:1. */
+    transition: none;
+    transform: translateY(100%);
+    will-change: transform;
+  }
+
+  .preview-card {
+    flex: 1;
+    width: 100%;
+    /* Same content box as the grid: 1500px cap minus the grid's side padding. */
+    max-width: calc(1500px - 2 * var(--space-6));
+    margin: 0 auto;
+    min-height: 0;
+    /* Own opaque backdrop (translucent card sheen over solid app bg) so page-1
+     content never bleeds through the card while it slides in. */
+    background: var(--gradient-card-sheen), var(--color-bg-app);
+  }
+
+  /* The card fills the viewport, so the grid's hover lift is dropped. */
+  .preview-card:hover {
+    transform: none;
+  }
 }

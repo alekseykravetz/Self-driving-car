@@ -1,97 +1,79 @@
-#gameCanvas {
-  background: var(--color-bg-canvas);
-  display: block;
-}
+@layer tokens, base, atoms, molecules, organisms, templates, pages;
 
-#cameraCanvas {
-  background-image: linear-gradient(var(--color-accent-sky), white 70%);
-  display: block;
-  flex-shrink: 0;
-}
+@layer templates {
+  #gameCanvas {
+    background: var(--color-bg-canvas);
+    display: block;
+  }
 
-#networkCanvas {
-  background: var(--color-bg-dark);
-  display: block;
-}
+  #cameraCanvas {
+    background-image: linear-gradient(var(--color-accent-sky), white 70%);
+    display: block;
+    flex-shrink: 0;
+  }
 
-#miniMapCanvas {
-  background: var(--color-bg-dark);
-  display: block;
-}
+  #networkCanvas {
+    background: var(--color-bg-dark);
+    display: block;
+  }
 
-.miniMap {
-  position: absolute;
-  right: var(--space-5);
-  bottom: var(--space-5);
-  border-radius: 50%;
-  opacity: 50%;
-  background: var(--color-bg-dark);
-}
+  #miniMapCanvas {
+    background: var(--color-bg-dark);
+    display: block;
+  }
 
-#racePanel {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2\.5);
-  background-color: var(--color-bg-toolbar);
-  padding: var(--space-1\.5) var(--space-3\.5);
-  border-radius: var(--radius-lg);
-  outline: 1px solid var(--color-border-default);
-}
+  .miniMap {
+    position: absolute;
+    right: var(--space-5);
+    bottom: var(--space-5);
+    border-radius: 50%;
+    opacity: 50%;
+    background: var(--color-bg-dark);
+  }
 
-.race-panel-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  height: var(--space-8);
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-bg-hover-subtle);
-  color: var(--color-text-primary);
-  font-size: var(--text-md);
-  font-family: var(--font-ui);
-  font-weight: var(--weight-semibold);
-  padding: 0 var(--space-2\.5);
-  cursor: pointer;
-  transition: background var(--transition-fast);
-}
+  #racePanel {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2\.5);
+    background-color: var(--color-bg-toolbar);
+    padding: var(--space-1\.5) var(--space-3\.5);
+    border-radius: var(--radius-lg);
+    outline: 1px solid var(--color-border-default);
+  }
 
-.race-panel-btn:hover {
-  background: var(--color-border-default);
-}
+  #statistics {
+    background: var(--color-bg-dark);
+    position: absolute;
+    right: var(--space-5);
+    top: var(--space-5);
+    border-radius: var(--radius-lg);
+    opacity: 50%;
+    overflow: hidden;
+  }
 
-#statistics {
-  background: var(--color-bg-dark);
-  position: absolute;
-  right: var(--space-5);
-  top: var(--space-5);
-  border-radius: var(--radius-lg);
-  opacity: 50%;
-  overflow: hidden;
-}
+  .stat {
+    font-size: xx-large;
+    font-family: var(--font-ui);
+    padding: var(--space-2\.5);
+  }
 
-.stat {
-  font-size: xx-large;
-  font-family: var(--font-ui);
-  padding: var(--space-2\.5);
-}
+  #counter {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: var(--text-4xl);
+    font-family: var(--font-display);
+    opacity: 50%;
+    color: var(--color-text-primary);
+  }
 
-#counter {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  font-size: var(--text-4xl);
-  font-family: var(--font-display);
-  opacity: 50%;
-  color: var(--color-text-primary);
-}
-
-#ironManCanvas {
-  position: absolute;
-  left: var(--space-5);
-  top: var(--space-5);
-  width: 300px; /* TODO: add token */
-  border-radius: var(--radius-lg);
-  opacity: 50%;
+  #ironManCanvas {
+    position: absolute;
+    left: var(--space-5);
+    top: var(--space-5);
+    width: 300px; /* TODO: add token */
+    border-radius: var(--radius-lg);
+    opacity: 50%;
+  }
 }

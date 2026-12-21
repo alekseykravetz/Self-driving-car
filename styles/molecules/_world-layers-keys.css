@@ -1,7 +1,0 @@
-#worldLayersToolbar .world-layers-keys {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: var(--space-8);
-  flex: 0 0 auto;
-}

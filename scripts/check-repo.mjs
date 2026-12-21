@@ -10,8 +10,11 @@
  *            list of tolerated upward imports is empty
  *   cycles   no runtime (value) import cycle in ts/
  *   pages    each HTML page: charset first, one module entry that exists in
- *            ts/, stylesheets that exist, the web-font link
- *   css      no raw colours outside tokens.css; @import targets exist;
+ *            ts/, the web-font link, and the three stylesheet links in
+ *            order (index.css, one template, pages/_mobile.css)
+ *   css      every stylesheet is in exactly one cascade layer
+ *            (scripts/css-layers.mjs); no raw colours outside tokens.css;
+ *            @import targets exist;
  *            raw font sizes/families, selectors defined in several files and
  *            `#id` selectors in atom / molecule stylesheets are frozen at
  *            today's list (the baseline)
@@ -29,6 +32,11 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  pageStylesheetProblems,
+  splitSelectorList,
+  stylesheetLayerProblems,
+} from './css-layers.mjs';
 import { ALLOWED_UPWARD, layerOf } from './layers.mjs';
 import { storeManifestProblems } from './store-manifest.mjs';
 
@@ -209,6 +217,9 @@ function checkPages() {
         fail('pages', `${page}: stylesheet ${href} does not exist.`);
       }
     }
+    for (const problem of pageStylesheetProblems(page, html)) {
+      fail('pages', problem);
+    }
   }
 }
 
@@ -223,6 +234,9 @@ const TIERLESS_ID = /^styles\/(atoms|molecules)\//;
 function checkCss() {
   const files = walk('styles', '.css');
   const selectorFiles = new Map();
+
+  const sources = Object.fromEntries(files.map((file) => [file, read(file)]));
+  for (const problem of stylesheetLayerProblems(sources)) fail('css', problem);
 
   for (const file of files) {
     const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '');
@@ -262,9 +276,10 @@ function checkCss() {
 
     // Top-level and @media-nested rule selectors.
     for (const m of css.matchAll(/(?:^|[{}])\s*([^{}@;]+?)\s*\{/g)) {
-      for (const part of m[1].split(',')) {
-        const selector = part.replace(/\s+/g, ' ').trim();
-        if (!selector || /^(from|to|\d+%)$/.test(selector)) continue;
+      // Paren-aware: `:where(button, .card):hover svg` is one selector, not
+      // a second definition of `.card`.
+      for (const selector of splitSelectorList(m[1])) {
+        if (/^(from|to|\d+%)$/.test(selector)) continue;
         if (!selectorFiles.has(selector))
           selectorFiles.set(selector, new Set());
         selectorFiles.get(selector).add(file);

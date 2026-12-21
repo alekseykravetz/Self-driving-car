@@ -133,13 +133,6 @@
   align-items: stretch;
   gap: var(--space-1\.5);
 }
-#worldLayersToolbar .world-layers-keys {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: var(--space-8);
-  flex: 0 0 auto;
-}
 
 /* ── Layer toggle inactive state (merged: style.css + world/styles.css) ─ */
 #worldLayersToolbar .layer-toggle:not(.active) {
