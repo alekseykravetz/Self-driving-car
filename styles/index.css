@@ -1,44 +1,49 @@
 /* ═══════════════════════════════════════════════════════════════════
    Atomic Design System — Shared Entry Point
-   Load this on EVERY page for atoms, molecules, and common organisms.
+   Every page links this first, then its template, then pages/_mobile.css.
+
+   Cascade layers: a rule in a later layer beats a rule in an earlier one
+   whatever their specificity, so an organism restyles an atom with a plain
+   class selector. Every stylesheet is in exactly one layer, named after
+   its folder (atoms/_base.css is the `base` layer of element defaults).
    ═══════════════════════════════════════════════════════════════════ */
+@layer tokens, base, atoms, molecules, organisms, templates, pages;
 
 /* Design tokens (must be first) */
-@import './tokens.css';
+@import './tokens.css' layer(tokens);
 
 /* ── Atoms ──────────────────────────────────────────────────────── */
-@import './atoms/_base.css';
-@import './atoms/_button.css';
-@import './atoms/_input.css';
-@import './atoms/_label.css';
-@import './atoms/_badge.css';
-@import './atoms/_key-indicator.css';
-@import './atoms/_toolbar-btn.css';
-@import './atoms/_icon.css';
-@import './atoms/_tooltip.css';
-@import './atoms/_page-error.css';
+@import './atoms/_base.css' layer(base);
+@import './atoms/_button.css' layer(atoms);
+@import './atoms/_label.css' layer(atoms);
+@import './atoms/_badge.css' layer(atoms);
+@import './atoms/_key-indicator.css' layer(atoms);
+@import './atoms/_toolbar-btn.css' layer(atoms);
+@import './atoms/_icon.css' layer(atoms);
+@import './atoms/_tooltip.css' layer(atoms);
+@import './atoms/_page-error.css' layer(atoms);
 
 /* ── Molecules ──────────────────────────────────────────────────── */
-@import './molecules/_stat-row.css';
-@import './molecules/_toggle-row.css';
-@import './molecules/_num-input-row.css';
-@import './molecules/_btn-group.css';
-@import './molecules/_param-grid.css';
-@import './molecules/_controls-group.css';
-@import './molecules/_asset-picker.css';
-@import './molecules/_collapsible.css';
-@import './molecules/_collapsible-toolbar.css';
-@import './molecules/_view-toggles.css';
-@import './molecules/_shortcuts-keys.css';
-@import './molecules/_world-layers-keys.css';
-@import './molecules/_generation-progress.css';
+@import './molecules/_stat-row.css' layer(molecules);
+@import './molecules/_toggle-row.css' layer(molecules);
+@import './molecules/_num-input-row.css' layer(molecules);
+@import './molecules/_btn-group.css' layer(molecules);
+@import './molecules/_param-grid.css' layer(molecules);
+@import './molecules/_controls-group.css' layer(molecules);
+@import './molecules/_asset-picker.css' layer(molecules);
+@import './molecules/_collapsible.css' layer(molecules);
+@import './molecules/_collapsible-toolbar.css' layer(molecules);
+@import './molecules/_view-toggles.css' layer(molecules);
+@import './molecules/_shortcuts-keys.css' layer(molecules);
+@import './molecules/_generation-progress.css' layer(molecules);
+@import './molecules/_preview-simulator.css' layer(molecules);
 
 /* ── Common Organisms (used across multiple pages) ──────────────── */
-@import './organisms/_toolbar-panel.css';
-@import './organisms/_modals.css';
-@import './organisms/_training-panel.css';
-@import './organisms/_traffic-panel.css';
-@import './organisms/_store-panel.css';
-@import './organisms/_human-training.css';
-@import './organisms/_world-layers.css';
-@import './organisms/_world-editor-panel.css';
+@import './organisms/_toolbar-panel.css' layer(organisms);
+@import './organisms/_modals.css' layer(organisms);
+@import './organisms/_training-panel.css' layer(organisms);
+@import './organisms/_traffic-panel.css' layer(organisms);
+@import './organisms/_store-panel.css' layer(organisms);
+@import './organisms/_human-training.css' layer(organisms);
+@import './organisms/_world-layers.css' layer(organisms);
+@import './organisms/_world-editor-panel.css' layer(organisms);

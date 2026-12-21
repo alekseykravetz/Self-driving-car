@@ -10,23 +10,76 @@ as a layered design system with design tokens at the foundation.
 ```
 styles/
   tokens.css              ← Design tokens (CSS custom properties)
-  index.css               ← Shared entry: imports tokens + atoms + molecules + common organisms
-  atoms/                  ← Smallest reusable styles
+  index.css               ← Shared entry: imports tokens + atoms + molecules + organisms, each into its layer
+  atoms/                  ← Smallest reusable styles (`_base.css` = element defaults)
   molecules/              ← Compound groups
   organisms/              ← Full feature panels
-  templates/              ← Page-level layouts
-  pages/                  ← Page-specific overrides
-  simulator.css           ← Simulator page entry (training, traffic, human-training)
-  landing.css             ← Landing page entry (index.html)
-  race.css                ← Race page entry
-  world.css               ← World editor page entry
-  gallery.css             ← Component gallery page entry
+  templates/              ← Page-level layouts, one per page
+  pages/                  ← `_mobile.css`: responsive overrides
 ```
 
-Each page HTML loads a page-specific entry CSS (e.g. `/styles/simulator.css`),
-which `@import`s `index.css` (the shared core) plus its template. No page
-loads raw atom/molecule files individually — the import chain is always
-`page.css → index.css → tokens + atoms + molecules + organisms + pages`.
+Each page links three stylesheets, in this order (the component gallery has
+no mobile overrides, so it links two):
+
+```html
+<link rel="stylesheet" href="/styles/index.css" />
+<link rel="stylesheet" href="/styles/templates/_simulator-layout.css" />
+<link rel="stylesheet" href="/styles/pages/_mobile.css" />
+```
+
+`index.css` is the only file with `@import`; a template and `_mobile.css` are
+linked directly, which saves one request level. `npm run check:repo` refuses
+a page that links anything else.
+
+---
+
+## Cascade layers
+
+Every stylesheet is in exactly one cascade layer, named after its folder:
+
+```css
+@layer tokens, base, atoms, molecules, organisms, templates, pages;
+```
+
+| Layer       | Files                                | How it gets its layer                    |
+| ----------- | ------------------------------------ | ---------------------------------------- |
+| `tokens`    | `tokens.css`                         | `@import … layer(tokens)` in `index.css` |
+| `base`      | `atoms/_base.css` (element defaults) | `@import … layer(base)`                  |
+| `atoms`     | the other `atoms/*.css`              | `@import … layer(atoms)`                 |
+| `molecules` | `molecules/*.css`                    | `@import … layer(molecules)`             |
+| `organisms` | `organisms/*.css`                    | `@import … layer(organisms)`             |
+| `templates` | `templates/*.css`                    | the file wraps its rules in `@layer`     |
+| `pages`     | `pages/_mobile.css`                  | the file wraps its rules in `@layer`     |
+
+What this means when you write CSS:
+
+- **A later layer always wins**, whatever the specificity. An organism
+  restyles an atom with a plain class selector; there is no need to add an
+  `#id` or repeat a class to "win". Inside one layer the usual rules apply
+  (specificity, then source order).
+- **A rule in no layer beats every layer.** One unlayered stylesheet would
+  silently override the whole design system, so the check refuses it: an
+  import without `layer(…)`, a rule outside the `@layer` block of a template
+  or of `_mobile.css`, a stylesheet outside the tier folders.
+- **A linked file starts with the order statement** (the line above), so the
+  order holds even if the link order changes.
+- **A template may add element defaults to `base`** with a second block,
+  `@layer base { … }`. The world editor's `* { margin: 0; padding: 0 }` reset
+  and the gallery's sample scaffolding (`.gallery-row`, `.gallery-column`) are
+  there: they must lose to every component style, as they did before layers.
+- **`!important` reverses the layer order** (an important declaration in an
+  earlier layer beats one in a later layer). Do not add one; the only two are
+  the reduced-motion rule in `atoms/_icon.css`.
+- **One owner per selector.** A selector defined in two stylesheets is refused
+  (`css-duplicate-selector`). When a higher tier needs a different look it
+  uses its own selector, or the rule moves to the tier that owns it — a
+  rule that names a panel (`#trainingManagerPanel input`) lives in that
+  panel's organism file, not in an atom.
+
+The layer of each file and the page links are described once, in
+`scripts/css-layers.mjs`, and tested by `tests/unit/scripts/cssLayers.test.ts`.
+Browsers without `@layer` (before Chrome 99, Firefox 97, Safari 15.4, all
+from early 2022) would drop the layered imports and show unstyled pages.
 
 ---
 
@@ -237,12 +290,11 @@ Smallest reusable styles — single-element rules and base resets.
 | -------------------- | ----------------------------------------------------------------------------------------------- |
 | `_base.css`          | Global reset, body, scrollbar, label, button, file-input defaults                               |
 | `_button.css`        | Button base styles (`.btn`, `.btn-icon`, `.btn-*`)                                              |
-| `_input.css`         | Input field styles (`input[type=number]`, `.input`, `.input-number`)                            |
 | `_label.css`         | Label styles (`.label`, `.label-*`)                                                             |
 | `_badge.css`         | Status badge / indicator dot styles                                                             |
 | `_key-indicator.css` | Keyboard shortcut indicator caps                                                                |
 | `_toolbar-btn.css`   | Toolbar-specific button sizing and appearance                                                   |
-| `_icon.css`          | `<app-icon>` sizing, colour, and idle/hover SVG animations                                      |
+| `_icon.css`          | `<app-icon>` sizing, colour, and idle/hover SVG animations; the `.card-icon` chip               |
 | `_tooltip.css`       | Appearance of the single shared `.app-tooltip` element (positioned by `ts/ui/atoms/tooltip.ts`) |
 
 > **Colour inheritance note:** App pages set `body:not(.main-page)` to
@@ -309,7 +361,6 @@ Compound groups — composed from atoms to form reusable UI patterns.
 | `_collapsible-toolbar.css` | Collapse button / body wrapper / collapsed summary injected by `makeToolbarCollapsible()` (`ts/ui/molecules/collapsibleToolbar.ts`) |
 | `_view-toggles.css`        | Viewport mode toggles (mouse vs touchpad)                                                                                           |
 | `_shortcuts-keys.css`      | Shortcut key cap display (keyboard toolbar)                                                                                         |
-| `_world-layers-keys.css`   | World layer visibility key indicators                                                                                               |
 | `_generation-progress.css` | `<generation-progress>` — full-screen progress overlay for OSM import / Regenerate items                                            |
 
 ---
@@ -318,17 +369,17 @@ Compound groups — composed from atoms to form reusable UI patterns.
 
 Full feature panel styles — complex compositions with their own layout and state.
 
-| File                      | Tag / Component                                            |
-| ------------------------- | ---------------------------------------------------------- |
-| `_toolbar-panel.css`      | `<world-setup>` — the shared floating toolbar              |
-| `_modals.css`             | `<training-init-modal>`, `<human-training-config-modal>`   |
-| `_training-panel.css`     | `<training-panel>` — full training UI                      |
-| `_traffic-panel.css`      | `<traffic-panel>` — Live Traffic Jam stats panel           |
-| `_store-panel.css`        | `<store-panel>` — landing page asset viewer                |
-| `_human-training.css`     | `<human-training-panel>` — human backprop panel            |
-| `_world-layers.css`       | `<world-layers-toolbar>` — layer visibility controls       |
-| `_world-editor-panel.css` | `<world-editor-panel>` — road-type / metadata brush panel  |
-| `_preview-simulator.css`  | `<preview-simulator>` — landing-page live-preview showcase |
+| File                      | Tag / Component                                           |
+| ------------------------- | --------------------------------------------------------- |
+| `_toolbar-panel.css`      | `<world-setup>` — the shared floating toolbar             |
+| `_modals.css`             | `<training-init-modal>`, `<human-training-config-modal>`  |
+| `_training-panel.css`     | `<training-panel>` — full training UI                     |
+| `_traffic-panel.css`      | `<traffic-panel>` — Live Traffic Jam stats panel          |
+| `_store-panel.css`        | `<store-panel>` — landing page asset viewer               |
+| `_human-training.css`     | `<human-training-panel>` — human backprop panel           |
+| `_world-layers.css`       | `<world-layers-toolbar>` — layer visibility controls      |
+| `_world-editor-panel.css` | `<world-editor-panel>` — road-type / metadata brush panel |
+| `_preview-simulator.css`  | (in `molecules/`) `<preview-simulator>` and its splash    |
 
 ---
 
@@ -357,18 +408,28 @@ Page-specific overrides and responsive rules.
 
 ---
 
-## Page Entry Points
+## Page stylesheets
 
-Each page loads a single entry CSS that imports the shared core plus its template:
+| Page(s)                                           | Template                                 | Mobile overrides |
+| ------------------------------------------------- | ---------------------------------------- | ---------------- |
+| simulator.html, traffic.html, human-training.html | `styles/templates/_simulator-layout.css` | yes              |
+| index.html                                        | `styles/templates/_landing-page.css`     | yes              |
+| race.html                                         | `styles/templates/_race-layout.css`      | yes              |
+| world.html                                        | `styles/templates/_world-editor.css`     | yes              |
+| gallery.html                                      | `styles/templates/_gallery.css`          | no               |
 
-| Entry CSS       | Page(s)                       | Imports                                                                |
-| --------------- | ----------------------------- | ---------------------------------------------------------------------- |
-| `simulator.css` | simulator.html, traffic.html, | `index.css` + `_simulator-layout.css`                                  |
-|                 | human-training.html           |                                                                        |
-| `landing.css`   | index.html                    | `index.css` + landing template, preview organism, and mobile overrides |
-| `race.css`      | race.html                     | `index.css` + `_race-layout.css`                                       |
-| `world.css`     | world.html                    | `index.css` + `_world-editor.css`                                      |
-| `gallery.css`   | gallery.html                  | `index.css` + preview molecule + `_gallery.css`                        |
+Every page links `styles/index.css` first: tokens, then all atoms, molecules
+and organisms. The landing page's scroll-linked preview scene (track, scene,
+card) is page layout and lives in `_landing-page.css`; only the
+`<preview-simulator>` element itself is a molecule.
+
+--------------- | ----------------------------- | ---------------------------------------------------------------------- |
+| `simulator.css` | simulator.html, traffic.html, | `index.css` + `_simulator-layout.css` |
+| | human-training.html | |
+| `landing.css` | index.html | `index.css` + landing template, preview organism, and mobile overrides |
+| `race.css` | race.html | `index.css` + `_race-layout.css` |
+| `world.css` | world.html | `index.css` + `_world-editor.css` |
+| `gallery.css` | gallery.html | `index.css` + preview molecule + `_gallery.css` |
 
 `index.css` is the shared core — it imports tokens (first), then all atoms,
 all molecules, all common organisms, and page overrides. The template CSS is
@@ -417,14 +478,15 @@ the new exhibit in Chrome and fails on any error, failed request or empty stage.
 1. **Never use raw hex/rgba values** — use `var(--color-*)` tokens from `tokens.css`
 2. **Never use raw px for spacing, fonts, or radii** — use `var(--space-*)`,
    `var(--text-*)`, `var(--radius-*)` tokens
-3. **Never import atom/molecule files directly** — always go through `index.css`
-4. **Add new CSS files to the correct layer** — atom for single elements, molecule
-   for compound groups, organism for full panels, template for page layout,
-   pages for page-specific overrides
-5. **Register new CSS files in `index.css`** — add the `@import` in the
-   appropriate section so all pages pick it up
-6. **Template CSS is page-specific** — only import it from the page entry, not
-   from `index.css`
+3. **Never link atom/molecule/organism files from a page** — they reach the
+   page through `index.css`
+4. **Add new CSS files to the correct tier** — atom for single elements, molecule
+   for compound groups, organism for full panels, template for page layout
+5. **Register a new atom, molecule or organism in `index.css`** — add
+   `@import './<tier>/_name.css' layer(<tier>);` in the matching section
+6. **Template CSS is page-specific** — the page links it; wrap its rules in
+   `@layer templates { … }` after the layer-order statement
+7. **Override with the layer, not with specificity** — see "Cascade layers"
 
 ---
 
@@ -436,28 +498,35 @@ Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each
 
 ```
 styles/
-  index.css              ← page-specific entry point (e.g. simulator.css @import 'index.css')
+  index.css               ← the shared entry: layered @imports of everything below except templates/ and pages/
   tokens.css              ← design tokens (CSS custom properties for colors, spacing, typography, radii, shadows)
-  atoms/                  ← smallest reusable: _base.css, _button.css, _input.css, _label.css, _badge.css,
+  atoms/                  ← smallest reusable: _base.css (the `base` layer), _button.css, _label.css, _badge.css,
   │                          _key-indicator.css, _toolbar-btn.css, _icon.css, _tooltip.css, _page-error.css
   molecules/              ← compound groups: _stat-row.css, _toggle-row.css, _num-input-row.css, _btn-group.css,
   │                          _param-grid.css, _controls-group.css, _asset-picker.css, _collapsible.css,
   │                          _collapsible-toolbar.css, _view-toggles.css, _shortcuts-keys.css,
-  │                          _world-layers-keys.css, _generation-progress.css, _preview-simulator.css
+  │                          _generation-progress.css, _preview-simulator.css
   organisms/              ← full feature panels: _toolbar-panel.css, _modals.css, _training-panel.css,
   │                          _traffic-panel.css, _store-panel.css, _human-training.css, _world-layers.css,
   │                          _world-editor-panel.css
-  templates/              ← page layouts: _simulator-layout.css, _landing-page.css, _race-layout.css, _world-editor.css
-  pages/                  ← page-specific overrides: _mobile.css
-  simulator.css           ← simulator entry (training, traffic, human-training)
-  landing.css             ← landing page entry (index.html)
-  race.css                ← race page entry
-  world.css               ← world editor entry
+  templates/              ← page layouts, linked by the page: _simulator-layout.css, _landing-page.css,
+  │                          _race-layout.css, _world-editor.css, _gallery.css
+  pages/                  ← _mobile.css, linked last by every page but the gallery
 ```
 
 - **Never use raw hex/rgba values** — use `var(--color-*)` tokens from `tokens.css`
 - **Never use raw px for spacing/fonts/radii** — use `var(--space-*)`, `var(--text-*)`, `var(--radius-*)` tokens
-- Each HTML page loads its page-specific CSS entry (`/styles/simulator.css`, `/styles/landing.css`, etc.)
+- Each HTML page links `/styles/index.css`, its template and `/styles/pages/_mobile.css`, in that order
+
+### How the layering was checked
+
+The move to cascade layers changes which rule wins wherever a lower tier had
+the higher specificity, so it was verified by comparing, in Chrome, the
+computed style of every element before and after, on a DOM snapshot of every
+page and every gallery exhibit, at four widths, in the plain, hover, focus,
+active, checked, hidden and disabled states and with every class named in the
+CSS switched on. The harness was a one-off and is not in the repo; the visual
+suite (`npm run test:visual`) is the standing check.
 
 ### Google Fonts CDN required for font rendering
 

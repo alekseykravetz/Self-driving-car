@@ -14,6 +14,9 @@ export default defineConfig({
     viewport: { width: 1280, height: 720 },
     actionTimeout: 10000,
     screenshot: 'only-on-failure',
+    // PW_CHANNEL=chrome (or msedge) runs against the installed browser, so a
+    // local run needs no `playwright install` download. CI leaves it unset.
+    channel: process.env.PW_CHANNEL || undefined,
   },
   webServer: {
     command: 'npx serve -p 9090',

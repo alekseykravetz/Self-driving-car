@@ -1,202 +1,220 @@
-/* ── Tablet / medium screens: collapse 4-col landing grid to 2 cols ── */
-@media (max-width: 1150px) {
-  .landing-sections {
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--space-5);
+@layer tokens, base, atoms, molecules, organisms, templates, pages;
+
+@layer pages {
+  /* ── Tablet / medium screens: collapse 4-col landing grid to 2 cols ── */
+  @media (max-width: 1150px) {
+    .landing-sections {
+      grid-template-columns: repeat(2, 1fr);
+      gap: var(--space-5);
+    }
+
+    store-panel {
+      grid-column: span 2;
+    }
   }
 
-  store-panel {
-    grid-column: span 2;
-  }
-}
+  @media (max-width: 768px) {
+    .landing-header {
+      padding: var(--space-8) var(--space-4) var(--space-4);
+    }
+    .landing-header h1 {
+      font-size: 1.6rem;
+    }
+    .landing-logo {
+      width: var(--space-10);
+      height: var(--space-10);
+    }
+    .landing-header .subtitle {
+      font-size: 0.95rem;
+    }
+    .landing-sections {
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+      padding: var(--space-4);
+    }
+    .landing-card {
+      padding: var(--space-6) var(--space-5);
+    }
 
-@media (max-width: 768px) {
-  .landing-header {
-    padding: var(--space-8) var(--space-4) var(--space-4);
-  }
-  .landing-header h1 {
-    font-size: 1.6rem;
-  }
-  .landing-logo {
-    width: var(--space-10);
-    height: var(--space-10);
-  }
-  .landing-header .subtitle {
-    font-size: 0.95rem;
-  }
-  .landing-sections {
-    grid-template-columns: 1fr;
-    gap: var(--space-4);
-    padding: var(--space-4);
-  }
-  .landing-card {
-    padding: var(--space-6) var(--space-5);
-  }
-
-  /* Keep this card's description at three lines. Font metrics differ between
+    /* Keep this card's description at three lines. Font metrics differ between
      macOS and the Linux CI runner; an extra wrapped line otherwise changes
      the full-page visual snapshot height by one line. */
-  .landing-sections > .landing-card:nth-child(5) .card-desc {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    overflow: hidden;
-  }
+    .landing-sections > .landing-card:nth-child(5) .card-desc {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      overflow: hidden;
+    }
 
-  store-panel {
-    grid-column: span 1;
-  }
-  .store-panel {
-    padding: var(--space-6) var(--space-5);
-  }
+    store-panel {
+      grid-column: span 1;
+    }
+    .store-panel {
+      padding: var(--space-6) var(--space-5);
+    }
 
-  .store-tab-content[data-content='worlds'] .store-table th:nth-child(n + 3),
-  .store-tab-content[data-content='worlds'] .store-table td:nth-child(n + 3),
-  .store-tab-content[data-content='cars'] .store-table th:nth-child(n + 3),
-  .store-tab-content[data-content='cars'] .store-table td:nth-child(n + 3) {
-    display: none;
-  }
+    .store-tab-content[data-content='worlds'] .store-table th:nth-child(n + 3),
+    .store-tab-content[data-content='worlds'] .store-table td:nth-child(n + 3),
+    .store-tab-content[data-content='cars'] .store-table th:nth-child(n + 3),
+    .store-tab-content[data-content='cars'] .store-table td:nth-child(n + 3) {
+      display: none;
+    }
 
-  /* Collapse the tab buttons to icon + count only (drop the text label). */
-  .store-tab-label {
-    display: none;
-  }
+    /* Collapse the tab buttons to icon + count only (drop the text label). */
+    .store-tab-label {
+      display: none;
+    }
 
-  /* Tighten the tab row so icon + count buttons fit narrow screens. */
-  .store-tabs {
-    gap: var(--space-1);
-  }
-  .store-tab {
-    gap: var(--space-1);
-    padding: var(--space-2) var(--space-2\.5);
-  }
+    /* Tighten the tab row so icon + count buttons fit narrow screens. */
+    .store-tabs {
+      gap: var(--space-1);
+    }
+    .store-tab {
+      gap: var(--space-1);
+      padding: var(--space-2) var(--space-2\.5);
+    }
 
-  /* Selected column: swap the "Selected" text header for a compact icon and
+    /* Selected column: swap the "Selected" text header for a compact icon and
      shrink the column to just fit the radio button. */
-  .store-tab-content[data-content='worlds'] .store-th-selected,
-  .store-tab-content[data-content='cars'] .store-th-selected,
-  .store-tab-content[data-content='worlds'] .store-table td:first-child,
-  .store-tab-content[data-content='cars'] .store-table td:first-child {
-    width: 1%;
-    white-space: nowrap;
-    text-align: center;
-    padding-left: var(--space-1);
-    padding-right: var(--space-1);
-  }
-  .store-th-selected .store-th-label {
-    display: none;
-  }
-  .store-th-selected .store-th-icon {
-    display: inline-flex;
-  }
+    .store-tab-content[data-content='worlds'] .store-th-selected,
+    .store-tab-content[data-content='cars'] .store-th-selected,
+    .store-tab-content[data-content='worlds'] .store-table td:first-child,
+    .store-tab-content[data-content='cars'] .store-table td:first-child {
+      width: 1%;
+      white-space: nowrap;
+      text-align: center;
+      padding-left: var(--space-1);
+      padding-right: var(--space-1);
+    }
+    .store-th-selected .store-th-label {
+      display: none;
+    }
+    .store-th-selected .store-th-icon {
+      display: inline-flex;
+    }
 
-  .store-tab-content[data-content='localStorage'] .store-table th:nth-child(2),
-  .store-tab-content[data-content='localStorage'] .store-table td:nth-child(2) {
-    display: none;
-  }
+    .store-tab-content[data-content='localStorage']
+      .store-table
+      th:nth-child(2),
+    .store-tab-content[data-content='localStorage']
+      .store-table
+      td:nth-child(2) {
+      display: none;
+    }
 
-  #topControls [data-group='selected'],
-  #topControls [data-group='selected-sep'],
-  #topControls [data-group='viewport'],
-  #topControls [data-group='viewport-sep'],
-  #topControls [data-group='borders'],
-  #topControls [data-group='borders-sep'],
-  #topControls [data-group='debug'],
-  #topControls [data-group='debug-sep'] {
-    display: none;
-  }
+    #topControls [data-group='selected'],
+    #topControls [data-group='selected-sep'],
+    #topControls [data-group='viewport'],
+    #topControls [data-group='viewport-sep'],
+    #topControls [data-group='borders'],
+    #topControls [data-group='borders-sep'],
+    #topControls [data-group='debug'],
+    #topControls [data-group='debug-sep'] {
+      display: none;
+    }
 
-  /* Training + traffic keep the Tracking section on mobile, but never the
+    /* Training + traffic keep the Tracking section on mobile, but never the
      keys-car option (there is no keyboard-driven car on touch devices). */
-  #topControls #trackModeKeys {
-    display: none;
-  }
+    #topControls #trackModeKeys {
+      display: none;
+    }
 
-  /* Human Backpropagation has no pool tracking — hide the section there. */
-  body:has(human-training-panel) #topControls [data-group='tracking'],
-  body:has(human-training-panel) #topControls [data-group='tracking-sep'] {
-    display: none;
-  }
+    /* Human Backpropagation has no pool tracking — hide the section there. */
+    body:has(human-training-panel) #topControls [data-group='tracking'],
+    body:has(human-training-panel) #topControls [data-group='tracking-sep'] {
+      display: none;
+    }
 
-  /* Hide the shortcuts + world-layers toolbars across all simulators and the
+    /* Hide the shortcuts + world-layers toolbars across all simulators and the
      world editor on phone-sized screens. */
-  #shortcutsToolbar,
-  #worldLayersToolbar,
-  #animationLoopToolbar {
-    display: none;
-  }
+    #shortcutsToolbar,
+    #worldLayersToolbar,
+    #animationLoopToolbar {
+      display: none;
+    }
 
-  /* Live Traffic Jam keeps a minimal shortcuts toolbar (Spawn → R only). Match
+    /* Live Traffic Jam keeps a minimal shortcuts toolbar (Spawn → R only). Match
      the tighter padding used by #topControls so both toolbars share a height. */
-  body:has(traffic-panel) #shortcutsToolbar {
-    display: flex;
-    padding: var(--space-1) var(--space-1\.5);
-  }
+    body:has(traffic-panel) #shortcutsToolbar {
+      display: flex;
+      padding: var(--space-1) var(--space-1\.5);
+    }
 
-  .landing-card a[href='html/race.html'],
-  .landing-card a[href='html/race.html?mode=camera'] {
-    display: none;
-  }
+    .landing-card a[href='html/race.html'],
+    .landing-card a[href='html/race.html?mode=camera'] {
+      display: none;
+    }
 
-  /* Human Backpropagation is not touch-friendly yet — hide its card on phones. */
-  .landing-card:has(a[href^='html/human-training.html']) {
-    display: none;
-  }
+    /* Human Backpropagation is not touch-friendly yet — hide its card on phones. */
+    .landing-card:has(a[href^='html/human-training.html']) {
+      display: none;
+    }
 
-  #layoutToolbar {
-    display: none;
-  }
+    #layoutToolbar {
+      display: none;
+    }
 
-  #trainingManagerPanel {
-    min-width: 140px;
-    max-width: 140px;
-    width: 140px;
-  }
-  #trainingManagerPanel .panel-section {
-    padding: var(--space-2) var(--space-1\.5);
-  }
-  #trainingManagerPanel .section-title {
-    font-size: var(--text-xs);
-    letter-spacing: var(--tracking-wide);
-  }
-  #trainingManagerPanel input[type='number'],
-  #trainingManagerPanel input[type='text'] {
-    font-size: var(--text-base);
-    padding: var(--space-1) var(--space-1);
-  }
+    #trainingManagerPanel {
+      min-width: 140px;
+      max-width: 140px;
+      width: 140px;
+    }
+    /* The human-training panel keeps its desktop width on a phone. */
+    human-training-panel #trainingManagerPanel {
+      min-width: 180px;
+      max-width: 200px;
+      width: 200px;
+    }
+    #trainingManagerPanel .panel-section {
+      padding: var(--space-2) var(--space-1\.5);
+    }
+    #trainingManagerPanel .section-title {
+      font-size: var(--text-xs);
+      letter-spacing: var(--tracking-wide);
+    }
+    #trainingManagerPanel input[type='number'],
+    #trainingManagerPanel input[type='text'] {
+      font-size: var(--text-base);
+      padding: var(--space-1) var(--space-1);
+    }
+    /* The compact stepper row keeps its own, tighter padding. */
+    #trainingManagerPanel .num-input-row-sm input[type='number'] {
+      padding: var(--space-0\.5) var(--space-1);
+    }
 
-  #trafficStatsPanel {
-    min-width: 140px;
-    max-width: 140px;
-    width: 140px;
-  }
-  #trafficStatsPanel input[type='text'] {
-    font-size: var(--text-base);
-    padding: var(--space-1) var(--space-1);
-  }
+    #trafficStatsPanel {
+      min-width: 140px;
+      max-width: 140px;
+      width: 140px;
+    }
+    #trafficStatsPanel input[type='text'] {
+      font-size: var(--text-base);
+      padding: var(--space-1) var(--space-1);
+    }
 
-  #topControls {
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    padding: var(--space-1) var(--space-1\.5);
-    max-width: calc(100vw - var(--space-5));
-  }
+    #topControls {
+      flex-wrap: wrap;
+      gap: var(--space-1);
+      padding: var(--space-1) var(--space-1\.5);
+      max-width: calc(100vw - var(--space-5));
+    }
 
-  /* Full-screen app pages lock scrolling; the landing page must scroll. */
-  html:has(body:not(.main-page)),
-  body:not(.main-page) {
-    overflow: hidden;
-    width: 100%;
-    height: 100dvh;
-  }
+    /* Full-screen app pages lock scrolling; the landing page must scroll. */
+    html:has(body:not(.main-page)),
+    body:not(.main-page) {
+      overflow: hidden;
+      width: 100%;
+      height: 100dvh;
+    }
 
-  editor-toolbar {
-    /* World editor bottom toolbar stays visible on mobile, but only the Graph
+    editor-toolbar {
+      /* World editor bottom toolbar stays visible on mobile, but only the Graph
        editor + Inspect tools — the markings group and its divider are hidden. */
-    display: flex;
-  }
-  #editorToolbar #editorMarkingsGroup,
-  #editorMarkingsDivider {
-    display: none;
+      display: flex;
+    }
+    #editorToolbar #editorMarkingsGroup,
+    #editorMarkingsDivider {
+      display: none;
+    }
   }
 }

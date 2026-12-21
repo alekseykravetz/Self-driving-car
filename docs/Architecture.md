@@ -712,9 +712,13 @@ documented fully in [DesignSystem.md](DesignSystem.md). Key rules:
   `var(--text-*)`, `var(--radius-*)` tokens.
 - **CSS follows the same Atomic Design hierarchy** as the TS components:
   atoms → molecules → organisms → templates → pages.
-- **Each page loads one entry CSS** (`simulator.css`, `landing.css`, etc.) that
-  imports the shared `index.css` (tokens + atoms + molecules + organisms) plus
-  its template.
+- **Each page links three stylesheets**: the shared `styles/index.css`
+  (tokens + atoms + molecules + organisms), its template, then
+  `styles/pages/_mobile.css`.
+- **Every stylesheet is in one cascade layer** named after its folder
+  (`tokens, base, atoms, molecules, organisms, templates, pages`): a later
+  layer overrides an earlier one with a plain selector, whatever the
+  specificity. `scripts/css-layers.mjs` is the single description.
 
 See [DesignSystem.md](DesignSystem.md) for the full token reference, file
 inventory, and usage rules.

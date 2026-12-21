@@ -34,7 +34,7 @@ Read each one. Note:
 
 ### Step 2 — Extract CSS design tokens
 
-Read the project's CSS entry points: `styles/tokens.css` (design tokens — the single source of truth), `styles/index.css` (shared core), and the page entries `styles/simulator.css`, `styles/landing.css`, `styles/race.css`, `styles/world.css`. The `styles/` folder follows Atomic Design: `atoms/` → `molecules/` → `organisms/` → `templates/` → `pages/`. Extract all design tokens as Pencil variables:
+Read the project's CSS entry points: `styles/tokens.css` (design tokens — the single source of truth), `styles/index.css` (shared core, linked first by every page), and the page templates under `styles/templates/` (each page links one, then `styles/pages/_mobile.css`). The `styles/` folder follows Atomic Design: `atoms/` → `molecules/` → `organisms/` → `templates/` → `pages/`. Extract all design tokens as Pencil variables:
 
 | CSS concept                        | Pencil equivalent                   |
 | ---------------------------------- | ----------------------------------- |

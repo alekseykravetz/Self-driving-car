@@ -1,9 +1,0 @@
-/* ═══════════════════════════════════════════════════════════════════
-   Simulator Page (training, traffic, human-training)
-   ═══════════════════════════════════════════════════════════════════ */
-
-@import './index.css';
-@import './templates/_simulator-layout.css';
-
-/* Mobile-responsive overrides — must load last so they win the cascade */
-@import './pages/_mobile.css';

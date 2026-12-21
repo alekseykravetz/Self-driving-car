@@ -34,7 +34,8 @@ Tests live in these directories:
 - Baselines are stored in `tests/visual/baselines/` and must be committed.
 - Visual tests start a local server on `:9090` automatically (Playwright webServer config).
 - **Chromium only** — no cross-browser visual testing yet.
-- **Config:** `tests/visual/playwright.config.ts` — single-worker, retries 2 in CI, snapshot path template.
+- **Config:** `tests/visual/playwright.config.ts` — single-worker, retries 2 in CI, snapshot path template. Like the browser tests it honours `PW_CHANNEL`: `PW_CHANNEL=chrome npm run test:visual` runs against the installed Chrome, with no `playwright install` download.
+- **Baselines are machine-sensitive.** They were recorded with the downloaded Chromium; on another machine a full-page shot can differ in height before any change (the mobile landing page did, by 46 px, on Windows with installed Chrome). Run the suite on the untouched branch first, so that only a NEW failure counts.
 - **Test hook:** Append `?paused=1` to the URL to freeze the animation loop for deterministic screenshots. All spec files use this and mask all `<canvas>` elements via `page.locator('canvas')` so the pixel comparison covers only the stable HTML/CSS UI chrome. `maxDiffPixelRatio: 0.03` accommodates the ~2% cross-platform font anti-aliasing variance between macOS (CoreText) and Linux (FreeType).
 - **Test files known to skip due to DOM dependencies:**
   - `CarLoader` class (constructor creates DOM elements) — only pure functions tested

@@ -131,7 +131,7 @@ Replace the world editor's limited editor toolbar and overcrowded shortcuts tool
 - `styles/tokens.css` — design tokens (colors, spacing, typography, radii)
 - `styles/index.css` — register the new organism CSS here
 - `styles/templates/_world-editor.css` — world editor layout (panel positioning)
-- `styles/world.css` — world editor page entry CSS
+- `styles/templates/_world-editor.css` — world editor page template (linked by `html/world.html` after `styles/index.css`)
 
 ### Test files
 

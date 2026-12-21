@@ -86,7 +86,7 @@ A module imports only its own layer and lower ones. `scripts/layers.mjs` is the 
   - Touch and pen go through `PointerGestures` (`ts/input/pointerGestures.ts`); no raw `touch*` listener outside `ts/car/controls/phoneControls.ts`. `[lint]`
 - **CSS** (Atomic Design: `styles/atoms/`, `styles/molecules/`, `styles/organisms/`, `styles/templates/`, `styles/pages/`)
   - No raw colour outside `styles/tokens.css`; spacing, font sizes and radii use `var(--space-*)`, `var(--text-*)`, `var(--radius-*)`; no selector defined in two stylesheets; no `#id` selector in atoms or molecules. Existing font-size, duplicate and `#id` debts are frozen in `scripts/check-repo.baseline.json`: a new one fails, and after fixing one run `npm run check:repo -- --update-baseline`. `[check]`
-  - Each page has `<meta charset>` first, the Google Fonts link, and exactly one module entry whose `ts/` source exists. `[check]`
+  - Each page has `<meta charset>` first, the Google Fonts link, exactly one module entry whose `ts/` source exists, and links `styles/index.css`, one template and (optionally) `styles/pages/_mobile.css`, in that order; every stylesheet is in exactly one cascade layer named after its folder (`scripts/css-layers.mjs`) — override with a later layer, never with specificity or `!important`. `[check]` `[test: tests/unit/scripts/cssLayers.test.ts]`
 - **Persistence**
   - `localStorage` only through `ts/storage/localStore.ts` (`LS_KEYS`): reads never throw, writes return `false` when refused. `[lint]`
   - `.world` / `.car` data is validated at every ingress by `parseWorldInfo` / `parseCarInfo`; a page host loads with `loadWorldOrEmpty`, never `World.load` on stored data. `[review]`

@@ -109,6 +109,9 @@
 }
 
 .traffic-car-remove:hover {
+  /* The generic button hover (white fill) is in an earlier layer and no
+     longer reaches past the `transparent` above; state it here. */
+  background: white;
   color: var(--color-accent-red);
 }
 
