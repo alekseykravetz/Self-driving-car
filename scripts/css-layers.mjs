@@ -238,3 +238,109 @@ export function pageStylesheetProblems(page, html) {
         `${page}: must link /${ENTRY}, then one /styles/templates/*.css, then (optionally) /styles/pages/_mobile.css — found ${hrefs.length ? hrefs.map((h) => '/' + h).join(', ') : 'none'}.`,
       ];
 }
+
+/** Where the self-hosted font files live, and the one every page preloads. */
+export const FONT_DIR = 'assets/fonts';
+export const PRELOADED_FONT = 'assets/fonts/space-grotesk-latin.woff2';
+
+/**
+ * What is wrong with the fonts of one page. Fonts are self-hosted: a page
+ * loads no stylesheet and no font from another origin, and it preloads the
+ * UI font, which is otherwise discovered only after two stylesheets.
+ */
+export function pageFontProblems(page, html) {
+  const problems = [];
+  const links = [...html.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]);
+  const attr = (tag, name) =>
+    tag.match(new RegExp(`\\b${name}="([^"]*)"`, 'i'))?.[1] ?? null;
+  for (const tag of links) {
+    const rel = attr(tag, 'rel') ?? '';
+    const href = attr(tag, 'href') ?? '';
+    const loads = /\b(stylesheet|preload|preconnect|dns-prefetch)\b/.test(rel);
+    if (loads && /^(https?:)?\/\//.test(href)) {
+      problems.push(
+        `${page}: <link rel="${rel}" href="${href}"> loads from another origin. Fonts and styles are self-hosted (${FONT_DIR}/, styles/).`,
+      );
+    }
+  }
+  const preloads = links.filter(
+    (tag) =>
+      /\bpreload\b/.test(attr(tag, 'rel') ?? '') &&
+      attr(tag, 'href') === '/' + PRELOADED_FONT,
+  );
+  if (preloads.length !== 1) {
+    problems.push(
+      `${page}: must preload /${PRELOADED_FONT} exactly once (found ${preloads.length}).`,
+    );
+  } else if (
+    attr(preloads[0], 'as') !== 'font' ||
+    attr(preloads[0], 'type') !== 'font/woff2' ||
+    !/\bcrossorigin\b/i.test(preloads[0])
+  ) {
+    // Without `crossorigin` the browser fetches the font twice.
+    problems.push(
+      `${page}: the font preload needs as="font", type="font/woff2" and crossorigin.`,
+    );
+  }
+  return problems;
+}
+
+/**
+ * What is wrong with the `@font-face` rules. `sources` maps a stylesheet path
+ * to its text, `fontFiles` lists the files under `assets/fonts/`. Every rule
+ * is in `styles/tokens.css`, points at one existing local file with a
+ * relative URL and uses `font-display: swap`; every font file is used.
+ */
+export function fontFaceProblems(sources, fontFiles) {
+  const problems = [];
+  const used = new Set();
+  const HOME = 'styles/tokens.css';
+  for (const [file, text] of Object.entries(sources)) {
+    const css = text.replace(/\/\*[\s\S]*?\*\//g, '');
+    const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)];
+    if (faces.length > 0 && file !== HOME) {
+      problems.push(`${file}: @font-face rules belong in ${HOME}.`);
+    }
+    for (const [, body] of faces) {
+      const family = body.match(/font-family:\s*['"]?([^;'"]+)/)?.[1] ?? '?';
+      const urls = [...body.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map(
+        (m) => m[1],
+      );
+      if (urls.length !== 1) {
+        problems.push(
+          `${file}: the @font-face for '${family}' needs exactly one url(…) (found ${urls.length}).`,
+        );
+        continue;
+      }
+      if (/^([a-z]+:)?\/\//i.test(urls[0]) || urls[0].startsWith('/')) {
+        problems.push(
+          `${file}: the @font-face for '${family}' must use a relative url into ${FONT_DIR}/, not ${urls[0]}.`,
+        );
+        continue;
+      }
+      const target = resolveImport(file, urls[0]);
+      used.add(target);
+      if (!fontFiles.includes(target)) {
+        problems.push(
+          `${file}: the @font-face for '${family}' points at ${target}, which does not exist.`,
+        );
+      }
+      if (!/font-display:\s*swap\b/.test(body)) {
+        problems.push(
+          `${file}: the @font-face for '${family}' needs font-display: swap (text must show before the font arrives).`,
+        );
+      }
+    }
+  }
+  for (const font of fontFiles) {
+    if (!used.has(font)) {
+      problems.push(`${font}: no @font-face rule uses this file.`);
+    }
+  }
+  if (!fontFiles.includes(PRELOADED_FONT)) {
+    problems.push(
+      `${PRELOADED_FONT}: the font every page preloads is missing.`,
+    );
+  }
+  return problems;
+}
