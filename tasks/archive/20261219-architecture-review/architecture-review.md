@@ -980,6 +980,8 @@ Each item is independently shippable and written to be handed to the planner. Or
 - **Licence (added 2026-12-22).** The font files carry their copyright notice and only the licence URL in their metadata, so each family's `OFL.txt` from its upstream repository now sits beside the files as `assets/fonts/OFL-*.txt`.
 - **Open.** The site still cannot be hosted under a sub-path (absolute `/js/`, `/styles/`, `/assets/` URLs), and `modulepreload` lists were not generated (B5 marks both as optional).
 
+**Archived (2026-12-22).** Every roadmap item is merged to `master` (#58–#66), except the versioned `js/<build-id>/` deploys of item 38, skipped by the owner's decision. The "Open" lines of the Status notes above list what was deliberately left.
+
 ---
 
 ## 10. Scope and confidence
