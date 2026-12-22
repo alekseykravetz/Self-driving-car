@@ -1,12 +1,19 @@
 # Fonts
 
 The two web fonts of the app, self-hosted so that no page loads anything from
-another origin. Both are licensed under the SIL Open Font License 1.1
-(<https://openfontlicense.org>, <https://scripts.sil.org/OFL>). Each file
-carries its copyright notice and the licence URL in its own metadata:
+another origin. Both are licensed under the SIL Open Font License 1.1. The
+licence lets anyone use, bundle and redistribute the fonts as long as every
+copy comes with the copyright notice and the licence text, so both travel with
+the files:
 
-- Copyright 2020 The Space Grotesk Project Authors (<https://github.com/floriankarsten/space-grotesk>)
-- Copyright 2020 The JetBrains Mono Project Authors (<https://github.com/JetBrains/JetBrainsMono>)
+| Family         | Copyright and licence text | Upstream                                          |
+| -------------- | -------------------------- | ------------------------------------------------- |
+| Space Grotesk  | `OFL-space-grotesk.txt`    | <https://github.com/floriankarsten/space-grotesk> |
+| JetBrains Mono | `OFL-jetbrains-mono.txt`   | <https://github.com/JetBrains/JetBrainsMono>      |
+
+Keep each `OFL-*.txt` next to its font files: `scripts/publish-site.sh` copies
+the whole `assets/` folder, so the published site carries them too. A font
+added here needs its own licence file beside it.
 
 | File                             | Family         | Weights            | Subset    |
 | -------------------------------- | -------------- | ------------------ | --------- |
