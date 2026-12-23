@@ -117,6 +117,7 @@ export class TrainingSimulator extends SimulatorShell {
     }
 
     this.#initDockedLayout();
+    this.#initHideControls();
     this.#initPauseToggleClicks();
     this.#initKeyboardManager();
     this.initModal?.setKeyboardManager(this.#keyboardManager);
@@ -141,6 +142,16 @@ export class TrainingSimulator extends SimulatorShell {
             : 'camera-big',
         ),
     );
+  }
+
+  /** Hidden controls leave the map, the bar with Next gen, and the pool. */
+  #initHideControls(): void {
+    const { toolbarPanel } = this;
+    toolbarPanel.setControlsHiddenListener((hidden) =>
+      this.#panel.setPoolFloating(hidden),
+    );
+    toolbarPanel.setQuickAction('dna', 'Next gen');
+    toolbarPanel.setQuickActionListener(() => this.#nextGeneration());
   }
 
   #initPauseToggleClicks(): void {
@@ -217,11 +228,7 @@ export class TrainingSimulator extends SimulatorShell {
       rng: this.rng,
     });
 
-    panel.setNextGenerationListener(() => {
-      this.#syncSettingsFromPanel();
-      panel.clearPoolSelection();
-      this.session.nextGeneration();
-    });
+    panel.setNextGenerationListener(() => this.#nextGeneration());
     panel.setNewTrainingListener(() => this.openInitModal('new'));
     panel.setSaveListener(() => this.#savePool());
     panel.setDiscardListener(() => {
@@ -264,6 +271,12 @@ export class TrainingSimulator extends SimulatorShell {
   #syncSettingsFromPanel(): void {
     this.session.setSettings(this.#panel.getSettings());
     this.session.setCarConfig(this.#panel.getCarSettings());
+  }
+
+  #nextGeneration(): void {
+    this.#syncSettingsFromPanel();
+    this.#panel.clearPoolSelection();
+    this.session.nextGeneration();
   }
 
   #newTraining(): void {

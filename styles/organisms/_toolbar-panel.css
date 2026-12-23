@@ -202,6 +202,11 @@ shortcuts-toolbar {
   pointer-events: auto;
 }
 
+/* "Hide controls": only the bar stays. */
+#topControls.controls-hidden > :is(.setup-top-row, .tool-rail, .tool-menu) {
+  display: none;
+}
+
 #animationLoopToolbar {
   display: flex;
   align-items: center;
@@ -218,6 +223,7 @@ shortcuts-toolbar {
 .loop-pause-btn:focus-visible,
 .race-panel-btn:focus-visible,
 .reset-time-btn:focus-visible,
+.bar-btn:focus-visible,
 .tracking-car-picker .num-btn:focus-visible {
   outline: 2px solid var(--color-accent-green);
   outline-offset: 2px;

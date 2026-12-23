@@ -252,4 +252,58 @@ describe('the tool rail around the page toolbars', () => {
     expect(changed).toHaveBeenCalledTimes(5);
     setup.remove();
   });
+
+  it('hides the controls for a page that listens, and closes what is open', () => {
+    const setup = createWithToolbars('playback');
+    const button = setup.querySelector<HTMLButtonElement>('#hideControlsBtn')!;
+    const menu = setup.querySelector<HTMLElement>('.tool-menu')!;
+    const picker = setup.querySelector<HTMLElement>('#worldPicker')!;
+    expect(button.hidden).toBe(true);
+
+    const changed = vi.fn();
+    setup.setControlsHiddenListener(changed);
+    expect(button.hidden).toBe(false);
+    expect(setup.controlsHidden).toBe(false);
+    setup.querySelector<HTMLButtonElement>('.rail-btn')!.click();
+    picker.hidden = false;
+    expect(menu.hidden).toBe(false);
+
+    button.click();
+    expect(setup.controlsHidden).toBe(true);
+    expect(setup.classList.contains('controls-hidden')).toBe(true);
+    expect(menu.hidden).toBe(true);
+    expect(picker.hidden).toBe(true);
+    expect(button.textContent).toBe('Show controls');
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+
+    button.click();
+    expect(setup.classList.contains('controls-hidden')).toBe(false);
+    expect(button.textContent).toBe('Hide controls');
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(changed.mock.calls).toEqual([[true], [false]]);
+    setup.remove();
+  });
+
+  it('shows the quick action only while the controls are hidden', () => {
+    const setup = createWithToolbars('playback');
+    const action = setup.querySelector<HTMLButtonElement>('#quickActionBtn')!;
+    const toggle = setup.querySelector<HTMLButtonElement>('#hideControlsBtn')!;
+    toggle.click();
+    expect(action.hidden).toBe(true); // Nobody would hear it.
+    toggle.click();
+
+    const act = vi.fn();
+    setup.setQuickAction('dna', 'Next gen');
+    setup.setQuickActionListener(act);
+    expect(action.hidden).toBe(true);
+    toggle.click();
+    expect(action.hidden).toBe(false);
+    expect(action.textContent?.trim()).toBe('Next gen');
+    expect(action.querySelector('app-icon')?.getAttribute('name')).toBe('dna');
+    action.click();
+    expect(act).toHaveBeenCalledTimes(1);
+    toggle.click();
+    expect(action.hidden).toBe(true);
+    setup.remove();
+  });
 });

@@ -5,6 +5,7 @@ import type { ToolbarViewportMode } from '../molecules/modeControls.js';
 import { ToolbarAssetSelectors } from './assetSelectors.js';
 import type { UnifiedWorldEntry } from '../../store/types.js';
 import type { CarInfo } from '../../car/car.js';
+import type { IconName } from '../atoms/iconRegistry.js';
 import { fillSlots, takeChildren } from '../atoms/slots.js';
 import { readNumInput, wireNumInputRows } from '../molecules/numInputRow.js';
 import { ToolRail } from '../molecules/toolRail.js';
@@ -32,6 +33,9 @@ export class WorldSetupElement extends HTMLElement {
   #_showCameraDebug: boolean = false;
   #onRenderIntervalChange: ((interval: number) => void) | null = null;
   #onFreezeChange: ((state: FreezeState) => void) | null = null;
+  #controlsHidden = false;
+  #onControlsHiddenChange: ((hidden: boolean) => void) | null = null;
+  #onQuickAction: (() => void) | null = null;
 
   /** Rendered once: a reconnect keeps the DOM, state and listeners. */
   #rendered = false;
@@ -56,6 +60,7 @@ export class WorldSetupElement extends HTMLElement {
     this.#modeControls.init();
     this.#initRenderInterval();
     this.#initFreeze();
+    this.#initHideControls();
 
     // The import dialog opens over the page: do not leave the picker behind it.
     const worldPicker = this.querySelector<HTMLElement>('#worldPicker');
@@ -113,6 +118,39 @@ export class WorldSetupElement extends HTMLElement {
     };
     enabled.addEventListener('change', report);
     range.addEventListener('change', report);
+  }
+
+  #initHideControls(): void {
+    this.querySelector('#hideControlsBtn')?.addEventListener('click', () => {
+      this.#setControlsHidden(!this.#controlsHidden);
+      this.#onControlsHiddenChange?.(this.#controlsHidden);
+    });
+    this.querySelector('#quickActionBtn')?.addEventListener('click', () =>
+      this.#onQuickAction?.(),
+    );
+  }
+
+  #setControlsHidden(hidden: boolean): void {
+    this.#controlsHidden = hidden;
+    this.classList.toggle('controls-hidden', hidden);
+    if (hidden) {
+      this.#toolRail.close();
+      this.querySelectorAll<HTMLElement>('.asset-popover').forEach(
+        (picker) => (picker.hidden = true),
+      );
+    }
+    const button = this.querySelector<HTMLElement>('#hideControlsBtn');
+    if (button) {
+      button.textContent = hidden ? 'Show controls' : 'Hide controls';
+      button.setAttribute('aria-pressed', String(hidden));
+    }
+    this.#syncQuickAction();
+  }
+
+  /** The action is in the bar only while its own button is hidden. */
+  #syncQuickAction(): void {
+    const button = this.querySelector<HTMLElement>('#quickActionBtn');
+    if (button) button.hidden = !this.#controlsHidden || !this.#onQuickAction;
   }
 
   disconnectedCallback(): void {
@@ -201,6 +239,34 @@ export class WorldSetupElement extends HTMLElement {
     if (input) input.value = String(range);
     const row = this.querySelector<HTMLElement>('[data-freeze-range]');
     if (row) row.hidden = !enabled;
+  }
+
+  /** Only the playback bar is shown. Not stored: a reload shows everything. */
+  get controlsHidden(): boolean {
+    return this.#controlsHidden;
+  }
+
+  /**
+   * The user hid the controls or brought them back. The button is there only
+   * for a page that listens, because the page hides its side panel itself.
+   */
+  setControlsHiddenListener(listener: (hidden: boolean) => void): void {
+    this.#onControlsHiddenChange = listener;
+    const button = this.querySelector<HTMLElement>('#hideControlsBtn');
+    if (button) button.hidden = false;
+  }
+
+  /** The page's main action, in the bar while the controls are hidden. */
+  setQuickAction(icon: IconName, label: string): void {
+    const button = this.querySelector('#quickActionBtn');
+    button?.querySelector('app-icon')?.setAttribute('name', icon);
+    const name = button?.querySelector('span');
+    if (name) name.textContent = label;
+  }
+
+  setQuickActionListener(listener: () => void): void {
+    this.#onQuickAction = listener;
+    this.#syncQuickAction();
   }
 
   showWorldEditorActions(): void {

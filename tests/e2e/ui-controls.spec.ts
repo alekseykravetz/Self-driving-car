@@ -454,6 +454,91 @@ test.describe('Training', () => {
     await expect(page.locator('#cameraCanvas')).toBeVisible();
   });
 
+  test('hidden controls leave the map, the bar and the pool', async ({
+    page,
+  }) => {
+    const windowWidth = page.viewportSize()!.width;
+    const mapWidth = async () =>
+      (await page.locator('#gameCanvas').boundingBox())?.width;
+    const panel = page.locator('training-panel');
+    const rows = page.locator('#poolTableBody tr');
+    const toggle = page.locator('#hideControlsBtn');
+    const generation = page.locator('#stat-gen');
+    const before = await mapWidth();
+    await expect(rows).toHaveCount(3);
+    await press(page, 'loopPauseBtn');
+    await rows.nth(1).click();
+    await page.locator('[data-tab="car"]').click();
+
+    await toggle.click();
+    await expect.poll(mapWidth).toBe(windowWidth);
+    for (const id of [
+      'loadWorldBtn',
+      'statsPanel',
+      'nextGenBtn',
+      'carHeight',
+    ]) {
+      await expect(page.locator(`#${id}`)).toBeHidden();
+    }
+    await expect(page.locator('.tool-rail')).toBeHidden();
+    await expect(page.locator('.panel-tabs')).toBeHidden();
+    await expect(page.locator('#miniMapCanvas')).toBeVisible();
+    await expect(page.locator('#loopPauseBtn')).toBeVisible();
+
+    // The pool is the same table: the picked row is still picked.
+    await expect(rows.nth(1)).toBeVisible();
+    await expect(rows.nth(1)).toHaveClass(/selected/);
+
+    // Drag the card's corner: down to its limits, then as far as the map goes.
+    const card = async () => (await panel.boundingBox())!;
+    const drag = async (dx: number, dy: number): Promise<void> => {
+      const handle = (await page.locator('.pool-card-handle').boundingBox())!;
+      const [x, y] = [handle.x + 10, handle.y + 10];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y + dy, { steps: 3 });
+      await page.mouse.up();
+    };
+    expect(await card()).toMatchObject({ width: 300, height: 236 });
+    await drag(-60, 40);
+    expect(await card()).toMatchObject({ width: 360, height: 276 });
+    await drag(400, -300);
+    expect(await card()).toMatchObject({ width: 230, height: 130 });
+    await drag(-900, 580);
+    const largest = await card();
+    expect(largest.width).toBe(560);
+    expect(largest.height).toBeLessThanOrEqual(560);
+    await page.setViewportSize({ width: windowWidth, height: 480 });
+    const bar = page.locator('.playback-bar');
+    await expect
+      .poll(async () => {
+        const { y, height } = await card();
+        return y + height < (await bar.boundingBox())!.y;
+      })
+      .toBe(true);
+    await page.setViewportSize({ width: windowWidth, height: 720 });
+
+    // Everything is back as it was.
+    await toggle.click();
+    await expect.poll(mapWidth).toBe(before);
+    await expect(page.locator('[data-tab="car"]')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.locator('#carHeight')).toBeVisible();
+    await expect(page.locator('#cameraCanvas')).toBeVisible();
+    await expect(page.locator('.tool-rail')).toBeVisible();
+    await expect(page.locator('#poolCount')).toHaveValue('3');
+    expect((await panel.boundingBox())!.width).toBe(320);
+
+    // The bar's own Next gen does what the panel's does.
+    await toggle.click();
+    await expect(generation).toHaveText('0');
+    await page.locator('#quickActionBtn').click();
+    await page.locator('#loopPauseBtn').click();
+    await expect(generation).toHaveText('1');
+  });
+
   test('the mini-map keeps its colours when the Brain tab opens', async ({
     page,
   }) => {

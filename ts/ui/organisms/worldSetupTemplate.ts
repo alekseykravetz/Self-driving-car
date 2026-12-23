@@ -196,5 +196,10 @@ ${MENUS.map(toolMenu).join('')}
           &rarr;
         </button>
       </div>
+      <button type="button" id="quickActionBtn" class="bar-btn bar-btn--primary" hidden>
+        <app-icon></app-icon>
+        <span></span>
+      </button>
+      <button type="button" id="hideControlsBtn" class="bar-btn" aria-pressed="false" hidden>Hide controls</button>
     </div>
 `;

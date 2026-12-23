@@ -12,7 +12,15 @@ import { CarConfigPanel } from '../molecules/carConfigPanel.js';
 import { fillSlots, takeChildren } from '../atoms/slots.js';
 import { readNumInput } from '../molecules/numInputRow.js';
 import { PanelTabs } from '../molecules/panelTabs.js';
+import { ResizableCard, type CardSizes } from '../molecules/resizableCard.js';
 import { PoolTable } from './poolTable.js';
+
+const POOL_CARD_SIZES: CardSizes = {
+  start: { width: 300, height: 236 },
+  large: { width: 420, height: 420 },
+  min: { width: 230, height: 130 },
+  max: { width: 560, height: 560 },
+};
 
 /** The numbers of the Statistics section. */
 export interface TrainingStatsView {
@@ -48,6 +56,7 @@ export class TrainingPanelElement extends HTMLElement {
   #carConfigPanel!: CarConfigPanel;
   #poolTable!: PoolTable;
   #tabs!: PanelTabs;
+  #poolCard: ResizableCard | null = null;
 
   // Cached values to avoid unnecessary DOM writes per frame.
   #cachedIteration: number = -1;
@@ -162,6 +171,16 @@ export class TrainingPanelElement extends HTMLElement {
     this.#poolTable = new PoolTable(this);
     this.#tabs = new PanelTabs(this);
     this.#tabs.setChangeListener((tab) => this.#tabChangeListener(tab));
+    const handle = this.querySelector<HTMLElement>('.pool-card-handle');
+    const sizeButton = this.querySelector<HTMLElement>('#poolCardSizeBtn');
+    if (handle && sizeButton) {
+      this.#poolCard = new ResizableCard(
+        this,
+        handle,
+        sizeButton,
+        POOL_CARD_SIZES,
+      );
+    }
 
     // Idle is off until told otherwise: dim the row + hide the range.
     this.setIdleEnabled(false);
@@ -265,6 +284,16 @@ export class TrainingPanelElement extends HTMLElement {
   /** The open tab: `train`, `brain` or `car`. */
   get selectedTab(): string {
     return this.#tabs.selected;
+  }
+
+  /**
+   * Turn the panel into a card over the map that shows the pool alone, or back.
+   * It is the same table, so the rows, the picked ones and the open tab stay;
+   * the stylesheet hides the rest (`.pool-card`).
+   */
+  setPoolFloating(floating: boolean): void {
+    this.classList.toggle('pool-card', floating);
+    this.#poolCard?.setOpen(floating);
   }
 
   /** Dim the idle cell (it then reads "Off") and hide the range input. */

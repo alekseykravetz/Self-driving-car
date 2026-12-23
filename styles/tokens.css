@@ -287,4 +287,6 @@
   --size-side-panel: 320px;
   --size-panel-view: 180px;
   --size-map-strip: 216px;
+  /* The scale label drawn on the map, with the gap before it. */
+  --size-scale-label: 92px;
 }

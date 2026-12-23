@@ -159,6 +159,14 @@
       left: var(--space-2\.5);
     }
 
+    /* Until the phone layout exists; a window made narrow can still go back. */
+    #topControls:not(.controls-hidden) #hideControlsBtn {
+      display: none;
+    }
+    .docked ~ #simulatorToolbar:has(.controls-hidden) {
+      right: 0;
+    }
+
     /* The bar is only the choice of car to follow. */
     #animationLoopToolbar {
       display: none;
@@ -241,6 +249,16 @@
     }
     training-panel .panel-actions :is(.btn-lg, .btn-sm) {
       flex: none;
+    }
+    /* The pool card keeps its own size and its scrolling table. */
+    #simulatorLayout training-panel.pool-card {
+      min-width: 0;
+      max-width: calc(100% - 2 * var(--size-edge-gap));
+      overflow: hidden;
+    }
+    #simulatorLayout .pool-card > .panel-tab-body {
+      flex: 1;
+      overflow: hidden;
     }
     /* The human-training panel keeps its desktop width on a phone. */
     human-training-panel #trainingManagerPanel {

@@ -258,7 +258,7 @@ const ORGANISMS: Exhibit[] = [
     title: 'World setup (tool rail)',
     tag: 'world-setup',
     backdrop: 'canvas',
-    note: 'The frame of a page’s controls: the world and car pickers, the tool rail with its menus and the playback bar, filled with the page’s other toolbars, and with the world editor’s storage actions shown. The pickers list the real store: a pick here changes the active world or cars of the other pages.',
+    note: 'The frame of a page’s controls: the world and car pickers, the tool rail with its menus and the playback bar, filled with the page’s other toolbars, and with the world editor’s storage actions shown. “Hide controls” leaves only the bar, with a sample action in it. The pickers list the real store: a pick here changes the active world or cars of the other pages.',
     mount(stage) {
       const setup = new WorldSetupElement();
       const layers = new WorldLayersToolbarElement();
@@ -276,6 +276,9 @@ const ORGANISMS: Exhibit[] = [
       }
       place(stage, setup, 'gallery-frame');
       keys.setShortcuts(SAMPLE_SHORTCUTS);
+      setup.setControlsHiddenListener(() => {});
+      setup.setQuickAction('dna', 'Next gen');
+      setup.setQuickActionListener(() => {});
       void StoreManager.init()
         .then(() => {
           if (!setup.isConnected) return;
