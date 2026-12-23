@@ -11,14 +11,15 @@ import type { Locator, Page } from '@playwright/test';
 /** Ids whose value is now set through another control. */
 const MOVED: Record<string, string> = {
   renderInterval: 'settingRenderInterval',
+  idleRange: 'settingIdleRange',
 };
 
 /**
  * Make the control with this id usable and return it. `host` is the element it
  * lives in, for an id that is on a page twice (`#saveBtn`).
  *
- * A control of a tool menu needs its menu open, and a car parameter in the
- * training panel its section, which starts collapsed.
+ * A control of a tool menu needs its menu open, one in a tab of the side panel
+ * its tab, and a car parameter elsewhere its section, which starts collapsed.
  */
 export async function openControl(
   page: Page,
@@ -37,6 +38,13 @@ export async function openControl(
       (el) => el.closest<HTMLElement>('.tool-menu[hidden]')?.dataset.menu,
     );
   if (menu) await page.locator(`.rail-btn[data-menu="${menu}"]`).click();
+  const tab = await control
+    .first()
+    .evaluate(
+      (el) =>
+        el.closest<HTMLElement>('[data-tab-panel][hidden]')?.dataset.tabPanel,
+    );
+  if (tab) await page.locator(`[data-tab="${tab}"]`).click();
   const collapsed = page.locator('#carConfigSection.collapsed', {
     has: page.locator(`#${id}`),
   });
@@ -52,8 +60,21 @@ async function closeMenu(page: Page): Promise<void> {
   if ((await close.count()) > 0) await close.click();
 }
 
+/**
+ * Where the side panel has a Brain tab, that tab is what shows the network:
+ * open it, or go back to the first tab. False on the other pages.
+ */
+async function toggleBrainTab(page: Page): Promise<boolean> {
+  const brain = page.locator('[data-tab="brain"]');
+  if ((await brain.count()) === 0) return false;
+  const open = (await brain.getAttribute('aria-selected')) === 'true';
+  await (open ? page.locator('[data-tab]').first() : brain).click();
+  return true;
+}
+
 /** Open the control, click it and put its menu away. */
 export async function press(page: Page, id: string, host = ''): Promise<void> {
+  if (id === 'showVisualizer' && (await toggleBrainTab(page))) return;
   await (await openControl(page, id, host)).click();
   await closeMenu(page);
 }

@@ -210,62 +210,20 @@ export class WorldTrainingStrategy {
       return;
     }
 
-    this.#parent.viewport.reset();
-    const viewPoint = scale(this.#parent.viewport.getOffset(), -1);
-    // The one visible rectangle of this frame: the world, the cars and the
-    // heatmap are all culled by it.
-    const visible = this.#parent.viewport.getVisibleBounds();
-
-    this.#parent.world.draw(this.#parent.gameCtx, {
-      viewPoint,
-      showStartMarkings: false,
-      layers: this.#parent.worldLayers,
-      screenBounds: visible,
-      renderRadius: this.#parent.viewport.getRenderRadius(),
-    });
-    this.#parent.viewport.drawScaleIndicator(this.#parent.gameCtx);
-
-    // Cull cars by what is on screen (plus a margin for a car straddling the
-    // edge). The rectangle follows the zoom: zoomed out, every visible car is
-    // drawn; zoomed in, cars far off screen are not converted at all.
-    const {
-      top: viewportTop,
-      bottom: viewportBottom,
-      left: viewportLeft,
-      right: viewportRight,
-    } = carCullBounds(visible);
-    const settings = this.#parent.session.settings;
-    const drawMasks = settings.carCount <= 5000;
-
     const trackingKeys = this.#parent.toolbarPanel.trackingMode === 'keys';
     const keysCar = trackingKeys
       ? cars.find((c) => c.type === 'KEYS')
       : undefined;
     const trackedCar = keysCar ?? this.#parent.getBestTrackingCar(bestCar);
 
-    drawSimulatorCars(
-      this.#parent.gameCtx,
-      cars,
-      this.#parent.session.bestPool,
-      viewportTop,
-      viewportBottom,
-      drawMasks,
-      'gold',
-      this.#parent.session.prevPoolCars,
-      'deepskyblue',
-      viewportLeft,
-      viewportRight,
-      trackingKeys,
-      trackedCar,
-    );
+    this.#parent.viewport.reset();
+    const viewPoint = scale(this.#parent.viewport.getOffset(), -1);
+    if (this.#parent.mapShown) {
+      this.#drawMap(viewPoint, trackedCar, trackingKeys);
+    }
 
-    this.#parent.drawHeatmap(visible);
-
-    const floatingMiniMap =
-      this.#parent.layoutToolbar.showMiniMap &&
-      !this.#parent.layoutToolbar.showVisualizer;
     this.#parent.miniMap.draw(
-      floatingMiniMap
+      this.#parent.miniMapGreenPalette
         ? {
             viewPoint,
             cars,
@@ -287,5 +245,54 @@ export class WorldTrainingStrategy {
       ? this.#parent.gameCtx
       : undefined;
     this.#parent.renderCameraView(trackedCar, { debugCtx });
+  }
+
+  /** The world, the cars and the heatmap on the map canvas. */
+  #drawMap(viewPoint: Point, trackedCar: Car, trackingKeys: boolean): void {
+    const { world, viewport } = this.#parent;
+    if (!world || !viewport) return;
+    const cars = this.#parent.session.cars;
+    // The one visible rectangle of this frame: the world, the cars and the
+    // heatmap are all culled by it.
+    const visible = viewport.getVisibleBounds();
+
+    world.draw(this.#parent.gameCtx, {
+      viewPoint,
+      showStartMarkings: false,
+      layers: this.#parent.worldLayers,
+      screenBounds: visible,
+      renderRadius: viewport.getRenderRadius(),
+    });
+    this.#parent.drawScale();
+
+    // Cull cars by what is on screen (plus a margin for a car straddling the
+    // edge). The rectangle follows the zoom: zoomed out, every visible car is
+    // drawn; zoomed in, cars far off screen are not converted at all.
+    const {
+      top: viewportTop,
+      bottom: viewportBottom,
+      left: viewportLeft,
+      right: viewportRight,
+    } = carCullBounds(visible);
+    const settings = this.#parent.session.settings;
+    const drawMasks = settings.carCount <= 5000;
+
+    drawSimulatorCars(
+      this.#parent.gameCtx,
+      cars,
+      this.#parent.session.bestPool,
+      viewportTop,
+      viewportBottom,
+      drawMasks,
+      'gold',
+      this.#parent.session.prevPoolCars,
+      'deepskyblue',
+      viewportLeft,
+      viewportRight,
+      trackingKeys,
+      trackedCar,
+    );
+
+    this.#parent.drawHeatmap(visible);
   }
 }

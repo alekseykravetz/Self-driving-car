@@ -389,3 +389,73 @@ describe('<training-panel> renders what it is given', () => {
     expect(panel.selectedPoolIndices.size).toBe(0);
   });
 });
+
+describe('<training-panel> says in words what the dots mean', () => {
+  const pool = (count: number): CarInfo[] =>
+    Array.from({ length: count }, () => CAR);
+  const render = (
+    panel: TrainingPanelElement,
+    storedPool: CarInfo[] | null,
+    carConfig = CAR,
+  ): void => panel.renderPool({ rows: [], storedPool, poolSize: 5, carConfig });
+  const words = (panel: TrainingPanelElement): (string | null)[] =>
+    ['text-pool', 'text-car-config', 'text-storage'].map(
+      (id) => byId(panel, id).textContent,
+    );
+
+  it('for the pool, the car and the storage', () => {
+    const panel = mount();
+    render(panel, null);
+    expect(words(panel)).toEqual([
+      'Not saved',
+      'Nothing saved',
+      'No saved cars',
+    ]);
+    render(panel, pool(5));
+    expect(words(panel)).toEqual([
+      'Saved 5 of 5',
+      'Same as saved',
+      '5 cars saved in this browser',
+    ]);
+    render(panel, pool(1), { ...CAR, width: CAR.width + 1 });
+    expect(words(panel)).toEqual([
+      'Saved 1, size is 5',
+      'Differs from saved',
+      '1 car saved in this browser',
+    ]);
+  });
+
+  it('repeats the pool and car colours on their tabs', () => {
+    const panel = mount();
+    const onTab = (tab: string): string | undefined =>
+      panel.querySelector(`[data-tab="${tab}"] .status-dot`)?.className;
+    render(panel, pool(4));
+    expect(onTab('train')).toBe('status-dot orange');
+    expect(onTab('car')).toBe('status-dot green');
+    expect(onTab('brain')).toBeUndefined();
+  });
+});
+
+describe('<training-panel> tabs', () => {
+  it('opens on Train and reports the tab the user opens', () => {
+    const panel = mount();
+    const opened = vi.fn();
+    panel.setTabChangeListener(opened);
+    expect(panel.selectedTab).toBe('train');
+    panel.querySelector<HTMLButtonElement>('[data-tab="brain"]')?.click();
+    expect(opened).toHaveBeenCalledWith('brain');
+    expect(panel.selectedTab).toBe('brain');
+  });
+
+  it('puts the canvas of the page into the Brain tab', () => {
+    const panel = new TrainingPanelElement();
+    const canvas = document.createElement('canvas');
+    canvas.dataset.slot = 'brain';
+    panel.append(canvas);
+    document.body.append(panel);
+    expect(canvas.closest('[data-tab-panel]')?.id).toBe('panelTabPanel-brain');
+    // Moving the panel keeps it there.
+    document.body.prepend(panel);
+    expect(panel.querySelectorAll('canvas')).toHaveLength(1);
+  });
+});

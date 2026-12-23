@@ -392,6 +392,19 @@ Compound groups — composed from atoms to form reusable UI patterns.
 pieces take clicks. They have a nearly opaque background instead of a backdrop
 blur, which the browser would repaint with every frame of the canvas.
 
+### Side panel
+
+`<training-panel>` (`_training-panel.css`) is `--size-side-panel` (320 px) wide
+and as high as the window. Only the open tab scrolls; the statistics
+(`.stat-grid` > `.stat-cell`), the tabs (`.panel-tabs` > `.panel-tab`, behaviour
+in `ts/ui/molecules/panelTabs.ts`) and the actions (`.panel-actions`) stay in
+place. The small view covers its top `--size-panel-view` (180 px). A
+`.status-dot` never stands alone: a `.status-text` beside it says the same in
+words. `--size-side-panel` and `--size-panel-view` repeat constants of
+`ts/simulator/rendering/layoutManager.ts`; change both.
+
+### Menu rows
+
 A **menu row** (`.menu-row`) is a button with `menuRowContent(icon, name, hint)`
 (`ts/ui/molecules/menuRow.ts`) inside. The name is always visible, so a row has
 no tooltip. `data-mark="radio"` (one of a group) or `data-mark="switch"` (on or

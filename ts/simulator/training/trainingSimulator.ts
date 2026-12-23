@@ -1,10 +1,16 @@
 import { SimulatorShell } from '../core/simulatorShell.js';
+import type { LayoutArrangement } from '../rendering/layoutManager.js';
 import type { SimulatorPageHost } from '../views/simulatorPageHost.js';
 import { SimpleTrainingStrategy } from './modes/simpleModeBehavior.js';
 import { WorldTrainingStrategy } from './modes/worldModeBehavior.js';
 import { wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
 import { TrainingPanelElement } from '../../ui/organisms/trainingPanel.js';
-import { optionalElement, requireElement } from '../../ui/atoms/dom.js';
+import {
+  optionalElement,
+  requireById,
+  requireElement,
+} from '../../ui/atoms/dom.js';
+import type { FreezeState } from '../../ui/organisms/worldSetup.js';
 import { TrainingInitModalElement } from '../../ui/organisms/trainingInitModal.js';
 import type { TrainingInitResult } from '../../ui/organisms/trainingInitModal.js';
 import { KeyboardManager } from '../../input/keyboardManager.js';
@@ -52,6 +58,7 @@ export class TrainingSimulator extends SimulatorShell {
   #keyboardManager: KeyboardManager | null = null;
   world: IWorld | null = null;
   roadBorders: Point[][] | null = null;
+  protected override arrangement: LayoutArrangement = 'docked';
   /** The population and the genetic step; created by `startSession()`. */
   session!: TrainingSession;
   /** The view of `session`: stats, pool table, parameter inputs. */
@@ -109,10 +116,31 @@ export class TrainingSimulator extends SimulatorShell {
       this.#strategy.init(null);
     }
 
+    this.#initDockedLayout();
     this.#initPauseToggleClicks();
     this.#initKeyboardManager();
     this.initModal?.setKeyboardManager(this.#keyboardManager);
     this.animate(0);
+  }
+
+  /** The network is drawn only while the panel's Brain tab is open. */
+  #initDockedLayout(): void {
+    const { layoutToolbar } = this;
+    layoutToolbar.useDockedLayout();
+    const showNetwork = (tab: string): void =>
+      layoutToolbar.setVisualizerShown(tab === 'brain');
+    this.#panel.setTabChangeListener(showNetwork);
+    showNetwork(this.#panel.selectedTab);
+
+    requireById('swapViewsBtn', HTMLButtonElement).addEventListener(
+      'click',
+      () =>
+        layoutToolbar.setLayoutMode(
+          layoutToolbar.layoutMode === 'camera-big'
+            ? 'topview-big'
+            : 'camera-big',
+        ),
+    );
   }
 
   #initPauseToggleClicks(): void {
@@ -200,15 +228,36 @@ export class TrainingSimulator extends SimulatorShell {
       this.session.discardPool();
       this.#renderPoolNow();
     });
-    panel.setIdleToggleListener(() => {
-      this.session.idleEnabled = !this.session.idleEnabled;
-      panel.setIdleEnabled(this.session.idleEnabled);
-    });
-    panel.setSettingsChangeListener((settings) =>
-      this.session.setSettings(settings),
+    panel.setIdleToggleListener(() =>
+      this.#setFreeze({
+        enabled: !this.session.idleEnabled,
+        range: this.session.settings.idleRange,
+      }),
     );
+    this.toolbarPanel.setFreezeListener((state) => this.#setFreeze(state));
+    this.#setFreeze({
+      enabled: this.session.idleEnabled,
+      range: this.session.settings.idleRange,
+    });
+    panel.setSettingsChangeListener((settings) => {
+      this.session.setSettings(settings);
+      // A phone has no Settings menu and edits the distance in the panel.
+      this.toolbarPanel.setFreeze({
+        enabled: this.session.idleEnabled,
+        range: settings.idleRange,
+      });
+    });
     // A changed car parameter restarts training.
     panel.setCarConfigChangeListener(() => this.#newTraining());
+  }
+
+  /** Freeze the cars far behind the best one: the session and both views. */
+  #setFreeze(state: FreezeState): void {
+    this.session.idleEnabled = state.enabled;
+    this.#panel.setIdleEnabled(state.enabled);
+    this.#panel.setTrainingParams({ idleRange: state.range });
+    this.session.setSettings(this.#panel.getSettings());
+    this.toolbarPanel.setFreeze(state);
   }
 
   /** The panel's inputs are the source of the settings: copy them in. */
@@ -239,6 +288,16 @@ export class TrainingSimulator extends SimulatorShell {
     // Reflect the new storage state immediately (the per-frame refresh is
     // throttled and is paused while training is paused).
     this.#renderPoolNow();
+  }
+
+  /** The map's scale label, beside the mini-map when that is in its corner. */
+  drawScale(): void {
+    this.viewport?.drawScaleIndicator(
+      this.gameCtx,
+      undefined,
+      undefined,
+      this.scaleLeft,
+    );
   }
 
   /** Re-render the pool table and status dots now (bypasses the throttle). */
@@ -301,7 +360,10 @@ export class TrainingSimulator extends SimulatorShell {
       carCount: result.carCount,
       poolSize: result.poolSize,
       mutationRate: result.mutationRate,
-      idleRange: result.idleRange,
+    });
+    this.#setFreeze({
+      enabled: this.session.idleEnabled,
+      range: result.idleRange,
     });
     this.#panel.setCarSettings(result.carConfig);
 
@@ -408,7 +470,7 @@ export class TrainingSimulator extends SimulatorShell {
     bestCar: Car,
     opts?: { traffic?: Car[]; debugCtx?: CanvasRenderingContext2D },
   ): void {
-    if (!this.layoutToolbar.showCameraView || !this.camera) return;
+    if (!this.cameraShown || !this.camera) return;
 
     const keysCar = this.session.cars.find((c) => c.type === 'KEYS');
     this.camera.render(this.cameraCtx, this.world!, {

@@ -132,7 +132,7 @@ const MOLECULES: Exhibit[] = [
     title: 'Layout toolbar',
     tag: 'layout-toolbar',
     backdrop: 'canvas',
-    note: 'Switches the big and small views and toggles the 3D view, the network visualizer and the mini-map.',
+    note: 'Switches the big and small views and toggles the 3D view, the network visualizer and the mini-map. On the training page a side-panel switch takes the place of the visualizer’s.',
     mount(stage) {
       place(stage, new LayoutToolbarElement(), 'tool-menu tool-menu-body');
     },
@@ -292,9 +292,9 @@ const ORGANISMS: Exhibit[] = [
     group: 'Organisms',
     title: 'Training panel',
     tag: 'training-panel',
-    note: 'The genetic-training side panel: storage, generation statistics, training parameters and the car-config form. A view — the simulator feeds it; here it shows sample statistics and its buttons report to nobody.',
+    note: 'The genetic-training side panel: statistics, the Train, Brain and Car tabs, and the actions. A view — the simulator feeds it; here it shows sample statistics, its buttons report to nobody, and the Brain tab is empty because the network canvas belongs to the page.',
     mount(stage) {
-      const panel = place(stage, new TrainingPanelElement(), 'gallery-sidebar');
+      const panel = place(stage, new TrainingPanelElement(), 'gallery-panel');
       panel.renderStats({
         iteration: 12,
         alive: 37,

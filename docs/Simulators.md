@@ -222,7 +222,7 @@ Other elements on the page:
 | ----------------------------- | -------------------------- | ----------------------------------------------------------------------- |
 | `AnimationLoopToolbarElement` | `<animation-loop-toolbar>` | Play/pause, render throttle, time display, FPS counter                  |
 | `WorldSetupElement`           | `<world-setup>`            | Border mode, tracking mode, world/car loading                           |
-| `LayoutToolbarElement`        | `<layout-toolbar>`         | Layout toggle, camera/visualizer/minimap toggles                        |
+| `LayoutToolbarElement`        | `<layout-toolbar>`         | Large view, and camera / visualizer / mini-map / side-panel switches    |
 | `ShortcutsToolbarElement`     | `<shortcuts-toolbar>`      | Per-page keyboard-shortcut indicators (momentary + click-latch toggles) |
 
 ### `TrainingSession`
@@ -290,6 +290,7 @@ class TrainingPanelElement extends HTMLElement {
   setSaveListener(cb: () => void): void;
   setDiscardListener(cb: () => void): void;
   setIdleToggleListener(cb: () => void): void;
+  setTabChangeListener(cb: (tab: string) => void): void; // train, brain, car
   setSettingsChangeListener(cb: (settings: TrainingSettings) => void): void;
   setCarConfigChangeListener(cb: (carConfig: CarInfo) => void): void;
 
@@ -310,12 +311,26 @@ class TrainingPanelElement extends HTMLElement {
   }): void;
   renderPool(view: { rows; storedPool; poolSize; carConfig }): void;
   setIdleEnabled(enabled: boolean): void;
+  readonly selectedTab: string;
   readonly selectedPoolIndices: ReadonlySet<number>;
   clearPoolSelection(): void;
 }
 ```
 
 The panel wires itself in `connectedCallback`; there is no `configure()` step.
+
+From top to bottom it shows six statistics, three tabs (**Train**: parameters
+and best pool, **Brain**: the network canvas the page gives it, **Car**: the car
+form) and the fixed actions (Next generation, Save, Clear, New training). What
+is saved is said in words beside each status dot ("Saved 5 of 5", "Differs from
+saved"), and the Train and Car tabs repeat the colour of their dot.
+
+**Freezing far cars** is one value with three views: the Idle cell of the
+statistics, the Settings menu (`<world-setup>`: `setFreezeListener`,
+`setFreeze`) and the start dialog. `TrainingSimulator` owns it and updates the
+session and every view together. The panel's own `#idleRange` input still holds
+the distance for `getSettings()`, but is hidden wherever the Settings menu is
+available (a phone still shows it).
 
 ### Wiring
 
@@ -619,7 +634,7 @@ function updateSimpleCars(
 ```
 
 > **Idle model:** cars far from the best car are frozen, keyed off a configurable
-> `idleRange` (Training panel → "Idle Range"). The earlier "stuck behind traffic"
+> `idleRange` (Settings menu → "Freeze far cars"). The earlier "stuck behind traffic"
 > timer (`simpleUpdateCycle` / `trafficIdleStart`) was removed in favor of this
 > single range-based rule, shared with world mode.
 
@@ -1502,69 +1517,55 @@ deletes the saved brain (the live brain keeps driving).
 
 ## Layout Management (`ts/simulator/rendering/layoutManager.ts`)
 
-### Constants
+`computeSimulatorLayout(input)` is the arithmetic: window size, panel width and
+what is shown go in, one rectangle or `null` (not shown) per canvas comes out.
+`resizeSimulatorLayout(canvases, state, viewport)` measures the page, applies
+the result and returns it. It runs in every drawn frame, so it compares all its
+inputs with the last call first and writes nothing when they are the same:
+setting `canvas.width` clears the canvas.
 
-```typescript
-const LAYOUT_CONTROL_PANEL_WIDTH = 200; // Training panel (left side)
-const LAYOUT_NETWORK_PANEL_WIDTH = 300; // Network + minimap panel (right side)
-const LAYOUT_SMALL_VIEW_WIDTH = 300; // Secondary view width
-```
+A page has one of two arrangements (`SimulatorShell.arrangement`):
 
-### Layout Modes
+| Arrangement | Pages                           |
+| ----------- | ------------------------------- |
+| `docked`    | Training, both modes            |
+| `columns`   | Live traffic and human training |
 
-```typescript
-type LayoutMode = 'topview-big' | 'camera-big';
-```
+### Docked
 
-| Mode          | Game Canvas            | Camera Canvas          |
-| ------------- | ---------------------- | ---------------------- |
-| `topview-big` | Main view (large)      | Secondary (300px wide) |
-| `camera-big`  | Secondary (300px wide) | Main view (large)      |
+One large view, a 320 px side panel (`P`; 0 while hidden) and a second, small
+view. For a window `W × H`, with `M = W − P`:
 
-### Resize Logic
+| Layout                | Map (`gameCanvas`)                 | 3D (`cameraCanvas`)            |
+| --------------------- | ---------------------------------- | ------------------------------ |
+| Map large             | 0, 0, M, H                         | M, 0, P, 180; none when P is 0 |
+| 3D large, world       | M, 0, P, 180; none when P is 0     | 0, 0, M, H                     |
+| 3D large, simple road | M − 216, 16, 200, H − 32 (a strip) | 0, 0, M, H                     |
+| 3D view switched off  | 0, 0, M, H                         | none                           |
 
-```typescript
-function resizeSimulatorLayout(canvases, panelState, viewport): void {
-  // 1. Batch all DOM reads first: viewport size, control panel width, inner height
-  // 2. Skip entirely if none of these changed compared to the previous call
-  //    (compares cached viewportWidth, controlPanelWidth, innerHeight, and all
-  //    toggle states — avoids DOM reads/writes when the user is just watching)
-  // 3. Calculate available width = window - controlPanel - rightPanel
-  //    (the network visualizer reserves width; a floating mini-map does not)
-  // 4. Split remaining between gameCanvas and cameraCanvas based on layout mode
-  // 5. Show/hide rightPanel based on showNetwork || showMiniMap
-  // 6. Allocate network canvas height (full or partial if minimap shown)
-  // 7. Float the mini-map (bottom-left overlay) when the visualizer is hidden
-  // 8. Update viewport center if it exists
-}
-```
+- The mini-map floats at 16, H − 196 and is 180 × 180. It is always black with
+  white roads (`SimulatorShell.miniMapGreenPalette`), and the map's scale label
+  moves beside it (`scaleLeft`).
+- The network canvas is a child of `<training-panel>` (`data-slot="brain"`) and
+  gets the size of its tab. It is drawn only while the Brain tab is open: the
+  tab calls `layoutToolbar.setVisualizerShown(on)`.
+- A map with no place is hidden at its last size, because a `Viewport` cannot
+  work with a canvas of size 0, and is not drawn (`SimulatorShell.mapShown`).
+- The result is on `#simulatorLayout` for the stylesheet: `.docked`,
+  `.panel-hidden`, `.has-mini-map`, `data-small-view` (`panel`, `strip`,
+  `none`) and `data-large` (`map`, `camera`).
+- `#swapViewsBtn` on the small view and the View menu call the same
+  `layoutToolbar.setLayoutMode(mode)`.
+- A window of 768 px or less gets the columns, with no network and no mini-map,
+  until the phone layout exists.
 
-### Mini-map Placement
+### Columns
 
-The mini-map has two placements driven by the network-visualizer toggle:
-
-| Network visualizer | Mini-map placement                                          |
-| ------------------ | ----------------------------------------------------------- |
-| Visible            | Inline, stacked under the network canvas in the right panel |
-| Hidden             | Floating overlay, fixed in the **bottom-left** corner       |
-
-When floating, the mini-map is taken out of flow (`#miniMapCanvas.floating`,
-`position: fixed`) so it no longer reserves the 300px right-panel width — the
-top-down/3D views expand to use the freed space (matching the world editor's
-floating mini-map style).
-
-### Panel Visibility
-
-| Panel              | Toggle                         | Default |
-| ------------------ | ------------------------------ | ------- |
-| Network visualizer | `<layout-toolbar>` toggle      | Visible |
-| Mini-map           | `<layout-toolbar>` toggle      | Visible |
-| 3D Camera          | `<layout-toolbar>` toggle      | Visible |
-| Right panel        | Auto (shown if network OR map) | Visible |
-
-> The right panel only reserves layout width when the **network visualizer** is
-> shown. A map-only state keeps the panel element present (so its canvas still
-> renders) but collapses it to zero width via the floating mini-map overlay.
+Map, 3D view, network and panel side by side. The small view is 300 px wide (on
+a phone 40% of the room, at least 90 px), the network column 300 px, the panel
+as wide as it measures. The mini-map sits under the network; with the network
+hidden it floats over the bottom-left corner of the map
+(`#miniMapCanvas.floating`) and takes no width.
 
 ---
 

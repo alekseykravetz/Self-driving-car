@@ -7,8 +7,10 @@ import {
 } from '../../math/worldUnits.js';
 
 /**
- * Pool results table + storage/pool/car-config status dots. A view: it is
- * handed the rows and the stored pool, and reads nothing itself.
+ * Pool results table + storage/pool/car-config status dots, each with the same
+ * state in words beside it (`#text-…`) and, for the ones inside a tab, a copy
+ * of the dot on the tab (`[data-dot-copy]`). A view: it is handed the rows and
+ * the stored pool, and reads nothing itself.
  */
 export class PoolTable {
   #poolTableBody: HTMLElement | null = null;
@@ -16,9 +18,11 @@ export class PoolTable {
   #dotStorage: HTMLElement | null = null;
   #dotCarConfig: HTMLElement | null = null;
 
+  #host: HTMLElement;
   #selectedPoolIndices: Set<number> = new Set();
 
   constructor(host: HTMLElement) {
+    this.#host = host;
     this.#poolTableBody = host.querySelector('#poolTableBody');
     this.#dotPool = host.querySelector('#dot-pool');
     this.#dotStorage = host.querySelector('#dot-storage');
@@ -112,6 +116,43 @@ export class PoolTable {
     settings: { poolSize: number },
     carSettings: CarInfo,
   ): void {
+    this.#updateDots(storedPool, settings, carSettings);
+
+    const saved = storedPool?.length ?? 0;
+    const poolState = !storedPool
+      ? 'Not saved'
+      : saved === settings.poolSize
+        ? `Saved ${saved} of ${settings.poolSize}`
+        : `Saved ${saved}, size is ${settings.poolSize}`;
+    this.#describe('storage', this.#dotStorage, savedCarsText(saved));
+    this.#describe('pool', this.#dotPool, poolState);
+    const carDot = this.#dotCarConfig;
+    this.#describe(
+      'car-config',
+      carDot,
+      saved === 0
+        ? 'Nothing saved'
+        : carDot?.classList.contains('green')
+          ? 'Same as saved'
+          : 'Differs from saved',
+    );
+  }
+
+  /** Write a dot's state in words, and its colour on the tab it is in. */
+  #describe(name: string, dot: HTMLElement | null, words: string): void {
+    const text = this.#host.querySelector(`#text-${name}`);
+    if (text && text.textContent !== words) text.textContent = words;
+    const copy = this.#host.querySelector(`[data-dot-copy="${name}"]`);
+    if (copy && dot && copy.className !== dot.className) {
+      copy.className = dot.className;
+    }
+  }
+
+  #updateDots(
+    storedPool: CarInfo[] | null,
+    settings: { poolSize: number },
+    carSettings: CarInfo,
+  ): void {
     if (this.#dotStorage) {
       const hasStorage = !!storedPool;
       this.#dotStorage.className =
@@ -187,4 +228,11 @@ export class PoolTable {
       }
     }
   }
+}
+
+function savedCarsText(count: number): string {
+  if (count === 0) return 'No saved cars';
+  return count === 1
+    ? '1 car saved in this browser'
+    : `${count} cars saved in this browser`;
 }

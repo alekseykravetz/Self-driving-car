@@ -1,127 +1,76 @@
+import type { IconName } from '../atoms/iconRegistry.js';
 import { carConfigFieldsHtml } from '../molecules/carConfigForm.js';
 import { numInputRowHtml } from '../molecules/numInputRow.js';
 
+const statCell = (
+  icon: IconName,
+  label: string,
+  id: string,
+  value: string,
+  className = '',
+): string => `
+    <div class="stat-cell ${className}">
+      <app-icon name="${icon}"></app-icon>
+      <span class="stat-cell-label">${label}</span>
+      <span class="stat-cell-value" id="${id}">${value}</span>
+    </div>`;
+
+/** `dot`: the tab repeats this status dot of its page (see `PoolTable`). */
+const tab = (id: string, icon: IconName, label: string, dot = ''): string => `
+  <button type="button" class="panel-tab" data-tab="${id}" aria-label="${label}">
+    <app-icon name="${icon}"></app-icon>
+    <span class="panel-tab-name">${label}</span>
+    ${dot && `<span class="status-dot" data-dot-copy="${dot}"></span>`}
+  </button>`;
+
+const IDLE_TITLE =
+  'Cars farther than this distance from the best car are frozen (idle) to save performance';
+
 export const TRAINING_PANEL_TEMPLATE = `
-<!-- ── Storage ─────────────────────────────────────── -->
-<div class="panel-section">
-  <div class="section-title">
-    <span class="status-dot" id="dot-storage"></span>
-    <span>Storage</span>
-  </div>
-  <div class="btn-row">
-    <button
-      id="saveBtn"
-      class="btn-sm btn-success-outline"
-      title="Save pool to localStorage and download .car files"
-    >
-      <app-icon name="save"></app-icon> Save
-    </button>
-    <button
-      id="discardBtn"
-      class="btn-sm btn-danger-outline"
-      title="Delete saved brain from localStorage"
-    >
-      <app-icon name="trash"></app-icon> Clear
-    </button>
-  </div>
+<!-- ── Statistics ──────────────────────────────────── -->
+<div id="statsPanel" class="stat-grid">
+  ${statCell('dna', 'Generation', 'stat-gen', '0')}
+  ${statCell('alive', 'Alive', 'stat-alive', '0', 'stat-cell--alive')}
+  ${statCell('skull', 'Dead', 'stat-dead', '0')}
+  <button type="button" class="stat-cell stat-cell--toggle" id="stat-frozen-row" title="Freeze the cars far behind the best one: click to switch on or off">
+    <app-icon name="frozen"></app-icon>
+    <span class="stat-cell-label">Idle</span>
+    <span class="stat-cell-value stat-cell-off">Off</span>
+    <span class="stat-cell-value" id="stat-frozen">0</span>
+  </button>
+  ${statCell('road', 'Best', 'stat-dist', '0')}
+  ${statCell('dash', 'Speed', 'stat-speed', '0 km/h')}
+</div>
+<!-- Set in the Settings menu; this field holds the value. -->
+<div class="idle-range-wrap" id="idleRangeWrap" title="${IDLE_TITLE}">
+  ${numInputRowHtml({ id: 'idleRange', small: true, value: 1000, min: 200, max: 20000, step: 200, title: IDLE_TITLE })}
 </div>
 
-<!-- ── Stats ───────────────────────────────────────── -->
-<div class="panel-section">
-  <div class="section-title">Statistics</div>
-  <div id="statsPanel">
-    <div class="stat-row">
-      <span class="stat-emoji"><app-icon name="dna"></app-icon></span>
-      <span class="stat-label">Gen</span>
-      <span class="stat-value" id="stat-gen">0</span>
-    </div>
-    <div class="stat-row">
-      <span class="stat-emoji"><app-icon name="road"></app-icon></span>
-      <span class="stat-label">Dist</span>
-      <span class="stat-value" id="stat-dist">0</span>
-    </div>
-    <div class="stat-row">
-      <span class="stat-emoji"><app-icon name="dash"></app-icon></span>
-      <span class="stat-label">Speed</span>
-      <span class="stat-value" id="stat-speed">0 km/h</span>
-    </div>
-    <div class="stat-row">
-      <span class="stat-emoji"><app-icon name="alive"></app-icon></span>
-      <span class="stat-label">Alive</span>
-      <span class="stat-value" id="stat-alive">0</span>
-    </div>
-    <div class="stat-row">
-      <span class="stat-emoji"><app-icon name="skull"></app-icon></span>
-      <span class="stat-label">Dead</span>
-      <span class="stat-value" id="stat-dead">0</span>
-    </div>
-    <div class="stat-row stat-row-toggle" id="stat-frozen-row" title="Click to toggle idle (freeze far cars)">
-      <span class="stat-emoji"><app-icon name="frozen"></app-icon></span>
-      <span class="stat-label">Idle</span>
-      <span class="stat-value" id="stat-frozen">0</span>
-    </div>
-    <div class="idle-range-wrap" id="idleRangeWrap" title="Cars farther than this distance from the best car are frozen (idle) to save performance">
-      ${numInputRowHtml({ id: 'idleRange', small: true, value: 1000, min: 200, max: 20000, step: 200, title: 'Cars farther than this distance from the best car are frozen (idle) to save performance' })}
-    </div>
-  </div>
+<div class="panel-tabs">
+  ${tab('train', 'graduation', 'Train', 'pool')}
+  ${tab('brain', 'brain', 'Brain')}
+  ${tab('car', 'car', 'Car', 'car-config')}
 </div>
 
-<!-- ── Car Config (collapsible) ────────────────────── -->
-<div class="panel-section car-config-section collapsed" id="carConfigSection">
-  <div class="section-title section-title-toggle car-config-toggle" id="carConfigToggle" title="Click to expand / collapse car configuration">
-    <span class="status-dot" id="dot-car-config"></span>
-    <span>Car Config</span>
-    <span class="cfg-collapse-btn">▾</span>
-  </div>
-  <div class="car-config-summary" id="carConfigSummary"></div>
-  <div class="car-config-grid">
-    ${carConfigFieldsHtml({ prefix: 'car', layout: 'panel' })}
-  </div>
-</div>
-
-<!-- ── Parameters ──────────────────────────────────── -->
-<div class="panel-section">
-  <div class="section-title">Training Params</div>
+<!-- ── Train: parameters and pool ──────────────────── -->
+<section class="panel-tab-body" data-tab-panel="train">
   <div class="param-grid">
-    ${numInputRowHtml({ id: 'carCount', label: 'Cars', value: 500, min: 0, max: 5000, step: 500, title: 'Number of AI cars in the population' })}
-    ${numInputRowHtml({ id: 'threshold', label: 'Mutation', value: 0.2, min: 0.001, max: 1, step: 0.05, title: 'Mutation amount applied each generation' })}
-    ${numInputRowHtml({ id: 'poolCount', label: 'Pool', value: 1, min: 1, max: 20, step: 1, title: 'Number of top cars kept in the best pool' })}
+    ${numInputRowHtml({ id: 'carCount', label: 'Cars', icon: 'car', value: 500, min: 0, max: 5000, step: 500, title: 'Number of AI cars in the population' })}
+    ${numInputRowHtml({ id: 'threshold', label: 'Mutation', icon: 'dna', value: 0.2, min: 0.001, max: 1, step: 0.05, title: 'Mutation amount applied each generation' })}
+    ${numInputRowHtml({ id: 'poolCount', label: 'Pool size', icon: 'package', value: 1, min: 1, max: 20, step: 1, title: 'Number of top cars kept in the best pool' })}
   </div>
-</div>
 
-<!-- ── Simulation Controls ─────────────────────────── -->
-<div class="panel-section">
-  <div class="section-title">Simulation</div>
-  <div class="btn-group-large">
-    <button
-      id="nextGenBtn"
-      class="btn-lg btn-primary"
-      title="Start next generation (keeps best brains)"
-    >
-      <app-icon name="dna"></app-icon> Next Gen
-    </button>
-    <button
-      id="newTrainingBtn"
-      class="btn-lg btn-danger"
-      title="Start fresh training (no brains carried over)"
-    >
-      <app-icon name="restart"></app-icon> New Training
-    </button>
-  </div>
-</div>
-
-<!-- ── Pool Statistics ──────────────────────────────── -->
-<div class="panel-section">
-  <div class="section-title">
+  <div class="panel-heading">
+    <span class="panel-heading-name">Best pool</span>
     <span class="status-dot" id="dot-pool"></span>
-    <span>Pool</span>
+    <span class="status-text" id="text-pool">Not saved</span>
   </div>
   <div id="poolStatsPanel">
     <table class="pool-table">
       <thead>
         <tr>
           <th>#</th>
-          <th>Name</th>
+          <th>Car</th>
           <th>Speed</th>
           <th>Fitness</th>
         </tr>
@@ -129,6 +78,69 @@ export const TRAINING_PANEL_TEMPLATE = `
       <tbody id="poolTableBody">
       </tbody>
     </table>
+  </div>
+  <p class="panel-hint">Click cars to pick them: they are also downloaded when you save.</p>
+</section>
+
+<!-- ── Brain: the network canvas of the page ───────── -->
+<section class="panel-tab-body panel-tab-body--canvas" data-tab-panel="brain">
+  <div class="brain-slot" data-slot-name="brain"></div>
+</section>
+
+<!-- ── Car: the car form, always open here ─────────── -->
+<section class="panel-tab-body" data-tab-panel="car">
+  <div class="car-config-section" id="carConfigSection">
+    <div class="panel-heading" id="carConfigToggle">
+      <span class="panel-heading-name">Car setup</span>
+      <span class="status-dot" id="dot-car-config"></span>
+      <span class="status-text" id="text-car-config">Nothing saved</span>
+    </div>
+    <div class="car-config-summary" id="carConfigSummary"></div>
+    <div class="car-config-grid">
+      ${carConfigFieldsHtml({ prefix: 'car', layout: 'panel' })}
+    </div>
+  </div>
+</section>
+
+<!-- ── Actions ─────────────────────────────────────── -->
+<div class="panel-actions">
+  <button
+    type="button"
+    id="nextGenBtn"
+    class="btn-lg btn-primary"
+    title="Start next generation (keeps best brains)"
+  >
+    <app-icon name="dna"></app-icon> Next generation
+  </button>
+  <div class="panel-actions-saved">
+    <span class="status-dot" id="dot-storage"></span>
+    <span class="status-text" id="text-storage">No saved cars</span>
+  </div>
+  <div class="panel-actions-row">
+    <button
+      type="button"
+      id="saveBtn"
+      class="btn-sm"
+      title="Save the pool in this browser and download the picked cars"
+    >
+      <app-icon name="save"></app-icon> Save
+    </button>
+    <button
+      type="button"
+      id="discardBtn"
+      class="btn-sm"
+      title="Delete the saved pool from this browser"
+    >
+      <app-icon name="trash"></app-icon> Clear
+    </button>
+    <button
+      type="button"
+      id="newTrainingBtn"
+      class="btn-sm btn-danger-outline"
+      title="Start fresh training (no brains carried over)"
+    >
+      <app-icon name="restart"></app-icon> New training
+    </button>
   </div>
 </div>
 `;

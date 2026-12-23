@@ -67,14 +67,22 @@
     <link rel="stylesheet" href="/styles/pages/_mobile.css" />
   </head>
   <body>
-    <div id="simulatorLayout">
+    <div id="simulatorLayout" class="docked">
       <canvas id="gameCanvas"></canvas>
       <canvas id="cameraCanvas"></canvas>
-      <div id="rightPanel">
-        <canvas id="networkCanvas"></canvas>
-        <canvas id="miniMapCanvas"></canvas>
-      </div>
-      <training-panel></training-panel>
+      <canvas id="miniMapCanvas"></canvas>
+      <button type="button" id="swapViewsBtn" class="swap-views-btn">
+        <span class="swap-to-camera">
+          <app-icon name="video"></app-icon> Make 3D large
+        </span>
+        <span class="swap-to-map">
+          <app-icon name="map"></app-icon> Make map large
+        </span>
+      </button>
+      <div id="rightPanel"></div>
+      <training-panel>
+        <canvas id="networkCanvas" data-slot="brain"></canvas>
+      </training-panel>
     </div>
 
     <training-init-modal></training-init-modal>

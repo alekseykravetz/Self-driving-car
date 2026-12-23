@@ -46,6 +46,7 @@ class Viewport {
     ctx?: CanvasRenderingContext2D, // defaults to this.ctx
     viewportWidth?: number, // defaults to canvas.width
     viewportHeight?: number, // defaults to canvas.height
+    left?: number, // left edge, when something covers the corner
   ): void;
 
   // Lifecycle

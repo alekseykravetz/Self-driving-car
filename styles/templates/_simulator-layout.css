@@ -35,6 +35,104 @@
     }
   }
 
+  /* Docked: script places the views over #simulatorLayout; only the side
+     panel stays in the flow. */
+  #simulatorLayout.docked {
+    position: relative;
+  }
+  #simulatorLayout.docked ~ #simulatorToolbar {
+    right: var(--size-side-panel);
+  }
+  #simulatorLayout.docked[data-small-view='strip'] ~ #simulatorToolbar {
+    right: calc(var(--size-side-panel) + var(--size-map-strip));
+  }
+  #simulatorLayout.docked.panel-hidden ~ #simulatorToolbar {
+    right: 0;
+  }
+  #simulatorLayout.docked.panel-hidden[data-small-view='strip']
+    ~ #simulatorToolbar {
+    right: var(--size-map-strip);
+  }
+  #simulatorLayout.docked.panel-hidden training-panel {
+    display: none;
+  }
+  /* The second view covers the top of the panel. */
+  #simulatorLayout.docked[data-small-view='panel'] training-panel {
+    padding-top: var(--size-panel-view);
+  }
+
+  #simulatorLayout.docked #miniMapCanvas {
+    z-index: 2;
+    border-radius: var(--radius-xl);
+    outline: 1px solid var(--color-border-default);
+  }
+  #simulatorLayout.docked[data-small-view='strip'] #gameCanvas {
+    z-index: 1;
+    border-radius: var(--radius-xl);
+    outline: 1px solid var(--color-border-default);
+  }
+
+  /* The playback bar is centred in what the mini-map leaves free, unless that
+     is next to nothing. */
+  .docked.has-mini-map:not([data-small-view='strip'])
+    ~ #simulatorToolbar
+    .playback-bar {
+    left: calc(50% + var(--size-panel-view) / 2);
+    max-width: calc(100% - var(--size-panel-view) - 3 * var(--size-edge-gap));
+  }
+  @media (min-width: 1200px) {
+    .docked.has-mini-map[data-small-view='strip']
+      ~ #simulatorToolbar
+      .playback-bar {
+      left: calc(50% + var(--size-panel-view) / 2);
+    }
+  }
+
+  /* On the second view: make it the large one. */
+  .swap-views-btn {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+    z-index: 3;
+    display: none;
+    height: var(--size-touch-target);
+    margin: 0;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-lg);
+    outline: 1px solid var(--color-border-default);
+    background: var(--color-bg-glass);
+    color: var(--color-text-primary);
+    font-size: var(--text-md);
+    font-weight: var(--weight-semibold);
+    text-shadow: none;
+  }
+  .swap-views-btn:hover {
+    background: var(--color-bg-glass-hover);
+  }
+  .swap-views-btn:focus-visible {
+    outline: 2px solid var(--color-accent-green);
+  }
+  .docked:is([data-small-view='panel'], [data-small-view='strip'])
+    .swap-views-btn {
+    display: flex;
+  }
+  .docked[data-small-view='strip'] .swap-views-btn {
+    top: calc(var(--size-edge-gap) + var(--space-2));
+    right: calc(var(--size-side-panel) + var(--size-edge-gap) + var(--space-2));
+  }
+  .docked.panel-hidden[data-small-view='strip'] .swap-views-btn {
+    right: calc(var(--size-edge-gap) + var(--space-2));
+  }
+  .swap-views-btn > span {
+    align-items: center;
+    gap: var(--space-1\.5);
+    display: none;
+  }
+  [data-large='map'] > .swap-views-btn > .swap-to-camera,
+  [data-large='camera'] > .swap-views-btn > .swap-to-map {
+    display: flex;
+  }
+
   #gameCanvas {
     background: var(--color-bg-canvas);
     display: block;

@@ -216,12 +216,17 @@ export class Viewport {
     return Math.max(MIN_RENDER_RADIUS, Math.min(MAX_RENDER_RADIUS, radius));
   }
 
+  /**
+   * @param left - Left edge of the label on the canvas, when something covers
+   *   its usual corner.
+   */
   public drawScaleIndicator(
     ctx: CanvasRenderingContext2D = this.#ctx,
     viewportWidth: number = this.canvas.width,
     viewportHeight: number = this.canvas.height,
+    left?: number,
   ): void {
-    this.#scaleIndicator.draw(ctx, viewportWidth, viewportHeight);
+    this.#scaleIndicator.draw(ctx, viewportWidth, viewportHeight, left);
   }
 
   /**

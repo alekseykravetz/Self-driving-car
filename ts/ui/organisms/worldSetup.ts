@@ -10,6 +10,12 @@ import { readNumInput, wireNumInputRows } from '../molecules/numInputRow.js';
 import { ToolRail } from '../molecules/toolRail.js';
 import { WORLD_SETUP_TEMPLATE } from './worldSetupTemplate.js';
 
+/** Whether far cars are frozen, and beyond which distance (world pixels). */
+export interface FreezeState {
+  enabled: boolean;
+  range: number;
+}
+
 /**
  * <world-setup> — the frame of a simulator page's controls: the world and car
  * buttons at the top, the tool rail with its menus, and the playback bar.
@@ -25,6 +31,7 @@ export class WorldSetupElement extends HTMLElement {
   #toolRail: ToolRail;
   #_showCameraDebug: boolean = false;
   #onRenderIntervalChange: ((interval: number) => void) | null = null;
+  #onFreezeChange: ((state: FreezeState) => void) | null = null;
 
   /** Rendered once: a reconnect keeps the DOM, state and listeners. */
   #rendered = false;
@@ -48,6 +55,7 @@ export class WorldSetupElement extends HTMLElement {
     fillSlots(this, toolbars);
     this.#modeControls.init();
     this.#initRenderInterval();
+    this.#initFreeze();
 
     // The import dialog opens over the page: do not leave the picker behind it.
     const worldPicker = this.querySelector<HTMLElement>('#worldPicker');
@@ -86,6 +94,25 @@ export class WorldSetupElement extends HTMLElement {
       input.value = String(interval);
       this.#onRenderIntervalChange?.(interval);
     });
+  }
+
+  #initFreeze(): void {
+    const group = this.querySelector('[data-group="freeze"]');
+    const enabled = this.querySelector<HTMLInputElement>('#settingFreeze');
+    const range = this.querySelector<HTMLInputElement>('#settingIdleRange');
+    if (!group || !enabled || !range) return;
+    wireNumInputRows(group);
+    const report = (): void => {
+      const typed = readNumInput(range, 1000, true);
+      const state = {
+        enabled: enabled.checked,
+        range: Math.min(20000, Math.max(200, typed)),
+      };
+      this.setFreeze(state);
+      this.#onFreezeChange?.(state);
+    };
+    enabled.addEventListener('change', report);
+    range.addEventListener('change', report);
   }
 
   disconnectedCallback(): void {
@@ -151,6 +178,29 @@ export class WorldSetupElement extends HTMLElement {
       '#settingRenderInterval',
     );
     if (input) input.value = String(interval);
+  }
+
+  /**
+   * The user switched the freezing of far cars, or set its distance (world
+   * pixels, 200 to 20000). A page that listens gets the setting; the others
+   * have nothing to freeze and do not show it.
+   */
+  setFreezeListener(listener: (state: FreezeState) => void): void {
+    this.#onFreezeChange = listener;
+    this.querySelectorAll<HTMLElement>(
+      '[data-group="freeze"], [data-group="freeze-sep"]',
+    ).forEach((el) => (el.style.display = ''));
+    this.#toolRail.sync();
+  }
+
+  /** Show the freeze setting in the Settings menu. */
+  setFreeze({ enabled, range }: FreezeState): void {
+    const box = this.querySelector<HTMLInputElement>('#settingFreeze');
+    if (box) box.checked = enabled;
+    const input = this.querySelector<HTMLInputElement>('#settingIdleRange');
+    if (input) input.value = String(range);
+    const row = this.querySelector<HTMLElement>('[data-freeze-range]');
+    if (row) row.hidden = !enabled;
   }
 
   showWorldEditorActions(): void {

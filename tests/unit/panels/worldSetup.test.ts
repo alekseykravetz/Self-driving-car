@@ -211,4 +211,45 @@ describe('the tool rail around the page toolbars', () => {
     expect(chosen).toHaveBeenCalledTimes(3);
     setup.remove();
   });
+
+  it('shows the freeze setting only to a page that listens for it', () => {
+    const setup = createWithToolbars();
+    const byId = (id: string): HTMLInputElement =>
+      setup.querySelector<HTMLInputElement>(`#${id}`)!;
+    const group = setup.querySelector<HTMLElement>('[data-group="freeze"]')!;
+    const row = setup.querySelector<HTMLElement>('[data-freeze-range]')!;
+    expect(group.style.display).toBe('none');
+
+    const changed = vi.fn();
+    setup.setFreezeListener(changed);
+    expect(group.style.display).toBe('');
+    expect(row.hidden).toBe(true);
+
+    byId('settingFreeze').click();
+    expect(row.hidden).toBe(false);
+    for (const typed of ['600', '5', '99999', '']) {
+      byId('settingIdleRange').value = typed;
+      byId('settingIdleRange').dispatchEvent(new Event('change'));
+    }
+    expect(
+      changed.mock.calls.map(([s]: { enabled: boolean; range: number }[]) => [
+        s.enabled,
+        s.range,
+      ]),
+    ).toEqual([
+      [true, 1000],
+      [true, 600],
+      [true, 200],
+      [true, 20000],
+      [true, 1000],
+    ]);
+
+    // From the page: shown, not reported.
+    setup.setFreeze({ enabled: false, range: 3000 });
+    expect(byId('settingFreeze').checked).toBe(false);
+    expect(byId('settingIdleRange').value).toBe('3000');
+    expect(row.hidden).toBe(true);
+    expect(changed).toHaveBeenCalledTimes(5);
+    setup.remove();
+  });
 });
