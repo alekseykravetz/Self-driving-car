@@ -53,8 +53,12 @@
     ~ #simulatorToolbar {
     right: var(--size-map-strip);
   }
-  #simulatorLayout.docked.panel-hidden training-panel {
+  #simulatorLayout.docked.panel-hidden training-panel:not(.pool-card) {
     display: none;
+  }
+  /* Beside the map strip, not on it. */
+  #simulatorLayout.docked[data-small-view='strip'] training-panel.pool-card {
+    right: calc(var(--size-map-strip) + var(--size-edge-gap));
   }
   /* The second view covers the top of the panel. */
   #simulatorLayout.docked[data-small-view='panel'] training-panel {
@@ -73,12 +77,19 @@
   }
 
   /* The playback bar is centred in what the mini-map leaves free, unless that
-     is next to nothing. */
+     is next to nothing; with enough room, also clear of the scale label. */
   .docked.has-mini-map:not([data-small-view='strip'])
     ~ #simulatorToolbar
     .playback-bar {
     left: calc(50% + var(--size-panel-view) / 2);
     max-width: calc(100% - var(--size-panel-view) - 3 * var(--size-edge-gap));
+  }
+  @media (min-width: 1260px) {
+    .docked.has-mini-map:not([data-small-view='strip'])
+      ~ #simulatorToolbar
+      .playback-bar {
+      left: calc(50% + (var(--size-panel-view) + var(--size-scale-label)) / 2);
+    }
   }
   @media (min-width: 1200px) {
     .docked.has-mini-map[data-small-view='strip']

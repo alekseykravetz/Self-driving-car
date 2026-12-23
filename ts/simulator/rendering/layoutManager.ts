@@ -54,6 +54,11 @@ export interface LayoutPanelState {
   /** Docked only: the side panel is shown. */
   showSidePanel: boolean;
   /**
+   * Docked only: the page shows only its playback bar, so the panel has no
+   * width and a phone gets the one large view too.
+   */
+  controlsHidden?: boolean;
+  /**
    * Docked only: with 3D large, the map is a tall strip over the 3D view (the
    * simple road) and not a small view on the panel.
    */
@@ -103,15 +108,18 @@ export function computeSimulatorLayout(input: LayoutInput): SimulatorLayout {
   if (input.arrangement === 'columns') return computeColumns(input);
   // Phones keep the columns until they get a layout of their own; the network
   // and the mini-map have no room there.
-  if (input.viewportWidth <= LAYOUT_MOBILE_MAX_WIDTH) {
+  if (input.viewportWidth <= LAYOUT_MOBILE_MAX_WIDTH && !input.controlsHidden) {
     return computeColumns({ ...input, showNetwork: false, showMiniMap: false });
   }
   return computeDocked(input);
 }
 
+const panelIsShown = (state: LayoutPanelState): boolean =>
+  state.showSidePanel && !state.controlsHidden;
+
 function computeDocked(input: LayoutInput): SimulatorLayout {
   const { viewportWidth, viewportHeight: height, networkSlot } = input;
-  const panelWidth = input.showSidePanel ? DOCKED_PANEL_WIDTH : 0;
+  const panelWidth = panelIsShown(input) ? DOCKED_PANEL_WIDTH : 0;
   const mainWidth = Math.max(0, viewportWidth - panelWidth);
 
   const large = rect(0, 0, mainWidth, height);
@@ -245,7 +253,10 @@ export function resizeSimulatorLayout(
     ...panelState,
     viewportWidth,
     viewportHeight: window.innerHeight,
-    controlPanelWidth: controlPanelEl?.getBoundingClientRect().width ?? 0,
+    // With the controls hidden the panel is a card that takes no room.
+    controlPanelWidth: panelState.controlsHidden
+      ? 0
+      : (controlPanelEl?.getBoundingClientRect().width ?? 0),
     networkSlot:
       panelState.arrangement === 'docked' && panelState.showNetwork
         ? contentSize(canvases.networkCanvas.parentElement)
@@ -268,7 +279,7 @@ export function resizeSimulatorLayout(
     // What the stylesheet needs to know of the result.
     const docked = layout.arrangement === 'docked';
     layoutEl.classList.toggle('docked', docked);
-    layoutEl.classList.toggle('panel-hidden', docked && !input.showSidePanel);
+    layoutEl.classList.toggle('panel-hidden', docked && !panelIsShown(input));
     layoutEl.classList.toggle('has-mini-map', docked && !!layout.miniMap);
     layoutEl.dataset.smallView = layout.smallView;
     layoutEl.dataset.large =

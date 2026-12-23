@@ -143,4 +143,10 @@ export const TRAINING_PANEL_TEMPLATE = `
     </button>
   </div>
 </div>
+
+<!-- ── Only while the panel is the floating pool card ─ -->
+<div class="pool-card-footer">
+  <span class="pool-card-handle" aria-hidden="true" title="Drag to resize"></span>
+  <button type="button" id="poolCardSizeBtn" class="pool-card-size">Larger</button>
+</div>
 `;

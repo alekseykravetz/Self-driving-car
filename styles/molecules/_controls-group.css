@@ -110,6 +110,40 @@ editor-toolbar .controls-group {
   white-space: nowrap;
 }
 
+/* A text button of the bar. */
+.bar-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1\.5);
+  height: var(--size-touch-target);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bar-btn[hidden] {
+  display: none;
+}
+
+.bar-btn:hover {
+  background: var(--color-bg-hover);
+}
+
+.bar-btn--primary {
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
+}
+
+.bar-btn--primary:hover {
+  background: var(--color-bg-green-hover);
+}
+
 .elapsed-time,
 .fps-display {
   font-family: var(--font-mono);

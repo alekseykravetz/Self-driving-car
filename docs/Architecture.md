@@ -408,6 +408,7 @@ into three layers under `ts/ui/`:
 | --------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `collapsibleToolbar.ts`           | —                          | `makeToolbarCollapsible(host, name)` — collapse/expand behaviour for a toolbar; no toolbar uses it since the tool rail                |
 | `toolRail.ts`                     | —                          | `ToolRail` — the rail buttons of a host: one menu open at a time, `sync()` hides the button of an empty menu                          |
+| `resizableCard.ts`                | —                          | `ResizableCard` — a card fixed at its top-right corner: a drag handle and a Larger / Smaller button                                   |
 | `panelTabs.ts`                    | —                          | `PanelTabs` — the tabs of a side panel: one `[data-tab-panel]` section open at a time                                                 |
 | `menuRow.ts`                      | —                          | `menuRowContent(icon, name, hint)` — the inside of a menu row                                                                         |
 | `modeControls.ts`                 | —                          | `ToolbarModeControls` — border/tracking/viewport modes + best-pool track-car index                                                    |
@@ -863,7 +864,7 @@ ts/
   ui/
     atoms/                ← smallest building blocks: appIcon.ts, iconRegistry.ts, tooltip.ts, html.ts,
     │                         dom.ts (checked page lookups), slots.ts, bootPage.ts, pageError.ts
-    molecules/            ← compound components: collapsibleToolbar (collapse helper), toolRail, panelTabs, menuRow, shortcutsToolbar,
+    molecules/            ← compound components: collapsibleToolbar (collapse helper), toolRail, panelTabs, resizableCard, menuRow, shortcutsToolbar,
     │                         worldLayersToolbar, editorToolbar, layoutToolbar, animationLoopToolbar,
     │                         modeControls, numInputRow, carConfigForm, carConfigPanel,
     │                         generationProgress, previewSimulator

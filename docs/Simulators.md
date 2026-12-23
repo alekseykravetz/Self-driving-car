@@ -311,6 +311,7 @@ class TrainingPanelElement extends HTMLElement {
   }): void;
   renderPool(view: { rows; storedPool; poolSize; carConfig }): void;
   setIdleEnabled(enabled: boolean): void;
+  setPoolFloating(floating: boolean): void; // the pool card of Hide controls
   readonly selectedTab: string;
   readonly selectedPoolIndices: ReadonlySet<number>;
   clearPoolSelection(): void;
@@ -324,6 +325,16 @@ and best pool, **Brain**: the network canvas the page gives it, **Car**: the car
 form) and the fixed actions (Next generation, Save, Clear, New training). What
 is saved is said in words beside each status dot ("Saved 5 of 5", "Differs from
 saved"), and the Train and Car tabs repeat the colour of their dot.
+
+**Hide controls** (`#hideControlsBtn` in the playback bar) leaves the views, the
+bar and the pool. `<world-setup>` hides its top row, rail and menus
+(`setControlsHiddenListener`, `controlsHidden`) and shows the page's main action
+in the bar (`setQuickAction`, `setQuickActionListener`: "Next gen", the same
+function as `#nextGenBtn`). `TrainingSimulator` passes the state on to
+`panel.setPoolFloating(on)`, which turns the panel itself into a card with the
+pool table, so rows, picked rows and the open tab are kept. The card is resized
+by its corner or its "Larger" button (`ResizableCard`, 230–560 × 130–560 px,
+kept until the page closes). Nothing is stored: a reload shows everything.
 
 **Freezing far cars** is one value with three views: the Idle cell of the
 statistics, the Settings menu (`<world-setup>`: `setFreezeListener`,
@@ -1556,6 +1567,9 @@ view. For a window `W × H`, with `M = W − P`:
   `none`) and `data-large` (`map`, `camera`).
 - `#swapViewsBtn` on the small view and the View menu call the same
   `layoutToolbar.setLayoutMode(mode)`.
+- **Hide controls** (`LayoutPanelState.controlsHidden`, from
+  `<world-setup>`) makes P 0 like a hidden panel. `<training-panel>` is then a
+  card over the map that takes no room, so its size is not measured.
 - A window of 768 px or less gets the columns, with no network and no mini-map,
   until the phone layout exists.
 

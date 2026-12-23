@@ -364,7 +364,7 @@ Compound groups — composed from atoms to form reusable UI patterns.
 | `_num-input-row.css`       | Label + number input rows (parameter editors)                                                                                                      |
 | `_btn-group.css`           | Button groups (radio-style toolbar groups, mode selectors)                                                                                         |
 | `_param-grid.css`          | Grid layout for parameter columns                                                                                                                  |
-| `_controls-group.css`      | Control group wrappers and the parts of the playback bar (time, FPS, best-car picker)                                                              |
+| `_controls-group.css`      | Control group wrappers and the parts of the playback bar (time, FPS, best-car picker, `.bar-btn` text buttons)                                     |
 | `_asset-picker.css`        | World/car asset picker popovers                                                                                                                    |
 | `_collapsible.css`         | Collapsible section (`.collapsible-header`, `.collapsible-body`)                                                                                   |
 | `_collapsible-toolbar.css` | Collapse button / body wrapper / collapsed summary of `makeToolbarCollapsible()` (`ts/ui/molecules/collapsibleToolbar.ts`); no toolbar uses it now |
@@ -386,7 +386,8 @@ Compound groups — composed from atoms to form reusable UI patterns.
   One menu is open at a time (`ts/ui/molecules/toolRail.ts`). A click on the
   map does not close it: there it pauses or places a car.
 - **Playback bar** (`.playback-bar`) — Pause / Play, time, FPS, reset, and the
-  best-car picker. The race page puts "Restart race" (`#racePanel`) there.
+  best-car picker; on the training page also "Hide controls". The race page puts
+  "Restart race" (`#racePanel`) there.
 
 `#simulatorToolbar` covers the map area with `pointer-events: none`; only the
 pieces take clicks. They have a nearly opaque background instead of a backdrop
@@ -402,6 +403,11 @@ place. The small view covers its top `--size-panel-view` (180 px). A
 `.status-dot` never stands alone: a `.status-text` beside it says the same in
 words. `--size-side-panel` and `--size-panel-view` repeat constants of
 `ts/simulator/rendering/layoutManager.ts`; change both.
+
+While the controls are hidden (`#topControls.controls-hidden`) the panel is a
+`.pool-card`: a glass card at the top right with the pool alone. Its size is
+inline (`ts/ui/molecules/resizableCard.ts`); `max-width` and `max-height` keep
+it on the map and above the playback bar.
 
 ### Menu rows
 

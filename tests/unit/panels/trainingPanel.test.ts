@@ -434,6 +434,24 @@ describe('<training-panel> says in words what the dots mean', () => {
     expect(onTab('car')).toBe('status-dot green');
     expect(onTab('brain')).toBeUndefined();
   });
+
+  it('becomes the pool card and back with its tab, rows and size', () => {
+    const panel = mount();
+    render(panel, pool(3));
+    panel.querySelector<HTMLButtonElement>('[data-tab="car"]')?.click();
+    panel.setPoolFloating(true);
+    expect(panel.classList.contains('pool-card')).toBe(true);
+    expect(panel.style.width).toBe('300px');
+    panel.querySelector<HTMLButtonElement>('#poolCardSizeBtn')?.click();
+    expect(panel.style.width).toBe('420px');
+
+    panel.setPoolFloating(false);
+    expect(panel.classList.contains('pool-card')).toBe(false);
+    expect(panel.style.width).toBe('');
+    expect(panel.selectedTab).toBe('car');
+    panel.setPoolFloating(true);
+    expect(panel.style.width).toBe('420px');
+  });
 });
 
 describe('<training-panel> tabs', () => {

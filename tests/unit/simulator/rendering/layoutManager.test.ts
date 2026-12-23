@@ -461,6 +461,43 @@ describe('docked', () => {
     });
   });
 
+  it('hidden controls take the panel away, on a phone too', () => {
+    const hidden = { controlsHidden: true, showNetwork: true };
+    const networkSlot = { width: 320, height: 300 };
+    expect(layout({ ...hidden, networkSlot })).toMatchObject({
+      map: area(0, 0, W, H),
+      camera: null,
+      network: null,
+      miniMap: area(16, H - 196, 180, 180),
+      smallView: 'none',
+    });
+    expect(
+      layout({ ...hidden, layoutMode: 'camera-big', mapStrip: true }),
+    ).toMatchObject({
+      map: area(W - 216, 16, 200, H - 32),
+      smallView: 'strip',
+    });
+    expect(layout({ ...hidden, viewportWidth: 390 })).toMatchObject({
+      arrangement: 'docked',
+      map: area(0, 0, 390, H),
+    });
+  });
+
+  it('resizing the pool card is no layout change', () => {
+    setWindow(W, H);
+    const card = document.createElement('div');
+    card.id = 'trainingManagerPanel';
+    const width = vi.fn(() => new DOMRect(0, 0, 300, 236));
+    card.getBoundingClientRect = width;
+    document.body.append(card);
+    const state = { ...STATE, controlsHidden: true };
+    const first = resizeSimulatorLayout(canvases, state, null);
+    const el = document.getElementById('simulatorLayout')!;
+    expect(el.classList.contains('panel-hidden')).toBe(true);
+    width.mockReturnValue(new DOMRect(0, 0, 560, 560));
+    expect(resizeSimulatorLayout(canvases, state, null)).toBe(first);
+  });
+
   it('places the canvases and tells the stylesheet', () => {
     setWindow(W, H);
     const viewport = { center: null } as unknown as Viewport;

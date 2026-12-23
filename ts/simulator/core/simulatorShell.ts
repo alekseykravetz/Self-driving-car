@@ -313,6 +313,7 @@ export abstract class SimulatorShell {
         arrangement: this.arrangement,
         mapStrip: this.mapStrip,
         showSidePanel: this.layoutToolbar.showSidePanel,
+        controlsHidden: this.toolbarPanel.controlsHidden,
         showCamera: this.layoutToolbar.showCameraView,
         showNetwork: this.layoutToolbar.showVisualizer,
         showMiniMap: this.layoutToolbar.showMiniMap,
