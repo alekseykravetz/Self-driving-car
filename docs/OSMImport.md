@@ -49,7 +49,7 @@ array. Do not copy the map image, GeoJSON, CSV, or XML export.
 ## 4. Import into the world editor
 
 1. Open `html/world.html`.
-2. Open **OSM Import** from the world toolbar.
+2. Click the world's name (top left), then **Import from OpenStreetMap**.
 3. Paste the raw JSON into **Paste OSM Data**.
 4. Click **Import Roads**.
 

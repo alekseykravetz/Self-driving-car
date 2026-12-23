@@ -226,15 +226,20 @@ export abstract class SimulatorShell {
     const toolbar = this.#loopToolbar;
     if (!toolbar) return;
     toolbar.setPauseToggleListener(() => this.togglePause());
-    toolbar.setRenderIntervalListener((interval) => {
+    // Two views of one value: the bar's field and the Settings menu.
+    const setRenderInterval = (interval: number): void => {
       this.loopState.renderInterval = interval;
-    });
+      toolbar.setRenderInterval(interval);
+      this.toolbarPanel.setRenderInterval(interval);
+    };
+    toolbar.setRenderIntervalListener(setRenderInterval);
+    this.toolbarPanel.setRenderIntervalListener(setRenderInterval);
     toolbar.setResetTimeListener(() => {
       this.loopState.elapsedFrames = 0;
       toolbar.setElapsedFrames(0);
     });
     toolbar.setPaused(this.loopState.paused);
-    toolbar.setRenderInterval(this.loopState.renderInterval);
+    setRenderInterval(this.loopState.renderInterval);
     toolbar.setElapsedFrames(this.loopState.elapsedFrames);
   }
 

@@ -1,0 +1,262 @@
+/* ── Tool menu: the panel a rail button opens, and its rows ───────── */
+
+.tool-menu {
+  display: flex;
+  flex-direction: column;
+  width: var(--size-menu-width);
+  max-width: 100%;
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-glass);
+  outline: 1px solid var(--color-border-default);
+  box-shadow: var(--shadow-modal);
+  color: var(--color-text-primary);
+  text-align: left;
+}
+
+.tool-menu[hidden] {
+  display: none;
+}
+
+.tool-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  padding: var(--space-2) var(--space-2) 0 var(--space-4);
+}
+
+.tool-menu-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+}
+
+.tool-menu-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-touch-target);
+  height: var(--size-touch-target);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xl);
+  cursor: pointer;
+}
+
+.tool-menu-close:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.tool-menu-body {
+  overflow-y: auto;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+}
+
+/* Inside a menu the shared toolbar groups stack: a group is a list of rows,
+   and a separator is the line between two groups. */
+.tool-menu-body .controls-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-0\.5);
+}
+
+.tool-menu-body .controls-group-label {
+  height: auto;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  font-size: var(--text-base);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.tool-menu-body .controls-separator {
+  width: auto;
+  height: 1px;
+  margin: var(--space-1\.5) var(--space-2) 0;
+  background: var(--color-border-subtle);
+}
+
+.tool-menu-body > .controls-separator:first-child {
+  display: none;
+}
+
+/* ── One row ──────────────────────────────────────────────────────── */
+
+.menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2\.5);
+  width: 100%;
+  min-height: var(--size-menu-row);
+  margin: 0;
+  padding: var(--space-1\.5) var(--space-2);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text-primary);
+  text-align: left;
+  text-shadow: none;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.menu-row:hover {
+  background: var(--color-bg-hover);
+}
+
+.menu-row:focus-visible,
+.tool-menu-close:focus-visible {
+  outline: 2px solid var(--color-accent-green);
+  outline-offset: -2px;
+}
+
+.menu-row:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.menu-row > app-icon {
+  width: var(--space-6);
+  color: var(--color-text-secondary);
+  font-size: var(--text-2xl);
+}
+
+.menu-row.active > app-icon {
+  color: var(--color-accent-green);
+}
+
+.menu-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-0\.5);
+  min-width: 0;
+}
+
+.menu-row-name {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.menu-row-hint {
+  color: var(--color-text-secondary);
+  font-size: var(--text-base);
+  line-height: 1.35;
+}
+
+/* Radio: one of the group is on. */
+.menu-row[data-mark='radio'].active {
+  background: var(--color-accent-green-bg);
+}
+
+.menu-row[data-mark='radio']::after {
+  content: '';
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  border: 1px solid var(--color-text-secondary);
+  border-radius: 50%;
+}
+
+.menu-row[data-mark='radio'].active::after {
+  border-color: var(--color-accent-green);
+  background: var(--color-accent-green);
+  box-shadow: inset 0 0 0 3px var(--color-bg-app);
+}
+
+/* Switch: a track with a knob, for a button row and for a checkbox. */
+.menu-row[data-mark='switch']::after,
+.menu-switch {
+  content: '';
+  flex: none;
+  appearance: none;
+  width: var(--space-8);
+  height: var(--space-4\.5);
+  margin: 0;
+  border: 1px solid var(--color-text-secondary);
+  border-radius: var(--radius-2xl);
+  background: radial-gradient(
+      circle,
+      var(--color-text-secondary) 5px,
+      transparent 6px
+    )
+    calc(-1 * var(--space-2)) 0 / 100% 100% no-repeat;
+  cursor: pointer;
+}
+
+.menu-row[data-mark='switch'].active::after,
+.menu-switch:checked {
+  border-color: var(--color-accent-green-strong);
+  background: radial-gradient(
+      circle,
+      var(--color-text-primary) 5px,
+      transparent 6px
+    )
+    var(--space-2) 0 / 100% 100% no-repeat var(--color-accent-green-strong);
+}
+
+.menu-switch:focus-visible {
+  outline: 2px solid var(--color-accent-green);
+}
+
+/* A key and what it does. Only a toggle can be clicked. */
+.menu-row--key {
+  cursor: default;
+}
+
+.menu-row--key:not(.clickable):hover {
+  background: transparent;
+}
+
+.menu-row--key.clickable {
+  cursor: pointer;
+}
+
+.menu-row--key .key-indicator {
+  flex: none;
+  min-width: var(--space-10);
+}
+
+/* A labelled number field. */
+.tool-menu-body .ctrl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--size-menu-row);
+  padding: 0 var(--space-2);
+}
+
+.tool-menu-body .ctrl-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2\.5);
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+.tool-menu-body .num-btn {
+  width: var(--size-touch-target);
+  min-width: var(--size-touch-target);
+  max-width: var(--size-touch-target);
+  height: var(--size-touch-target);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-lg);
+}
+
+.tool-menu-body .num-input-row input[type='number'] {
+  flex: none;
+  width: var(--space-12);
+  height: var(--size-touch-target);
+  font-size: var(--text-lg);
+}

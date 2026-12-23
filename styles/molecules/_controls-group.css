@@ -40,106 +40,9 @@ editor-toolbar .controls-group {
   align-items: center;
 }
 
-.tracking-mode-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: var(--space-8);
-}
-
-#topControls .num-input-row {
-  height: var(--space-8);
-  align-items: center;
-}
-
-.tracking-car-picker {
-  flex: 0 0 auto;
-}
-
-.tracking-car-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--size-checkbox-lg);
-  width: var(--space-20);
-  padding: var(--space-0\.5) var(--space-1);
-  border: 1px solid var(--color-border-input);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-input);
-  color: var(--color-text-primary);
-  font-family: var(--font-mono);
-  font-size: var(--text-base);
-  line-height: 1;
-  text-align: center;
-  white-space: nowrap;
-  box-sizing: border-box;
-}
-
 .tracking-car-picker .num-btn:disabled {
   cursor: not-allowed;
   opacity: 0.5;
-}
-
-/* Match the render-frames control height to sibling groups so its
-   input + buttons sit vertically centred within the section. */
-#animationLoopToolbar .num-input-row {
-  height: var(--space-8);
-  align-items: center;
-}
-
-.time-display-group {
-  height: var(--space-8);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex: 0 0 auto;
-}
-
-.elapsed-time {
-  font-family: var(--font-mono);
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-  color: var(--color-text-muted);
-  min-width: var(--space-11);
-  text-align: center;
-}
-
-.reset-time-btn {
-  width: var(--space-6);
-  height: var(--space-6);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-active);
-  color: var(--color-text-dim);
-  font-size: var(--text-base);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all var(--transition-fast) ease;
-}
-
-.reset-time-btn:hover {
-  background: var(--color-bg-hover-subtle);
-  color: var(--color-text-primary);
-}
-
-.reset-time-btn:active {
-  background: var(--color-border-strong);
-}
-
-.fps-display {
-  height: var(--space-8);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-mono);
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-  color: var(--color-text-muted);
-  min-width: var(--space-11);
-  text-align: center;
-  flex: 0 0 auto;
 }
 
 .spawn-car-picker {
@@ -169,4 +72,73 @@ editor-toolbar .controls-group {
   height: var(--space-7);
   background-color: var(--color-border-default);
   margin: 0 var(--space-1\.5);
+}
+
+/* ── Parts of the playback bar ────────────────────────────────────── */
+
+.tracking-car-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tracking-car-picker[hidden] {
+  display: none;
+}
+
+.tracking-car-picker app-icon {
+  color: var(--color-accent-green);
+}
+
+.tracking-car-picker .num-btn {
+  width: var(--size-touch-target);
+  min-width: var(--size-touch-target);
+  max-width: var(--size-touch-target);
+  height: var(--size-touch-target);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-xl);
+}
+
+.tracking-car-label {
+  min-width: var(--space-20);
+  max-width: 180px;
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.elapsed-time,
+.fps-display {
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  white-space: nowrap;
+}
+
+.fps-display {
+  min-width: var(--space-12);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+}
+
+.reset-time-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-touch-target);
+  height: var(--size-touch-target);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xl);
+  cursor: pointer;
+}
+
+.reset-time-btn:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
 }

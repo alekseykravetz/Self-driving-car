@@ -70,7 +70,7 @@ export const ATOM_EXHIBITS: Exhibit[] = [
           </div>
 
           <h3 class="gallery-section-title">
-            Race panel button (.race-panel-btn)
+            Main action of the bottom bar (.race-panel-btn)
           </h3>
           <div class="gallery-row">
             <button class="race-panel-btn">

@@ -222,13 +222,13 @@ export class ToolbarAssetSelectors {
     const worldEl = this.#host.querySelector('#selectedWorldName');
     if (worldEl) {
       const rawName = StoreManager.getActiveWorldName() ?? null;
-      worldEl.textContent = rawName ? stripFileExtension(rawName) : '\u2014';
+      worldEl.textContent = rawName ? stripFileExtension(rawName) : 'No world';
     }
     const carEl = this.#host.querySelector<HTMLElement>('#selectedCarNames');
     if (carEl) {
       const names = StoreManager.getActiveCarNames();
       if (names.length === 0) {
-        carEl.textContent = '\u2014';
+        carEl.textContent = 'No car';
         carEl.removeAttribute('title');
       } else if (names.length === 1) {
         carEl.textContent = stripFileExtension(names[0]);

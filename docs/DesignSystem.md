@@ -99,6 +99,8 @@ properties on `:root` — never use raw hex, px, or literal values elsewhere.
 | `--color-bg-active`         | `rgba(255,255,255,0.12)` | Active/pressed state             |
 | `--color-bg-overlay`        | `rgba(0,0,0,0.6)`        | Modal overlays                   |
 | `--color-bg-toolbar`        | `rgba(0,0,0,0.6)`        | Toolbar backgrounds              |
+| `--color-bg-glass`          | `rgba(18,18,24,0.94)`    | Controls over the map            |
+| `--color-bg-glass-hover`    | `rgba(40,40,48,0.96)`    | The same, hovered                |
 | `--color-bg-dark`           | `#000`                   | Dark surfaces                    |
 | `--color-bg-canvas`         | `#2a5`                   | Simulation canvas (CSS fallback) |
 | `--color-bg-input`          | `rgba(255,255,255,0.07)` | Input field backgrounds          |
@@ -281,6 +283,12 @@ Letter-spacing: `--tracking-wide` (0.5px), `--tracking-wider` (1px),
 | `--size-input-height` | 32px  |
 | `--size-btn-num`      | 22px  |
 
+Controls over the map: `--size-edge-gap` 16px (distance from the edge),
+`--size-control` 44px and `--size-control-md` 40px (picker and bar buttons),
+`--size-touch-target` 36px (small buttons), `--size-rail-btn-width` / `-height`
+60 × 54px, `--size-menu-width` 296px, `--size-menu-row` 44px, `--size-rail-top`
+and `--size-bar-space` (the room kept above and below a menu).
+
 ---
 
 ## Atoms (`styles/atoms/`)
@@ -349,20 +357,49 @@ have been replaced by this single, coherent set.
 
 Compound groups — composed from atoms to form reusable UI patterns.
 
-| File                       | Components / Usage                                                                                                                  |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `_stat-row.css`            | Label + value rows (training panel stats)                                                                                           |
-| `_toggle-row.css`          | Label + toggle switch rows                                                                                                          |
-| `_num-input-row.css`       | Label + number input rows (parameter editors)                                                                                       |
-| `_btn-group.css`           | Button groups (radio-style toolbar groups, mode selectors)                                                                          |
-| `_param-grid.css`          | Grid layout for parameter columns                                                                                                   |
-| `_controls-group.css`      | Control group wrappers (border/tracking mode groups + best-car picker)                                                              |
-| `_asset-picker.css`        | World/car asset picker popovers                                                                                                     |
-| `_collapsible.css`         | Collapsible section (`.collapsible-header`, `.collapsible-body`)                                                                    |
-| `_collapsible-toolbar.css` | Collapse button / body wrapper / collapsed summary injected by `makeToolbarCollapsible()` (`ts/ui/molecules/collapsibleToolbar.ts`) |
-| `_view-toggles.css`        | Viewport mode toggles (mouse vs touchpad)                                                                                           |
-| `_shortcuts-keys.css`      | Shortcut key cap display (keyboard toolbar)                                                                                         |
-| `_generation-progress.css` | `<generation-progress>` — full-screen progress overlay for OSM import / Regenerate items                                            |
+| File                       | Components / Usage                                                                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_stat-row.css`            | Label + value rows (training panel stats)                                                                                                          |
+| `_toggle-row.css`          | Label + toggle switch rows                                                                                                                         |
+| `_num-input-row.css`       | Label + number input rows (parameter editors)                                                                                                      |
+| `_btn-group.css`           | Button groups (radio-style toolbar groups, mode selectors)                                                                                         |
+| `_param-grid.css`          | Grid layout for parameter columns                                                                                                                  |
+| `_controls-group.css`      | Control group wrappers and the parts of the playback bar (time, FPS, best-car picker)                                                              |
+| `_asset-picker.css`        | World/car asset picker popovers                                                                                                                    |
+| `_collapsible.css`         | Collapsible section (`.collapsible-header`, `.collapsible-body`)                                                                                   |
+| `_collapsible-toolbar.css` | Collapse button / body wrapper / collapsed summary of `makeToolbarCollapsible()` (`ts/ui/molecules/collapsibleToolbar.ts`); no toolbar uses it now |
+| `_view-toggles.css`        | Viewport mode toggles (mouse vs touchpad)                                                                                                          |
+| `_shortcuts-keys.css`      | Shortcut key cap display (keyboard toolbar)                                                                                                        |
+| `_tool-rail.css`           | The tool rail: labelled icon buttons that open menus                                                                                               |
+| `_tool-menu.css`           | A tool menu and its rows (`.menu-row`)                                                                                                             |
+| `_generation-progress.css` | `<generation-progress>` — full-screen progress overlay for OSM import / Regenerate items                                                           |
+
+### Controls over the map
+
+`<world-setup>` draws four pieces over the canvases of a simulator page:
+
+- **Top row** — the world and car buttons (name and chevron, each opens its
+  picker) and, in the editor, "Save world" and "Clear".
+- **Tool rail** (`.tool-rail` > `.rail-btn[data-menu]`) — an icon over a short
+  label. The open menu's button is green and its icon is animated.
+- **Tool menu** (`.tool-menu[data-menu]`) — a title, a ✕, and a list of rows.
+  One menu is open at a time (`ts/ui/molecules/toolRail.ts`). A click on the
+  map does not close it: there it pauses or places a car.
+- **Playback bar** (`.playback-bar`) — Pause / Play, time, FPS, reset, and the
+  best-car picker. The race page puts "Restart race" (`#racePanel`) there.
+
+`#simulatorToolbar` covers the map area with `pointer-events: none`; only the
+pieces take clicks. They have a nearly opaque background instead of a backdrop
+blur, which the browser would repaint with every frame of the canvas.
+
+A **menu row** (`.menu-row`) is a button with `menuRowContent(icon, name, hint)`
+(`ts/ui/molecules/menuRow.ts`) inside. The name is always visible, so a row has
+no tooltip. `data-mark="radio"` (one of a group) or `data-mark="switch"` (on or
+off) draws the mark on the right from the `.active` class.
+
+Icons come only from `iconRegistry.ts`. One icon keeps one meaning: `trophy` the
+best car, `shield` borders, `map` layers and the map view, `video` the 3D view,
+`keyboard` keys, `gear` settings.
 
 ---
 
@@ -370,17 +407,17 @@ Compound groups — composed from atoms to form reusable UI patterns.
 
 Full feature panel styles — complex compositions with their own layout and state.
 
-| File                      | Tag / Component                                           |
-| ------------------------- | --------------------------------------------------------- |
-| `_toolbar-panel.css`      | `<world-setup>` — the shared floating toolbar             |
-| `_modals.css`             | `<training-init-modal>`, `<human-training-config-modal>`  |
-| `_training-panel.css`     | `<training-panel>` — full training UI                     |
-| `_traffic-panel.css`      | `<traffic-panel>` — Live Traffic Jam stats panel          |
-| `_store-panel.css`        | `<store-panel>` — landing page asset viewer               |
-| `_human-training.css`     | `<human-training-panel>` — human backprop panel           |
-| `_world-layers.css`       | `<world-layers-toolbar>` — layer visibility controls      |
-| `_world-editor-panel.css` | `<world-editor-panel>` — road-type / metadata brush panel |
-| `_preview-simulator.css`  | (in `molecules/`) `<preview-simulator>` and its splash    |
+| File                      | Tag / Component                                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| `_toolbar-panel.css`      | `<world-setup>` — the frame of the controls over the map: top row, rail, menus, bar |
+| `_modals.css`             | `<training-init-modal>`, `<human-training-config-modal>`                            |
+| `_training-panel.css`     | `<training-panel>` — full training UI                                               |
+| `_traffic-panel.css`      | `<traffic-panel>` — Live Traffic Jam stats panel                                    |
+| `_store-panel.css`        | `<store-panel>` — landing page asset viewer                                         |
+| `_human-training.css`     | `<human-training-panel>` — human backprop panel                                     |
+| `_world-layers.css`       | `<world-layers-toolbar>` — layer visibility controls                                |
+| `_world-editor-panel.css` | `<world-editor-panel>` — road-type / metadata brush panel                           |
+| `_preview-simulator.css`  | (in `molecules/`) `<preview-simulator>` and its splash                              |
 
 ---
 
@@ -506,6 +543,7 @@ styles/
   molecules/              ← compound groups: _stat-row.css, _toggle-row.css, _num-input-row.css, _btn-group.css,
   │                          _param-grid.css, _controls-group.css, _asset-picker.css, _collapsible.css,
   │                          _collapsible-toolbar.css, _view-toggles.css, _shortcuts-keys.css,
+  │                          _tool-rail.css, _tool-menu.css,
   │                          _generation-progress.css, _preview-simulator.css
   organisms/              ← full feature panels: _toolbar-panel.css, _modals.css, _training-panel.css,
   │                          _traffic-panel.css, _store-panel.css, _human-training.css, _world-layers.css,

@@ -1,0 +1,59 @@
+/* ── Tool rail: one labelled icon button per menu ──────────────────
+   Behaviour: ts/ui/molecules/toolRail.ts. The frame that places it is
+   organisms/_toolbar-panel.css. */
+
+.tool-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0\.5);
+  padding: var(--space-1);
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-glass);
+  outline: 1px solid var(--color-border-default);
+  box-shadow: var(--shadow-md);
+}
+
+/* Every rail button is hidden: no empty box. */
+.tool-rail:not(:has(.rail-btn:not([hidden]))) {
+  display: none;
+}
+
+.rail-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: var(--size-rail-btn-width);
+  height: var(--size-rail-btn-height);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.rail-btn[hidden] {
+  display: none;
+}
+
+.rail-btn app-icon {
+  font-size: var(--size-icon-lg);
+}
+
+.rail-btn:hover {
+  background: var(--color-bg-hover);
+}
+
+.rail-btn[aria-expanded='true'] {
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
+}
+
+.rail-btn:focus-visible {
+  outline: 2px solid var(--color-accent-green);
+}

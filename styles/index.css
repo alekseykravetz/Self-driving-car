@@ -35,6 +35,8 @@
 @import './molecules/_collapsible-toolbar.css' layer(molecules);
 @import './molecules/_view-toggles.css' layer(molecules);
 @import './molecules/_shortcuts-keys.css' layer(molecules);
+@import './molecules/_tool-rail.css' layer(molecules);
+@import './molecules/_tool-menu.css' layer(molecules);
 @import './molecules/_generation-progress.css' layer(molecules);
 @import './molecules/_preview-simulator.css' layer(molecules);
 

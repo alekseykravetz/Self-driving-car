@@ -126,3 +126,89 @@ describe('WorldSetupElement', () => {
     expect(trackingSeparator.style.display).toBe('none');
   });
 });
+
+describe('the tool rail around the page toolbars', () => {
+  const railButton = (setup: WorldSetupElement, menu: string): HTMLElement =>
+    setup.querySelector<HTMLElement>(`.rail-btn[data-menu="${menu}"]`)!;
+
+  /** A <world-setup> with one stand-in toolbar per slot. */
+  function createWithToolbars(...slots: string[]): WorldSetupElement {
+    const setup = new WorldSetupElement();
+    for (const slot of slots) {
+      const toolbar = document.createElement('div');
+      toolbar.id = `toolbar-${slot}`;
+      toolbar.dataset.slot = slot;
+      setup.append(toolbar);
+    }
+    document.body.append(setup);
+    return setup;
+  }
+
+  it('places the children in its menus and its bar, and keeps them when moved', () => {
+    const setup = createWithToolbars('layers', 'view', 'keys', 'playback');
+    const parents = (): (string | undefined)[] =>
+      ['layers', 'view', 'keys', 'playback'].map(
+        (slot) =>
+          setup
+            .querySelector(`#toolbar-${slot}`)
+            ?.closest<HTMLElement>('.tool-menu, .playback-bar')?.dataset.menu ??
+          setup.querySelector(`#toolbar-${slot}`)?.parentElement?.className,
+      );
+    expect(parents()).toEqual(['layers', 'view', 'keys', 'playback-slot']);
+
+    const box = document.createElement('div');
+    document.body.append(box);
+    box.append(setup);
+    expect(parents()).toEqual(['layers', 'view', 'keys', 'playback-slot']);
+    box.remove();
+  });
+
+  it('has a rail button only for a menu the page fills', () => {
+    const el = createWithToolbars();
+    expect(railButton(el, 'layers').hidden).toBe(true);
+    expect(railButton(el, 'follow').hidden).toBe(false);
+    el.hideGroups('tracking', 'tracking-sep');
+    expect(railButton(el, 'follow').hidden).toBe(true);
+    el.remove();
+
+    const setup = createWithToolbars('layers');
+    expect(railButton(setup, 'layers').hidden).toBe(false);
+    setup.remove();
+  });
+
+  it('ignores a collapsed flag stored by an earlier version', () => {
+    const getItem = vi.fn(() => '1');
+    vi.stubGlobal('localStorage', { getItem, setItem: vi.fn() });
+    const setup = createWithToolbars();
+    expect(setup.querySelector('.toolbar-collapse-btn')).toBeNull();
+    expect(railButton(setup, 'settings').hidden).toBe(false);
+    setup.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it('offers the draw interval only next to a loop toolbar, within 1 to 60', () => {
+    const group = (setup: WorldSetupElement): string =>
+      setup.querySelector<HTMLElement>('[data-group="performance"]')!.style
+        .display;
+    const el = createWithToolbars();
+    expect(group(el)).toBe('none');
+    el.remove();
+
+    const setup = createWithToolbars('playback');
+    expect(group(setup)).toBe('');
+    const chosen = vi.fn();
+    setup.setRenderIntervalListener(chosen);
+    const input = setup.querySelector<HTMLInputElement>(
+      '#settingRenderInterval',
+    )!;
+    for (const typed of ['7', '500', '']) {
+      input.value = typed;
+      input.dispatchEvent(new Event('change'));
+    }
+    expect(chosen.mock.calls).toEqual([[7], [60], [1]]);
+    setup.setRenderInterval(4);
+    expect(input.value).toBe('4');
+    expect(chosen).toHaveBeenCalledTimes(3);
+    setup.remove();
+  });
+});

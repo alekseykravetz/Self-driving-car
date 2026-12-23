@@ -392,6 +392,7 @@ into three layers under `ts/ui/`:
 | `iconRegistry.ts` | Central SVG icon registry (`ICON_REGISTRY`, `IconName`) — single source of truth for every icon     |
 | `tooltip.ts`      | Global tooltip behaviour (hover/focus + capture-phase Escape dismissal) for `data-tooltip` elements |
 | `html.ts`         | Escaping `html` tagged template, `setHtml`, `trustedHtml` — the only way data reaches `innerHTML`   |
+| `slots.ts`        | `takeChildren`, `fillSlots` — put an element's page-HTML children into its own markup               |
 | `dom.ts`          | Checked page lookups: `requireElement(tag, Class)`, `optionalElement`, `requireById(id, Class)`     |
 | `bootPage.ts`     | `bootPage(start)` — runs a page entry's start-up and shows a banner if it throws                    |
 | `pageError.ts`    | `showPageError(title, error)` — the visible page-level failure banner                               |
@@ -403,45 +404,47 @@ into three layers under `ts/ui/`:
 
 **Molecule-level components:**
 
-| Module                            | Tag                        | Responsibility                                                                                                                              |
-| --------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `collapsibleToolbar.ts`           | —                          | `makeToolbarCollapsible(host, name)` — shared collapse/expand behaviour for the six toolbars (a molecule: it renders its own toggle button) |
-| `modeControls.ts`                 | —                          | `ToolbarModeControls` — border/tracking/viewport modes + best-pool track-car index                                                          |
-| `numInputRow.ts`                  | —                          | `numInputRowHtml`, `wireNumInputRows`, `readNumInput` — the labelled number input with +/- buttons and its one reader                       |
-| `carConfigForm.ts`                | —                          | The car-configuration form: field table, `carConfigFieldsHtml`, `CarConfigForm` (`read` / `write` / `setLocked`), `parseHiddenLayers`       |
-| `carConfigPanel.ts`               | —                          | `CarConfigPanel` — the collapsible inline car-config section of a side panel (the shared form + chip summary)                               |
-| `previewSimulator.ts`             | `<preview-simulator>`      | Landing-page canvas shell: owns the canvas and a `ResizeObserver`, runs an engine the page injects                                          |
-| `worldLayersToolbar.ts`           | `<world-layers-toolbar>`   | Per-layer visibility toggles + `regenerate` Regenerate + `heatmap` overlay toggle                                                           |
-| `worldLayersToolbarTemplate.ts`   | —                          | HTML template for the layers toolbar                                                                                                        |
-| `layoutToolbar.ts`                | `<layout-toolbar>`         | Layout toggle, camera/network/minimap visibility                                                                                            |
-| `layoutToolbarTemplate.ts`        | —                          | HTML template for the layout toolbar                                                                                                        |
-| `animationLoopToolbar.ts`         | `<animation-loop-toolbar>` | Play/pause + render-interval (animation loop control)                                                                                       |
-| `animationLoopToolbarTemplate.ts` | —                          | HTML template for the animation loop toolbar                                                                                                |
-| `shortcutsToolbar.ts`             | `<shortcuts-toolbar>`      | Per-page keyboard-shortcut indicators (momentary flash + click-latch toggles)                                                               |
-| `shortcutsToolbarTemplate.ts`     | —                          | HTML template for the shortcuts toolbar                                                                                                     |
-| `editorToolbar.ts`                | `<editor-toolbar>`         | Editor-mode buttons (Graph, Marking, Stop, Start, Light, etc.)                                                                              |
-| `editorToolbarTemplate.ts`        | —                          | HTML template for the editor toolbar                                                                                                        |
+| Module                            | Tag                        | Responsibility                                                                                                                        |
+| --------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `collapsibleToolbar.ts`           | —                          | `makeToolbarCollapsible(host, name)` — collapse/expand behaviour for a toolbar; no toolbar uses it since the tool rail                |
+| `toolRail.ts`                     | —                          | `ToolRail` — the rail buttons of a host: one menu open at a time, `sync()` hides the button of an empty menu                          |
+| `menuRow.ts`                      | —                          | `menuRowContent(icon, name, hint)` — the inside of a menu row                                                                         |
+| `modeControls.ts`                 | —                          | `ToolbarModeControls` — border/tracking/viewport modes + best-pool track-car index                                                    |
+| `numInputRow.ts`                  | —                          | `numInputRowHtml`, `wireNumInputRows`, `readNumInput` — the labelled number input with +/- buttons and its one reader                 |
+| `carConfigForm.ts`                | —                          | The car-configuration form: field table, `carConfigFieldsHtml`, `CarConfigForm` (`read` / `write` / `setLocked`), `parseHiddenLayers` |
+| `carConfigPanel.ts`               | —                          | `CarConfigPanel` — the collapsible inline car-config section of a side panel (the shared form + chip summary)                         |
+| `previewSimulator.ts`             | `<preview-simulator>`      | Landing-page canvas shell: owns the canvas and a `ResizeObserver`, runs an engine the page injects                                    |
+| `worldLayersToolbar.ts`           | `<world-layers-toolbar>`   | Per-layer visibility toggles + `regenerate` Regenerate + `heatmap` overlay toggle                                                     |
+| `worldLayersToolbarTemplate.ts`   | —                          | HTML template for the layers toolbar                                                                                                  |
+| `layoutToolbar.ts`                | `<layout-toolbar>`         | Layout toggle, camera/network/minimap visibility                                                                                      |
+| `layoutToolbarTemplate.ts`        | —                          | HTML template for the layout toolbar                                                                                                  |
+| `animationLoopToolbar.ts`         | `<animation-loop-toolbar>` | Play/pause, elapsed time, FPS (the render interval is shown in the Settings menu)                                                     |
+| `animationLoopToolbarTemplate.ts` | —                          | HTML template for the animation loop toolbar                                                                                          |
+| `shortcutsToolbar.ts`             | `<shortcuts-toolbar>`      | Per-page keyboard-shortcut indicators (momentary flash + click-latch toggles)                                                         |
+| `shortcutsToolbarTemplate.ts`     | —                          | HTML template for the shortcuts toolbar                                                                                               |
+| `editorToolbar.ts`                | `<editor-toolbar>`         | Editor-mode buttons (Graph, Marking, Stop, Start, Light, etc.)                                                                        |
+| `editorToolbarTemplate.ts`        | —                          | HTML template for the editor toolbar                                                                                                  |
 
 **Organism-level panels:**
 
-| Module                                | Tag                             | Responsibility                                                                                 |
-| ------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `trainingPanel.ts`                    | `<training-panel>`              | Training view: stats, pool table, parameter and car-config inputs (state is `TrainingSession`) |
-| `trainingPanelTemplate.ts`            | —                               | HTML template for the training panel                                                           |
-| `trainingInitModal.ts`                | `<training-init-modal>`         | Training init modal (params + car config + brain source)                                       |
-| `trainingInitModalTemplate.ts`        | —                               | HTML template for the init modal                                                               |
-| `humanTrainingPanel.ts`               | `<human-training-panel>`        | Human backpropagation training info display                                                    |
-| `humanTrainingPanelTemplate.ts`       | —                               | HTML template for the human-training panel                                                     |
-| `humanTrainingConfigModal.ts`         | `<human-training-config-modal>` | Car config modal for human backprop mode                                                       |
-| `humanTrainingConfigModalTemplate.ts` | —                               | HTML template for the config modal                                                             |
-| `trafficPanel.ts`                     | `<traffic-panel>`               | Live Traffic Jam: per-car list, select/remove/clear/pause                                      |
-| `trafficPanelTemplate.ts`             | —                               | HTML template for the traffic panel                                                            |
-| `storePanel.ts`                       | `<store-panel>`                 | Landing-page read-only viewer/manager                                                          |
-| `storePanelTemplate.ts`               | —                               | HTML template for the store panel                                                              |
-| `worldSetup.ts`                       | `<world-setup>`                 | Composition root: file I/O, border/tracking mode (+ best-pool car picker), camera debug toggle |
-| `worldSetupTemplate.ts`               | —                               | HTML template for the toolbar                                                                  |
-| `assetSelectors.ts`                   | —                               | `ToolbarAssetSelectors` — world/car picker popovers and file I/O binding (reads the store)     |
-| `poolTable.ts`                        | —                               | `PoolTable` — the best-pool table and status dots of the training panel (given rows + pool)    |
+| Module                                | Tag                             | Responsibility                                                                                                 |
+| ------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `trainingPanel.ts`                    | `<training-panel>`              | Training view: stats, pool table, parameter and car-config inputs (state is `TrainingSession`)                 |
+| `trainingPanelTemplate.ts`            | —                               | HTML template for the training panel                                                                           |
+| `trainingInitModal.ts`                | `<training-init-modal>`         | Training init modal (params + car config + brain source)                                                       |
+| `trainingInitModalTemplate.ts`        | —                               | HTML template for the init modal                                                                               |
+| `humanTrainingPanel.ts`               | `<human-training-panel>`        | Human backpropagation training info display                                                                    |
+| `humanTrainingPanelTemplate.ts`       | —                               | HTML template for the human-training panel                                                                     |
+| `humanTrainingConfigModal.ts`         | `<human-training-config-modal>` | Car config modal for human backprop mode                                                                       |
+| `humanTrainingConfigModalTemplate.ts` | —                               | HTML template for the config modal                                                                             |
+| `trafficPanel.ts`                     | `<traffic-panel>`               | Live Traffic Jam: per-car list, select/remove/clear/pause                                                      |
+| `trafficPanelTemplate.ts`             | —                               | HTML template for the traffic panel                                                                            |
+| `storePanel.ts`                       | `<store-panel>`                 | Landing-page read-only viewer/manager                                                                          |
+| `storePanelTemplate.ts`               | —                               | HTML template for the store panel                                                                              |
+| `worldSetup.ts`                       | `<world-setup>`                 | Frame of a page's controls: pickers, tool rail and menus, playback bar; places the other toolbars in its slots |
+| `worldSetupTemplate.ts`               | —                               | HTML template: top row, rail, menus, playback bar                                                              |
+| `assetSelectors.ts`                   | —                               | `ToolbarAssetSelectors` — world/car picker popovers and file I/O binding (reads the store)                     |
+| `poolTable.ts`                        | —                               | `PoolTable` — the best-pool table and status dots of the training panel (given rows + pool)                    |
 
 The landing preview's simulation state and frame loop live in the plain
 `ts/landing/previewSimulatorEngine.ts` engine (a page module). The
@@ -501,17 +504,21 @@ restriction). `<training-panel>` is the example — it renders what
 > is an **organism** reused by the simulator, race, Live Traffic Jam, and
 > World Editor pages. Its World group exposes editor-only Save / Dispose /
 > OSM-Import buttons (revealed via `showWorldEditorActions()`), and
-> simulator-only groups (Car, Borders, Tracking, Debug) are hidden in the editor
+> simulator-only groups (car, borders, tracking, debug) are hidden in the editor
 > via `hideGroups(...)`. `shortcutsToolbar.ts` (molecule) is used by the World
 > Editor, Live Traffic Jam, and Training Simulator pages; each page calls
 > `setShortcuts(defs)` with only the keys it uses. Toggle indicators (`O`
 > one-way, `R` reverse heading) are click-latchable; the owner keeps the latch
 > state (effective = latched OR key-held).
 
-> All three floating toolbars are grouped inside the `#simulatorToolbar` flex
-> container (top of the page, panels left-to-right with a gap). The pause state
-> and `renderInterval` are owned by `<animation-loop-toolbar>` and read by
-> `SimulatorShell` — shared across both the training and Live Traffic Jam pages.
+> The other toolbars of a page are children of `<world-setup>` in its HTML, each
+> with a `data-slot`: `layers`, `view` and `keys` go into the menus of that name,
+> `playback` into the bar at the bottom. `<world-setup>` takes them out before it
+> renders and puts the same elements back (`ts/ui/atoms/slots.ts`); an unknown
+> slot throws. A page lists only the toolbars it has, and a menu with nothing in
+> it has no rail button. The pause state and `renderInterval` are owned by
+> `SimulatorShell`; the bar and the Settings menu ("Draw every N frames") are
+> views of them.
 
 > The `<world-setup>` also hosts the **Spawn Car** picker (`car` dropdown), shown
 > only on the Live Traffic Jam page via `showSpawnCarPicker()`. It selects which
@@ -854,8 +861,8 @@ ts/
   │                         pointerGestures.ts, simulatorShortcuts.ts, viewShortcuts.ts
   ui/
     atoms/                ← smallest building blocks: appIcon.ts, iconRegistry.ts, tooltip.ts, html.ts,
-    │                         dom.ts (checked page lookups), bootPage.ts, pageError.ts
-    molecules/            ← compound components: collapsibleToolbar (shared collapse helper), shortcutsToolbar,
+    │                         dom.ts (checked page lookups), slots.ts, bootPage.ts, pageError.ts
+    molecules/            ← compound components: collapsibleToolbar (collapse helper), toolRail, menuRow, shortcutsToolbar,
     │                         worldLayersToolbar, editorToolbar, layoutToolbar, animationLoopToolbar,
     │                         modeControls, numInputRow, carConfigForm, carConfigPanel,
     │                         generationProgress, previewSimulator

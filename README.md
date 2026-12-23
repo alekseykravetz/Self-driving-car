@@ -250,7 +250,7 @@ Self-driving-car/
 │   │   │   └── templates/          # HTML template strings for the traffic panel
 │   │   ├── panels/
 │   │   │   ├── layoutToolbar.ts    # Custom element <layout-toolbar>: layout & visibility toggles
-│   │   │   ├── animationLoopToolbar.ts # Custom element <animation-loop-toolbar>: play/pause + render interval
+│   │   │   ├── animationLoopToolbar.ts # Custom element <animation-loop-toolbar>: play/pause, time, FPS
 │   │   │   └── templates/          # HTML template strings for the panels
 │   │   ├── rendering/
 │   │   │   └── layoutManager.ts   # Canvas resize/layout logic

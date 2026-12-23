@@ -1,67 +1,143 @@
+import type { IconName } from '../atoms/iconRegistry.js';
+import { menuRowContent } from '../molecules/menuRow.js';
+import { numInputRowHtml } from '../molecules/numInputRow.js';
+
+/** The rail, top to bottom: one button and one menu each. */
+const MENUS: { menu: string; icon: IconName; label: string; body: string }[] = [
+  {
+    menu: 'follow',
+    icon: 'trophy',
+    label: 'Follow',
+    body: `
+      <div class="controls-separator" data-group="tracking-sep"></div>
+      <div class="controls-group" data-group="tracking">
+        <button type="button" id="trackModeBest" class="menu-row active" data-mark="radio">
+          ${menuRowContent('trophy', 'Best car', 'The view follows the leading car')}
+        </button>
+        <button type="button" id="trackModeKeys" class="menu-row" data-mark="radio">
+          ${menuRowContent('gamepad', 'My car', 'The car you drive with the keys')}
+        </button>
+        <button type="button" id="trackModeNone" class="menu-row" data-mark="radio">
+          ${menuRowContent('hand', 'Nothing', 'Drag the map freely')}
+        </button>
+      </div>`,
+  },
+  {
+    menu: 'borders',
+    icon: 'shield',
+    label: 'Borders',
+    body: `
+      <div class="controls-separator" data-group="borders-sep"></div>
+      <div class="controls-group" data-group="borders">
+        <button type="button" id="borderModeDamage" class="menu-row active" data-mark="radio">
+          ${menuRowContent('skull', 'Damage', 'A car that hits a border stops')}
+        </button>
+        <button type="button" id="borderModeCollision" class="menu-row" data-mark="radio">
+          ${menuRowContent('shield', 'Collision', 'A car bounces back and drives on')}
+        </button>
+        <button type="button" id="borderModeNone" class="menu-row" data-mark="radio">
+          ${menuRowContent('no-entry', 'No borders', 'Cars drive through borders')}
+        </button>
+      </div>`,
+  },
+  {
+    menu: 'layers',
+    icon: 'map',
+    label: 'Layers',
+    body: '<div data-slot-name="layers"></div>',
+  },
+  {
+    menu: 'view',
+    icon: 'video',
+    label: 'View',
+    body: '<div data-slot-name="view"></div>',
+  },
+  {
+    menu: 'keys',
+    icon: 'keyboard',
+    label: 'Keys',
+    body: '<div data-slot-name="keys"></div>',
+  },
+  {
+    menu: 'settings',
+    icon: 'gear',
+    label: 'Settings',
+    body: `
+      <div class="controls-separator" data-group="viewport-sep"></div>
+      <div class="controls-group" data-group="viewport">
+        <span class="controls-group-label">Scrolling</span>
+        <button type="button" id="viewportModeMouse" class="menu-row active" data-mark="radio">
+          ${menuRowContent('mouse', 'Mouse', 'Wheel zooms')}
+        </button>
+        <button type="button" id="viewportModeTouchpad" class="menu-row" data-mark="radio">
+          ${menuRowContent('pointer', 'Touchpad', 'Two fingers pan, Ctrl zooms')}
+        </button>
+      </div>
+      <div class="controls-separator" data-group="performance-sep"></div>
+      <div class="controls-group" data-group="performance">
+        <span class="controls-group-label">Performance</span>
+        ${numInputRowHtml({
+          id: 'settingRenderInterval',
+          label: 'Draw every N frames',
+          min: 1,
+          max: 60,
+          step: 1,
+          value: 1,
+          title:
+            'Higher = fewer redraws = a faster simulation with choppier visuals. Physics always runs at full rate.',
+        })}
+      </div>
+      <div class="controls-separator" data-group="debug-sep"></div>
+      <div class="controls-group" data-group="debug">
+        <span class="controls-group-label">Advanced</span>
+        <label class="menu-row">
+          ${menuRowContent('inspect', 'Camera debug overlay')}
+          <input type="checkbox" id="showCameraDebug" class="menu-switch" />
+        </label>
+      </div>`,
+  },
+];
+
+const railButton = ({ menu, icon, label }: (typeof MENUS)[number]): string => `
+      <button type="button" class="rail-btn" data-menu="${menu}" aria-controls="toolMenu-${menu}" aria-expanded="false">
+        <app-icon name="${icon}"></app-icon>
+        <span>${label}</span>
+      </button>`;
+
+const toolMenu = ({ menu, label, body }: (typeof MENUS)[number]): string => `
+    <section class="tool-menu" id="toolMenu-${menu}" data-menu="${menu}" aria-label="${label}" hidden>
+      <header class="tool-menu-header">
+        <h2 class="tool-menu-title">${label}</h2>
+        <button type="button" class="tool-menu-close" aria-label="Close ${label}">
+          <app-icon name="close"></app-icon>
+        </button>
+      </header>
+      <div class="tool-menu-body">${body}</div>
+    </section>`;
+
 export const WORLD_SETUP_TEMPLATE = `
-    <div class="controls-group world-editor-action" data-group="storage" style="display: none">
-      <span class="controls-group-label">Storage</span>
-      <div class="border-mode-group">
-        <button
-          id="saveBtn"
-          class="toolbar-btn"
-          data-tooltip="Save — Save world to file and localStorage"
-        >
-          <app-icon name="save"></app-icon>
+    <div class="setup-top-row">
+      <div class="asset-picker" data-group="world" data-picker="world">
+        <button type="button" id="loadWorldBtn" class="picker-btn" aria-haspopup="true" data-tooltip="Load / select world">
+          <app-icon name="globe"></app-icon>
+          <span id="selectedWorldName" class="picker-btn-name" data-group="selected" data-selected-row="world">—</span>
         </button>
-        <button
-          id="disposeBtn"
-          class="toolbar-btn"
-          data-tooltip="Clear — Reset all graph points and segments"
-        >
-          <app-icon name="trash"></app-icon>
-        </button>
-      </div>
-    </div>
-
-    <div class="controls-separator world-editor-action" data-group="storage-sep" style="display: none"></div>
-
-    <div class="controls-group" data-group="world">
-      <span class="controls-group-label">World</span>
-      <div class="border-mode-group">
-        <div class="asset-picker" data-picker="world">
-          <button
-            type="button"
-            id="loadWorldBtn"
-            class="toolbar-btn"
-            data-tooltip="Load / select world"
-          >
-            <app-icon name="globe"></app-icon>
+        <div id="worldPicker" class="asset-popover" hidden>
+          <button type="button" id="openOsmPanelBtn" class="asset-load-btn world-editor-action" style="display: none">
+            <app-icon name="osm-import"></app-icon> Import from OpenStreetMap
           </button>
-          <div id="worldPicker" class="asset-popover" hidden>
-            <label for="loadWorldInput" class="file-input-label asset-load-btn">
-              <app-icon name="folder"></app-icon> Load from file
-              <input type="file" id="loadWorldInput" accept=".world" />
-            </label>
-            <div id="worldPickerList" class="asset-list"></div>
-          </div>
+          <label for="loadWorldInput" class="file-input-label asset-load-btn">
+            <app-icon name="folder"></app-icon> Load from file
+            <input type="file" id="loadWorldInput" accept=".world" />
+          </label>
+          <div id="worldPickerList" class="asset-list"></div>
         </div>
-        <button
-          id="openOsmPanelBtn"
-          class="toolbar-btn world-editor-action"
-          data-tooltip="Import from OSM — Paste OpenStreetMap data to generate roads"
-          style="display: none"
-        >
-          <app-icon name="osm-import"></app-icon>
-        </button>
       </div>
-    </div>
 
-    <div class="controls-group" data-group="car">
-      <span class="controls-group-label">Car</span>
-      <div class="asset-picker" data-picker="car">
-        <button
-          type="button"
-          id="loadCarBtn"
-          class="toolbar-btn"
-          data-tooltip="Load / select car(s)"
-        >
+      <div class="asset-picker" data-group="car" data-picker="car">
+        <button type="button" id="loadCarBtn" class="picker-btn" aria-haspopup="true" data-tooltip="Load / select car(s)">
           <app-icon name="car"></app-icon>
+          <span id="selectedCarNames" class="picker-btn-name" data-group="selected" data-selected-row="car">—</span>
         </button>
         <div id="carPicker" class="asset-popover" hidden>
           <label for="loadCarInput" class="file-input-label asset-load-btn">
@@ -71,136 +147,34 @@ export const WORLD_SETUP_TEMPLATE = `
           <div id="carPickerList" class="asset-list"></div>
         </div>
       </div>
-    </div>
 
-    <div class="controls-separator" data-group="selected-sep"></div>
-
-    <div class="controls-group" data-group="selected" style="display: none">
-      <span class="controls-group-label">Selected</span>
-      <div class="selected-info">
-        <div class="selected-row" data-selected-row="world">
-          <span class="selected-tag" title="Selected world"><app-icon name="globe"></app-icon></span>
-          <span id="selectedWorldName" class="selected-name">—</span>
-        </div>
-        <div class="selected-row" data-selected-row="car">
-          <span class="selected-tag" title="Selected car(s)"><app-icon name="car"></app-icon></span>
-          <span id="selectedCarNames" class="selected-name">—</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="controls-separator" data-group="borders-sep"></div>
-
-    <div class="controls-group" data-group="borders">
-      <span class="controls-group-label">Borders</span>
-      <div class="border-mode-group">
-        <button
-          id="borderModeNone"
-          class="toolbar-btn"
-          data-tooltip="No borders"
-        >
-          <app-icon name="no-entry"></app-icon>
+      <div class="controls-separator" data-group="selected-sep"></div>
+      <div class="controls-separator world-editor-action" data-group="storage-sep" style="display: none"></div>
+      <div class="storage-actions world-editor-action" data-group="storage" style="display: none">
+        <button type="button" id="saveBtn" class="storage-btn storage-btn--save" data-tooltip="Save world to file and localStorage">
+          <app-icon name="save"></app-icon> Save world
         </button>
-        <button
-          id="borderModeDamage"
-          class="toolbar-btn active"
-          data-tooltip="Damage on collision"
-        >
-          <app-icon name="skull"></app-icon>
-        </button>
-        <button
-          id="borderModeCollision"
-          class="toolbar-btn"
-          data-tooltip="Collision with borders"
-        >
-          <app-icon name="shield"></app-icon>
+        <button type="button" id="disposeBtn" class="storage-btn storage-btn--clear" data-tooltip="Reset all graph points and segments">
+          <app-icon name="trash"></app-icon> Clear
         </button>
       </div>
     </div>
 
-    <div class="controls-separator" data-group="tracking-sep"></div>
+    <nav class="tool-rail" aria-label="Tools">${MENUS.map(railButton).join('')}
+    </nav>
+${MENUS.map(toolMenu).join('')}
 
-    <div class="controls-group" data-group="tracking">
-      <span class="controls-group-label">Tracking</span>
-      <div class="tracking-mode-controls">
-        <div class="border-mode-group">
-          <button
-            id="trackModeNone"
-            class="toolbar-btn"
-            data-tooltip="No tracking (free drag)"
-          >
-            <app-icon name="hand"></app-icon>
-          </button>
-          <button
-            id="trackModeKeys"
-            class="toolbar-btn"
-            data-tooltip="Track user-controlled car"
-          >
-            <app-icon name="gamepad"></app-icon>
-          </button>
-          <button
-            id="trackModeBest"
-            class="toolbar-btn active"
-            data-tooltip="Track best car"
-          >
-            <app-icon name="trophy"></app-icon>
-          </button>
-        </div>
-        <div
-          id="bestTrackingCarPicker"
-          class="tracking-car-picker num-input-row num-input-row-sm"
-          hidden
-        >
-          <button
-            id="bestTrackingCarPrev"
-            class="num-btn"
-            type="button"
-            aria-label="Track previous best car"
-          >
-            &larr;
-          </button>
-          <span id="bestTrackingCarLabel" class="tracking-car-label">&mdash;</span>
-          <button
-            id="bestTrackingCarNext"
-            class="num-btn"
-            type="button"
-            aria-label="Track next best car"
-          >
-            &rarr;
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <div class="controls-separator" data-group="viewport-sep"></div>
-
-    <div class="controls-group" data-group="viewport">
-      <span class="controls-group-label">Viewport</span>
-      <div class="border-mode-group">
-        <button
-          id="viewportModeMouse"
-          class="toolbar-btn active"
-          data-tooltip="Mouse mode — scroll wheel zooms"
-        >
-          <app-icon name="mouse"></app-icon>
+    <div class="playback-bar">
+      <div class="playback-slot" data-slot-name="playback"></div>
+      <div id="bestTrackingCarPicker" class="tracking-car-picker" hidden>
+        <button id="bestTrackingCarPrev" class="num-btn" type="button" aria-label="Track previous best car">
+          &larr;
         </button>
-        <button
-          id="viewportModeTouchpad"
-          class="toolbar-btn"
-          data-tooltip="Touchpad mode — two-finger scroll pans, hold Ctrl to zoom"
-        >
-          <app-icon name="pointer"></app-icon>
+        <app-icon name="trophy"></app-icon>
+        <span id="bestTrackingCarLabel" class="tracking-car-label">&mdash;</span>
+        <button id="bestTrackingCarNext" class="num-btn" type="button" aria-label="Track next best car">
+          &rarr;
         </button>
       </div>
-    </div>
-
-    <div class="controls-separator" data-group="debug-sep"></div>
-
-    <div class="controls-group" data-group="debug">
-      <span class="controls-group-label">Debug</span>
-      <label class="view-toggle-label" data-tooltip="Show camera debug overlay">
-        <input type="checkbox" id="showCameraDebug" />
-        <span>Cam</span>
-      </label>
     </div>
 `;

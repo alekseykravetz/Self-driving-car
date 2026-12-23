@@ -1,5 +1,4 @@
 import { ANIMATION_LOOP_TOOLBAR_TEMPLATE } from './animationLoopToolbarTemplate.js';
-import { makeToolbarCollapsible } from './collapsibleToolbar.js';
 import { formatElapsedTime } from '../../math/worldUnits.js';
 
 /**
@@ -78,8 +77,6 @@ export class AnimationLoopToolbarElement extends HTMLElement {
     this.setRenderInterval(this.#renderInterval);
     this.setElapsedFrames(this.#elapsedFrames);
     this.#updateFpsDisplay();
-
-    makeToolbarCollapsible(this, 'Animation');
   }
 
   // ── User input out ───────────────────────────────────
@@ -112,6 +109,8 @@ export class AnimationLoopToolbarElement extends HTMLElement {
         .querySelector('app-icon')
         ?.setAttribute('name', paused ? 'play' : 'pause');
       this.#pauseBtn.classList.toggle('active', !paused);
+      const name = this.#pauseBtn.querySelector('.loop-pause-name');
+      if (name) name.textContent = paused ? 'Play' : 'Pause';
     }
   }
 

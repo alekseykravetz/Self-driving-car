@@ -81,8 +81,8 @@ const allCars = StoreManager.getAllCars(); // Every selectable car across all so
 ```
 
 > Worlds and cars are **selected in the in-page World Setup toolbar** (`<world-setup>`),
-> not in the landing-page `<store-panel>`. The toolbar's Load-World popover and
-> Car selector list every entry from `getAllWorlds()` / `getAllCars()`. The Live
+> not in the landing-page `<store-panel>`. Its world and car buttons (top
+> left) open pickers that list every entry from `getAllWorlds()` / `getAllCars()`. The Live
 > Traffic Jam and Training pages use a **single-select** car selector; the Race
 > page uses **multi-select**.
 
