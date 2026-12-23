@@ -24,6 +24,17 @@
     display: none;
   }
 
+  /* The controls lie over the views, not over the side columns (network and
+     panel). A narrow window has no room to spare beside the panel. */
+  #simulatorLayout ~ #simulatorToolbar {
+    right: 500px;
+  }
+  @media (max-width: 1100px) {
+    #simulatorLayout ~ #simulatorToolbar {
+      right: 200px;
+    }
+  }
+
   #gameCanvas {
     background: var(--color-bg-canvas);
     display: block;

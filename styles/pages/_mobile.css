@@ -102,42 +102,69 @@
       display: none;
     }
 
-    #topControls [data-group='selected'],
-    #topControls [data-group='selected-sep'],
-    #topControls [data-group='viewport'],
-    #topControls [data-group='viewport-sep'],
-    #topControls [data-group='borders'],
-    #topControls [data-group='borders-sep'],
-    #topControls [data-group='debug'],
-    #topControls [data-group='debug-sep'] {
+    /* Until the phone layout exists, the rail keeps only what a phone could
+     reach before: Follow, and in traffic the spawn key (R). */
+    .rail-btn:is(
+        [data-menu='borders'],
+        [data-menu='layers'],
+        [data-menu='view'],
+        [data-menu='keys'],
+        [data-menu='settings']
+      ) {
+      display: none;
+    }
+    body:has(traffic-panel) .rail-btn[data-menu='keys']:not([hidden]) {
+      display: flex;
+    }
+    .tool-rail:not(:has(.rail-btn[data-menu='follow']:not([hidden]))) {
       display: none;
     }
 
-    /* Training + traffic keep the Tracking section on mobile, but never the
-     keys-car option (there is no keyboard-driven car on touch devices). */
+    /* There is no keyboard-driven car on touch devices. */
     #topControls #trackModeKeys {
       display: none;
     }
 
-    /* Human Backpropagation has no pool tracking — hide the section there. */
-    body:has(human-training-panel) #topControls [data-group='tracking'],
-    body:has(human-training-panel) #topControls [data-group='tracking-sep'] {
-      display: none;
+    #simulatorLayout ~ #simulatorToolbar {
+      right: 140px;
+    }
+    body:has(human-training-panel) #simulatorToolbar {
+      right: 200px;
     }
 
-    /* Hide the shortcuts + world-layers toolbars across all simulators and the
-     world editor on phone-sized screens. */
-    #shortcutsToolbar,
-    #worldLayersToolbar,
+    /* Leave the editor's side panel free. */
+    body:has(world-editor-panel) #simulatorToolbar {
+      right: 170px;
+    }
+
+    /* A menu takes the place of the rail; its ✕ brings the rail back. */
+    #topControls:has(.tool-menu:not([hidden])) > .tool-rail {
+      display: none;
+    }
+    #topControls > .tool-menu {
+      left: var(--space-2\.5);
+      width: calc(100% - var(--space-5));
+      max-width: var(--size-menu-width);
+    }
+    .setup-top-row {
+      top: var(--space-2\.5);
+      left: var(--space-2\.5);
+      flex-wrap: wrap;
+      max-width: calc(100% - var(--space-5));
+    }
+    .picker-btn {
+      padding: 0 var(--space-2);
+    }
+    #topControls > .tool-rail {
+      left: var(--space-2\.5);
+    }
+
+    /* The bar is only the choice of car to follow. */
     #animationLoopToolbar {
       display: none;
     }
-
-    /* Live Traffic Jam keeps a minimal shortcuts toolbar (Spawn → R only). Match
-     the tighter padding used by #topControls so both toolbars share a height. */
-    body:has(traffic-panel) #shortcutsToolbar {
-      display: flex;
-      padding: var(--space-1) var(--space-1\.5);
+    .playback-bar:not(:has(.tracking-car-picker:not([hidden]))) {
+      display: none;
     }
 
     .landing-card a[href='html/race.html'],
@@ -147,10 +174,6 @@
 
     /* Human Backpropagation is not touch-friendly yet — hide its card on phones. */
     .landing-card:has(a[href^='html/human-training.html']) {
-      display: none;
-    }
-
-    #layoutToolbar {
       display: none;
     }
 
@@ -190,13 +213,6 @@
     #trafficStatsPanel input[type='text'] {
       font-size: var(--text-base);
       padding: var(--space-1) var(--space-1);
-    }
-
-    #topControls {
-      flex-wrap: wrap;
-      gap: var(--space-1);
-      padding: var(--space-1) var(--space-1\.5);
-      max-width: calc(100vw - var(--space-5));
     }
 
     /* Full-screen app pages lock scrolling; the landing page must scroll. */

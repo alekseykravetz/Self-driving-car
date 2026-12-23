@@ -95,27 +95,29 @@
   color: var(--color-accent-green-strong);
 }
 
-/* ── Race panel button ─────────────────────────────────────────── */
+/* ── The main action of the bottom bar: Pause, Restart race ────── */
 
+.loop-pause-btn,
 .race-panel-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
-  height: var(--space-8);
+  gap: var(--space-2);
+  min-width: var(--size-pause-btn);
+  height: var(--size-control-md);
+  padding: 0 var(--space-3\.5);
   border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-bg-hover-subtle);
-  color: var(--color-text-primary);
-  font-size: var(--text-md);
-  font-family: var(--font-ui);
-  font-weight: var(--weight-semibold);
-  padding: 0 var(--space-2\.5);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-green);
+  color: var(--color-bg-app);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  text-shadow: none;
   cursor: pointer;
-  transition: background var(--transition-fast);
 }
+.loop-pause-btn:hover,
 .race-panel-btn:hover {
-  background: var(--color-border-default);
+  background: var(--color-accent-green-strong);
 }
 
 /* ── World editor buttons ──────────────────────────────────────── */

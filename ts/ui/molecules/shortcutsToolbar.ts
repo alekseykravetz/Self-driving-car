@@ -1,5 +1,4 @@
 import type { ShortcutDef, ToolbarUpdater } from '../../input/types.js';
-import { makeToolbarCollapsible } from './collapsibleToolbar.js';
 import type { SafeHtml } from '../atoms/html.js';
 import { html, setHtml } from '../atoms/html.js';
 import { SHORTCUTS_TOOLBAR_TEMPLATE } from './shortcutsToolbarTemplate.js';
@@ -40,7 +39,6 @@ export class ShortcutsToolbarElement
     this.#rendered = true;
     this.id = 'shortcutsToolbar';
     this.innerHTML = ShortcutsToolbarElement.template;
-    makeToolbarCollapsible(this, 'Keys');
   }
 
   /**
@@ -72,23 +70,26 @@ export class ShortcutsToolbarElement
     const container = this.querySelector('.shortcuts-groups');
     if (container) setHtml(container, markup);
 
-    this.querySelectorAll<HTMLElement>('.key-indicator.clickable').forEach(
-      (el) => {
-        el.addEventListener('click', () => {
-          this.#onToggle?.(el.id);
-        });
-      },
-    );
+    // The whole row of a toggle is the target; the key cap is inside it.
+    this.querySelectorAll<HTMLElement>('.menu-row').forEach((row) => {
+      const key = row.querySelector<HTMLElement>('.key-indicator.clickable');
+      if (key) row.addEventListener('click', () => this.#onToggle?.(key.id));
+    });
   }
 
   #indicatorHtml(def: ShortcutDef): SafeHtml {
     const clickable = def.kind === 'toggle' ? ' clickable' : '';
-    return html`<span
-      class="key-indicator${clickable}"
-      id="${def.id}"
-      data-tooltip="${def.title}"
-      >${def.label}</span
-    >`;
+    // "R — Flip spawn heading…": the key cap already says "R".
+    const [, meaning] = def.title.split(/ — (.*)/s);
+    return html`<div class="menu-row menu-row--key${clickable}">
+      <span
+        class="key-indicator${clickable}"
+        id="${def.id}"
+        data-tooltip="${def.title}"
+        >${def.label}</span
+      >
+      <span class="menu-row-hint">${meaning ?? def.title}</span>
+    </div>`;
   }
 
   /** Briefly highlight an indicator to acknowledge a one-shot action. */

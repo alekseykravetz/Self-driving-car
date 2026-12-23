@@ -87,6 +87,10 @@
   --color-bg-active-outline: rgba(255, 255, 255, 0.45);
   --color-bg-overlay: rgba(0, 0, 0, 0.6);
   --color-bg-toolbar: rgba(0, 0, 0, 0.6);
+  /* Controls over the map. Opaque enough to need no backdrop blur, which
+     would be repainted with every frame of the canvas behind it. */
+  --color-bg-glass: rgba(18, 18, 24, 0.94);
+  --color-bg-glass-hover: rgba(40, 40, 48, 0.96);
   --color-bg-dark: #000;
   --color-bg-canvas: #2a5;
   --color-bg-hover-subtle: rgba(255, 255, 255, 0.15);
@@ -263,4 +267,19 @@
   --size-checkbox: 14px;
   --size-checkbox-lg: 18px;
   --size-input-height: 32px;
+
+  /* Controls over the map: top row, tool rail, menus, playback bar */
+  --size-edge-gap: 16px;
+  --size-control: 44px;
+  --size-control-md: 40px;
+  --size-touch-target: 36px;
+  --size-picker-max: 240px;
+  --size-pause-btn: 96px;
+  --size-rail-top: 72px;
+  --size-rail-btn-width: 60px;
+  --size-rail-btn-height: 54px;
+  --size-icon-lg: 22px;
+  --size-menu-width: 296px;
+  --size-menu-row: 44px;
+  --size-bar-space: 88px;
 }

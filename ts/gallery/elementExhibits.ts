@@ -108,7 +108,7 @@ const MOLECULES: Exhibit[] = [
       const toolbar = place(
         stage,
         new ShortcutsToolbarElement(),
-        'gallery-float',
+        'tool-menu tool-menu-body',
       );
       toolbar.setShortcuts(SAMPLE_SHORTCUTS);
       toolbar.setActive('sbOneWay', true);
@@ -134,7 +134,7 @@ const MOLECULES: Exhibit[] = [
     backdrop: 'canvas',
     note: 'Switches the big and small views and toggles the 3D view, the network visualizer and the mini-map.',
     mount(stage) {
-      place(stage, new LayoutToolbarElement(), 'gallery-float');
+      place(stage, new LayoutToolbarElement(), 'tool-menu tool-menu-body');
     },
   },
   {
@@ -143,12 +143,12 @@ const MOLECULES: Exhibit[] = [
     title: 'Animation loop toolbar',
     tag: 'animation-loop-toolbar',
     backdrop: 'canvas',
-    note: 'A view of the frame-loop state the simulator shell owns: pause, the render-interval throttle and the elapsed time. Here a stand-in answers its clicks.',
+    note: 'A view of the frame-loop state the simulator shell owns: pause, the elapsed time and the frame rate. Here a stand-in answers its clicks.',
     mount(stage) {
       const toolbar = place(
         stage,
         new AnimationLoopToolbarElement(),
-        'gallery-float',
+        'gallery-bar-surface',
       );
       let paused = false;
       toolbar.setPauseToggleListener(() => {
@@ -170,7 +170,7 @@ const MOLECULES: Exhibit[] = [
     backdrop: 'canvas',
     note: 'Visibility of each world layer (roads, markings, corridors, item bases, trees, buildings), the auto-regenerate toggle and the traffic heatmap.',
     mount(stage) {
-      place(stage, new WorldLayersToolbarElement(), 'gallery-float');
+      place(stage, new WorldLayersToolbarElement(), 'tool-menu tool-menu-body');
     },
   },
   {
@@ -255,12 +255,27 @@ const ORGANISMS: Exhibit[] = [
   {
     id: 'world-setup',
     group: 'Organisms',
-    title: 'World setup toolbar',
+    title: 'World setup (tool rail)',
     tag: 'world-setup',
     backdrop: 'canvas',
-    note: 'Border mode, camera tracking, viewport mode and the world and car pickers, with the world editor’s storage actions shown. The pickers list the real store: a pick here changes the active world or cars of the other pages.',
+    note: 'The frame of a page’s controls: the world and car pickers, the tool rail with its menus and the playback bar, filled with the page’s other toolbars, and with the world editor’s storage actions shown. The pickers list the real store: a pick here changes the active world or cars of the other pages.',
     mount(stage) {
-      const setup = place(stage, new WorldSetupElement(), 'gallery-float');
+      const setup = new WorldSetupElement();
+      const layers = new WorldLayersToolbarElement();
+      const view = new LayoutToolbarElement();
+      const keys = new ShortcutsToolbarElement();
+      const playback = new AnimationLoopToolbarElement();
+      for (const [slot, toolbar] of Object.entries({
+        layers,
+        view,
+        keys,
+        playback,
+      })) {
+        toolbar.dataset.slot = slot;
+        setup.append(toolbar);
+      }
+      place(stage, setup, 'gallery-frame');
+      keys.setShortcuts(SAMPLE_SHORTCUTS);
       void StoreManager.init()
         .then(() => {
           if (!setup.isConnected) return;

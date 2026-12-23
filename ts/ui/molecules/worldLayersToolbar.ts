@@ -1,7 +1,8 @@
 import type { WorldLayerId, WorldLayerVisibility } from '../../world/types.js';
 import { DEFAULT_LAYER_VISIBILITY } from '../../world/types.js';
-import { makeToolbarCollapsible } from './collapsibleToolbar.js';
-import { html, setHtml } from '../atoms/html.js';
+import { html, setHtml, trustedHtml } from '../atoms/html.js';
+import type { IconName } from '../atoms/iconRegistry.js';
+import { menuRowContent } from './menuRow.js';
 import { WORLD_LAYERS_TOOLBAR_TEMPLATE } from './worldLayersToolbarTemplate.js';
 
 /**
@@ -19,37 +20,43 @@ import { WORLD_LAYERS_TOOLBAR_TEMPLATE } from './worldLayersToolbarTemplate.js';
  * outside the class; file-scope button metadata) — see the storePanel pattern.
  */
 
-/** Ordered layer buttons: icon name + tooltip per WorldLayerId. */
+/** Ordered layer buttons: icon, name and explanation per WorldLayerId. */
 const WORLD_LAYER_BUTTONS: {
   id: WorldLayerId;
-  icon: string;
-  title: string;
+  icon: IconName;
+  name: string;
+  hint: string;
 }[] = [
   {
     id: 'roads',
     icon: 'road',
-    title: 'Roads — asphalt, borders, lane & direction markings',
+    name: 'Roads',
+    hint: 'Asphalt, borders, lanes and arrows',
   },
   {
     id: 'markings',
     icon: 'traffic-light',
-    title: 'Markings — stop/yield/light/etc.',
+    name: 'Markings',
+    hint: 'Stop, yield, crossings, lights',
   },
   {
     id: 'corridors',
     icon: 'corridor',
-    title: 'Corridors — authored corridors',
+    name: 'Corridors',
+    hint: 'Corridors drawn in the editor',
   },
   {
     id: 'itemBases',
     icon: 'pin',
-    title: 'Item bases — flat building footprints & tree base circles',
+    name: 'Item bases',
+    hint: 'Outlines of buildings and trees',
   },
-  { id: 'trees', icon: 'tree', title: 'Trees — rendered 3D trees' },
+  { id: 'trees', icon: 'tree', name: 'Trees', hint: 'Trees with height' },
   {
     id: 'buildings',
     icon: 'building',
-    title: 'Buildings — rendered 3D buildings',
+    name: 'Buildings',
+    hint: 'Buildings with height',
   },
 ];
 
@@ -70,7 +77,6 @@ export class WorldLayersToolbarElement extends HTMLElement {
     this.id = 'worldLayersToolbar';
     this.innerHTML = WorldLayersToolbarElement.template;
     this.#render();
-    makeToolbarCollapsible(this, 'Layers');
   }
 
   #render(): void {
@@ -80,11 +86,12 @@ export class WorldLayersToolbarElement extends HTMLElement {
     const toggles = WORLD_LAYER_BUTTONS.map(
       (b) =>
         html`<button
-          class="toolbar-btn layer-toggle"
+          type="button"
+          class="menu-row layer-toggle"
+          data-mark="switch"
           data-layer="${b.id}"
-          data-tooltip="${b.title}"
         >
-          <app-icon name="${b.icon}"></app-icon>
+          ${trustedHtml(menuRowContent(b.icon, b.name, b.hint))}
         </button>`,
     );
 
@@ -99,11 +106,18 @@ export class WorldLayersToolbarElement extends HTMLElement {
           <span class="controls-group-label">Items</span>
           <div class="world-layers-keys">
             <button
+              type="button"
               id="regenerateItemsBtn"
-              class="toolbar-btn"
-              data-tooltip="Regenerate items — rebuild buildings & trees"
+              class="menu-row"
+              data-mark="switch"
             >
-              <app-icon name="regenerate"></app-icon>
+              ${trustedHtml(
+                menuRowContent(
+                  'regenerate',
+                  'Keep items up to date',
+                  'Rebuild buildings and trees after an edit',
+                ),
+              )}
             </button>
           </div>
         </div>
@@ -112,11 +126,18 @@ export class WorldLayersToolbarElement extends HTMLElement {
           <span class="controls-group-label">Overlays</span>
           <div class="world-layers-keys">
             <button
+              type="button"
               id="showHeatmapBtn"
-              class="toolbar-btn layer-toggle"
-              data-tooltip="Traffic congestion heatmap — paint vehicle occupancy per grid cell"
+              class="menu-row layer-toggle"
+              data-mark="switch"
             >
-              <app-icon name="heatmap"></app-icon>
+              ${trustedHtml(
+                menuRowContent(
+                  'heatmap',
+                  'Congestion heatmap',
+                  'Colours where cars spend time',
+                ),
+              )}
             </button>
           </div>
         </div>`,

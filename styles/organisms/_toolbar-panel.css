@@ -1,23 +1,229 @@
-/* ── SimulatorToolbar (positioned, top-left) ─────────────────────── */
+/* ── The controls over the map: <world-setup> as their frame ─────────
+   The frame covers the map area and lets every click through; only its
+   visible pieces take the pointer. */
 #simulatorToolbar {
   position: absolute;
-  top: var(--space-2\.5);
-  left: var(--space-2\.5);
+  inset: 0;
   z-index: 10;
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: var(--space-2\.5);
-  max-width: 60%;
+  pointer-events: none;
 }
 
-/* ── Shared toolbar panel container ───────────────────────────────── */
-.toolbar-panel,
-#topControls,
-#layoutToolbar,
-#animationLoopToolbar,
-#shortcutsToolbar,
-#worldLayersToolbar,
+#topControls {
+  position: absolute;
+  inset: 0;
+}
+
+.setup-top-row > *,
+#topControls > :is(.tool-rail, .tool-menu, .playback-bar) {
+  pointer-events: auto;
+}
+
+/* ── Top row: world, car, and the editor's Save / Clear ───────────── */
+.setup-top-row {
+  position: absolute;
+  top: var(--size-edge-gap);
+  left: var(--size-edge-gap);
+  /* The pickers open over the rail and its menus. */
+  z-index: 2;
+  display: flex;
+  gap: var(--space-2);
+  max-width: calc(100% - 2 * var(--size-edge-gap));
+}
+
+.setup-top-row > .controls-separator {
+  display: none;
+}
+
+.setup-top-row > .asset-picker {
+  min-width: 0;
+}
+
+.picker-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: var(--size-picker-max);
+  height: var(--size-control);
+  padding: 0 var(--space-3\.5);
+  border: none;
+  border-radius: var(--radius-xl);
+  outline: 1px solid var(--color-border-default);
+  background: var(--color-bg-glass);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text-primary);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.picker-btn > app-icon {
+  color: var(--color-accent-green);
+  font-size: var(--text-2xl);
+}
+
+.picker-btn-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The chevron: this button opens a list. */
+.picker-btn::after {
+  content: '';
+  flex: none;
+  width: var(--space-1\.5);
+  height: var(--space-1\.5);
+  border: solid var(--color-text-secondary);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.picker-btn:hover {
+  background: var(--color-bg-glass-hover);
+}
+
+.storage-actions {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-xl);
+  outline: 1px solid var(--color-border-default);
+  background: var(--color-bg-glass);
+  box-shadow: var(--shadow-md);
+}
+
+.storage-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1\.5);
+  height: var(--size-touch-target);
+  padding: 0 var(--space-2\.5);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.storage-btn--save {
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
+}
+
+.storage-btn--save:hover {
+  background: var(--color-bg-green-hover);
+}
+
+.storage-btn--clear {
+  color: var(--color-accent-red);
+}
+
+.storage-btn--clear:hover {
+  background: var(--color-bg-red-hover);
+}
+
+/* The base button's dark text shadow is for its light face. */
+#topControls :is(button, .file-input-label),
+#racePanel button {
+  margin: 0;
+  text-shadow: none;
+}
+
+#topControls .file-input-label {
+  position: static;
+  margin: 0;
+}
+
+#topControls .asset-popover > button {
+  border: none;
+  font-weight: var(--weight-semibold);
+}
+
+/* ── Rail and menus ───────────────────────────────────────────────── */
+#topControls > .tool-rail {
+  position: absolute;
+  top: var(--size-rail-top);
+  left: var(--size-edge-gap);
+}
+
+#topControls > .tool-menu {
+  position: absolute;
+  top: var(--size-rail-top);
+  left: calc(
+    var(--size-edge-gap) + var(--size-rail-btn-width) + var(--space-5)
+  );
+  z-index: 1;
+  /* Down to the top of the playback bar. */
+  max-height: calc(100% - var(--size-rail-top) - var(--size-bar-space));
+}
+
+world-layers-toolbar,
+layout-toolbar,
+shortcuts-toolbar {
+  display: block;
+}
+
+/* ── Playback bar ─────────────────────────────────────────────────── */
+.playback-bar,
+#racePanel {
+  position: absolute;
+  bottom: var(--size-edge-gap);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--size-edge-gap));
+  padding: var(--space-1\.5);
+  border-radius: var(--radius-xl);
+  outline: 1px solid var(--color-border-default);
+  background: var(--color-bg-glass);
+  box-shadow: var(--shadow-md);
+  transform: translateX(-50%);
+}
+
+.playback-bar {
+  flex-wrap: wrap;
+}
+
+/* Nothing in it on this page (race, world editor). */
+.playback-bar:not(
+    :has(.playback-slot > *, .tracking-car-picker:not([hidden]))
+  ) {
+  display: none;
+}
+
+#racePanel {
+  pointer-events: auto;
+}
+
+#animationLoopToolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2\.5);
+}
+
+/* The Settings menu shows this value (see animationLoopToolbarTemplate.ts). */
+.loop-frames {
+  display: none;
+}
+
+.picker-btn:focus-visible,
+.storage-btn:focus-visible,
+.loop-pause-btn:focus-visible,
+.race-panel-btn:focus-visible,
+.reset-time-btn:focus-visible,
+.tracking-car-picker .num-btn:focus-visible {
+  outline: 2px solid var(--color-accent-green);
+  outline-offset: 2px;
+}
+
+/* ── <editor-toolbar>: still a floating group of icon buttons ─────── */
 #editorToolbar {
   display: flex;
   align-items: stretch;
@@ -28,17 +234,6 @@
   outline: 1px solid var(--color-border-default);
 }
 
-#topControls .file-input-label {
-  position: static;
-  margin: 0;
-}
-
-/* ── Qualified toolbar child selectors (from world/styles.css) ──── */
-#topControls .controls-group,
-#shortcutsToolbar .controls-group,
-#worldLayersToolbar .controls-group,
-#layoutToolbar .controls-group,
-#animationLoopToolbar .controls-group,
 #editorToolbar .controls-group {
   display: flex;
   flex-direction: column;
@@ -48,106 +243,12 @@
   flex: 0 1 auto;
 }
 
-#topControls .border-mode-group,
-#shortcutsToolbar .border-mode-group,
-#worldLayersToolbar .border-mode-group,
-#layoutToolbar .border-mode-group,
-#animationLoopToolbar .border-mode-group,
-#editorToolbar .border-mode-group {
-  display: flex;
-  gap: var(--space-0\.5);
-  flex: 0 0 auto;
-  height: var(--space-8);
-  align-items: center;
+/* A menu row for a number: `.ctrl` stacks its label in the side panels. */
+#topControls .ctrl {
+  flex-direction: row;
 }
 
-#topControls .view-toggle-label,
-#shortcutsToolbar .view-toggle-label,
-#worldLayersToolbar .view-toggle-label,
-#layoutToolbar .view-toggle-label,
-#animationLoopToolbar .view-toggle-label {
-  display: flex;
-  align-items: center;
-  height: var(--space-8);
-  gap: var(--space-1);
-  cursor: pointer;
-  font-size: var(--text-sm);
-  font-family: var(--font-ui);
-  font-weight: var(--weight-semibold);
-  color: var(--color-text-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide);
-  user-select: none;
-  flex: 0 0 auto;
-}
-
-#topControls .view-toggle-label input[type='checkbox'],
-#shortcutsToolbar .view-toggle-label input[type='checkbox'],
-#worldLayersToolbar .view-toggle-label input[type='checkbox'],
-#layoutToolbar .view-toggle-label input[type='checkbox'],
-#animationLoopToolbar .view-toggle-label input[type='checkbox'] {
-  width: var(--size-checkbox);
-  height: var(--size-checkbox);
-  cursor: pointer;
-  margin: 0;
-  accent-color: var(--color-accent-green-strong);
-}
-
-#topControls .controls-group-label,
-#shortcutsToolbar .controls-group-label,
-#worldLayersToolbar .controls-group-label,
-#layoutToolbar .controls-group-label,
-#animationLoopToolbar .controls-group-label,
-#editorToolbar .controls-group-label {
-  font-size: var(--text-xs);
-  font-family: var(--font-ui);
-  font-weight: var(--weight-bold);
-  color: var(--color-text-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide);
-  line-height: 1;
-  flex: 0 0 auto;
-  height: 11px;
-}
-
-#topControls .controls-separator,
-#shortcutsToolbar .controls-separator,
-#worldLayersToolbar .controls-separator,
-#layoutToolbar .controls-separator,
-#animationLoopToolbar .controls-separator,
-#editorToolbar .controls-separator {
-  width: 1px;
-  align-self: stretch;
-  background: var(--color-border-strong);
-  margin: 0 var(--space-1);
-}
-
-#shortcutsToolbar .shortcuts-groups {
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-1\.5);
-}
-
-#worldLayersToolbar .world-layers-groups {
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-1\.5);
-}
-
-/* ── Layer toggle inactive state (merged: style.css + world/styles.css) ─ */
-#worldLayersToolbar .layer-toggle:not(.active) {
-  background: var(--color-bg-surface-raised);
-  filter: grayscale(80%);
-  opacity: 0.45;
-}
-
-/* ── Storage actions (world editor): Save = green hover, Clear = red hover ─ */
-#topControls [data-group='storage'] #saveBtn:hover {
-  background: var(--color-bg-green-hover);
-  color: var(--color-accent-green);
-}
-
-#topControls [data-group='storage'] #disposeBtn:hover {
-  background: var(--color-bg-red-hover);
-  color: var(--color-accent-red);
+/* The Layers menu's title already says it. */
+#worldLayersToolbar [data-layers] > .controls-group-label {
+  display: none;
 }

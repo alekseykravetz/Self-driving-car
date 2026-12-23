@@ -8,19 +8,35 @@ import type { Locator, Page } from '@playwright/test';
  * changes this file and no assertion.
  */
 
+/** Ids whose value is now set through another control. */
+const MOVED: Record<string, string> = {
+  renderInterval: 'settingRenderInterval',
+};
+
 /**
  * Make the control with this id usable and return it. `host` is the element it
  * lives in, for an id that is on a page twice (`#saveBtn`).
  *
- * Every control is on screen today, except a car parameter in the training
- * panel, whose section starts collapsed.
+ * A control of a tool menu needs its menu open, and a car parameter in the
+ * training panel its section, which starts collapsed.
  */
 export async function openControl(
   page: Page,
   id: string,
   host = '',
 ): Promise<Locator> {
-  const control = page.locator(`${host} #${id}`.trim());
+  const target = MOVED[id] ?? id;
+  const control = page.locator(`${host} #${target}`.trim());
+  if (target === 'openOsmPanelBtn') {
+    await page.locator('#loadWorldBtn').click();
+    return control;
+  }
+  const menu = await control
+    .first()
+    .evaluate(
+      (el) => el.closest<HTMLElement>('.tool-menu[hidden]')?.dataset.menu,
+    );
+  if (menu) await page.locator(`.rail-btn[data-menu="${menu}"]`).click();
   const collapsed = page.locator('#carConfigSection.collapsed', {
     has: page.locator(`#${id}`),
   });
@@ -30,9 +46,16 @@ export async function openControl(
   return control;
 }
 
-/** Open the control and click it. */
+/** Close the open tool menu, so that it does not cover the map. */
+async function closeMenu(page: Page): Promise<void> {
+  const close = page.locator('.tool-menu:not([hidden]) .tool-menu-close');
+  if ((await close.count()) > 0) await close.click();
+}
+
+/** Open the control, click it and put its menu away. */
 export async function press(page: Page, id: string, host = ''): Promise<void> {
   await (await openControl(page, id, host)).click();
+  await closeMenu(page);
 }
 
 /** Type a number into the control and commit it, as leaving the field does. */
@@ -44,6 +67,7 @@ export async function setNumber(
   const input = await openControl(page, id);
   await input.fill(String(value));
   await input.blur();
+  await closeMenu(page);
 }
 
 /**

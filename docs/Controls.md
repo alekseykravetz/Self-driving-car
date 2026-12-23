@@ -61,10 +61,10 @@ The project supports multiple input methods for controlling cars. All control sy
 
 ## Shortcuts Toolbar (`<shortcuts-toolbar>`)
 
-A shared floating toolbar (`ts/ui/molecules/shortcutsToolbar.ts`, tag
+A shared toolbar (`ts/ui/molecules/shortcutsToolbar.ts`, tag
 `<shortcuts-toolbar>`) visualizes the keyboard shortcuts available on the current
-page. It sits inside the `#simulatorToolbar` flex container next to the other
-toolbar panels and is reused by the **World Editor**, **Live Traffic Jam**, and
+page. It is the **Keys** menu of the tool rail, one row per key with what the key
+does, and is reused by the **World Editor**, **Live Traffic Jam**, and
 **Training Simulator** pages — each page calls `setShortcuts(defs)` with only the
 shortcuts it actually uses.
 
@@ -74,8 +74,8 @@ Each indicator is one of two kinds:
   Display-only: it flashes / lights when the key fires. Driving keys and `Ctrl`
   are flagged `display: true`, so the toolbar lights them itself from the
   physical keys; behavior stays in `Controls` / `Viewport`.
-- **Toggle** (`O` one-way, `R` reverse heading) — a sticky mode key. **Click** the
-  indicator to latch the mode on permanently (click again to release). The
+- **Toggle** (`O` one-way, `R` reverse heading) — a sticky mode key. **Click** its
+  row to latch the mode on permanently (click again to release). The
   effective state is `latched OR key-held`, so you can still hold the physical
   key for a momentary effect while unlatched.
 

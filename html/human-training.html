@@ -80,10 +80,11 @@
     <human-training-config-modal></human-training-config-modal>
 
     <div id="simulatorToolbar">
-      <world-setup></world-setup>
-      <layout-toolbar></layout-toolbar>
-      <animation-loop-toolbar></animation-loop-toolbar>
-      <shortcuts-toolbar></shortcuts-toolbar>
+      <world-setup>
+        <layout-toolbar data-slot="view"></layout-toolbar>
+        <shortcuts-toolbar data-slot="keys"></shortcuts-toolbar>
+        <animation-loop-toolbar data-slot="playback"></animation-loop-toolbar>
+      </world-setup>
     </div>
 
     <!-- Shown while a large world is built at start-up or on a world switch. -->

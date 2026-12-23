@@ -48,9 +48,7 @@
     "styles/molecules/_asset-picker.css :: #topControls .asset-load-btn:hover",
     "styles/molecules/_asset-picker.css :: #topControls .asset-picker",
     "styles/molecules/_asset-picker.css :: #topControls .asset-popover",
-    "styles/molecules/_asset-picker.css :: #topControls .asset-popover[hidden]",
-    "styles/molecules/_controls-group.css :: #animationLoopToolbar .num-input-row",
-    "styles/molecules/_controls-group.css :: #topControls .num-input-row"
+    "styles/molecules/_asset-picker.css :: #topControls .asset-popover[hidden]"
   ],
   "css-duplicate-selector": [
     "#cameraCanvas :: styles/templates/_race-layout.css, styles/templates/_simulator-layout.css",

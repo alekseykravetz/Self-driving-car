@@ -51,23 +51,13 @@ export class RacePanel {
     this.element = document.createElement('div');
     this.element.id = 'racePanel';
 
-    const group = document.createElement('div');
-    group.className = 'controls-group';
-
-    const label = document.createElement('span');
-    label.className = 'controls-group-label';
-    label.textContent = 'Race';
-
     const restartBtn = document.createElement('button');
     restartBtn.id = 'restartRaceBtn';
-    restartBtn.style.margin = '0';
-    restartBtn.innerHTML = '<app-icon name="restart"></app-icon> Restart';
+    restartBtn.innerHTML = '<app-icon name="restart"></app-icon> Restart race';
     restartBtn.className = 'race-panel-btn';
     restartBtn.addEventListener('click', onRestart);
 
-    group.appendChild(label);
-    group.appendChild(restartBtn);
-    this.element.appendChild(group);
+    this.element.appendChild(restartBtn);
 
     const toolbar =
       document.getElementById('simulatorToolbar') ?? document.body;

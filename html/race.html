@@ -76,8 +76,9 @@
     <div id="counter"></div>
 
     <div id="simulatorToolbar">
-      <world-setup></world-setup>
-      <layout-toolbar style="display: none"></layout-toolbar>
+      <world-setup>
+        <layout-toolbar data-slot="view" style="display: none"></layout-toolbar>
+      </world-setup>
     </div>
 
     <!-- Shown while a large world is built at start-up or on a world switch. -->

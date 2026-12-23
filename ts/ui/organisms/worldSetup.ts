@@ -5,13 +5,26 @@ import type { ToolbarViewportMode } from '../molecules/modeControls.js';
 import { ToolbarAssetSelectors } from './assetSelectors.js';
 import type { UnifiedWorldEntry } from '../../store/types.js';
 import type { CarInfo } from '../../car/car.js';
-import { makeToolbarCollapsible } from '../molecules/collapsibleToolbar.js';
+import { fillSlots, takeChildren } from '../atoms/slots.js';
+import { readNumInput, wireNumInputRows } from '../molecules/numInputRow.js';
+import { ToolRail } from '../molecules/toolRail.js';
 import { WORLD_SETUP_TEMPLATE } from './worldSetupTemplate.js';
 
+/**
+ * <world-setup> — the frame of a simulator page's controls: the world and car
+ * buttons at the top, the tool rail with its menus, and the playback bar.
+ *
+ * It owns the modes and the pickers. The other toolbars are its children in
+ * the page HTML, each with a `data-slot` (`layers`, `view`, `keys` or
+ * `playback`), and it places them in its menus and its bar. A page lists only
+ * the ones it has; a menu with nothing in it has no rail button.
+ */
 export class WorldSetupElement extends HTMLElement {
   #modeControls: ToolbarModeControls;
   #assetSelectors: ToolbarAssetSelectors;
+  #toolRail: ToolRail;
   #_showCameraDebug: boolean = false;
+  #onRenderIntervalChange: ((interval: number) => void) | null = null;
 
   /** Rendered once: a reconnect keeps the DOM, state and listeners. */
   #rendered = false;
@@ -20,6 +33,7 @@ export class WorldSetupElement extends HTMLElement {
     super();
     this.#modeControls = new ToolbarModeControls(this);
     this.#assetSelectors = new ToolbarAssetSelectors(this);
+    this.#toolRail = new ToolRail(this);
   }
 
   connectedCallback(): void {
@@ -29,8 +43,17 @@ export class WorldSetupElement extends HTMLElement {
     if (this.#rendered) return;
     this.#rendered = true;
     this.id = 'topControls';
+    const toolbars = takeChildren(this);
     this.innerHTML = WorldSetupElement.template;
+    fillSlots(this, toolbars);
     this.#modeControls.init();
+    this.#initRenderInterval();
+
+    // The import dialog opens over the page: do not leave the picker behind it.
+    const worldPicker = this.querySelector<HTMLElement>('#worldPicker');
+    this.querySelector('#openOsmPanelBtn')?.addEventListener('click', () => {
+      if (worldPicker) worldPicker.hidden = true;
+    });
 
     const debugCb = this.querySelector(
       '#showCameraDebug',
@@ -42,7 +65,27 @@ export class WorldSetupElement extends HTMLElement {
       });
     }
 
-    makeToolbarCollapsible(this, 'Setup');
+    this.#toolRail.init();
+    // The draw interval belongs to the loop: no loop toolbar, no setting.
+    if (!toolbars.some((el) => el.getAttribute('data-slot') === 'playback')) {
+      this.hideGroups('performance', 'performance-sep');
+    }
+    this.#toolRail.sync();
+  }
+
+  #initRenderInterval(): void {
+    const group = this.querySelector('[data-group="performance"]');
+    const input = this.querySelector<HTMLInputElement>(
+      '#settingRenderInterval',
+    );
+    if (!group || !input) return;
+    wireNumInputRows(group);
+    input.addEventListener('change', () => {
+      const typed = readNumInput(input, 1, true);
+      const interval = Math.min(60, Math.max(1, typed));
+      input.value = String(interval);
+      this.#onRenderIntervalChange?.(interval);
+    });
   }
 
   disconnectedCallback(): void {
@@ -97,6 +140,19 @@ export class WorldSetupElement extends HTMLElement {
     this.#modeControls.setViewportModeListener(listener);
   }
 
+  /** The user chose to draw one of every `interval` frames (1 to 60). */
+  setRenderIntervalListener(listener: (interval: number) => void): void {
+    this.#onRenderIntervalChange = listener;
+  }
+
+  /** Show the draw interval in the Settings menu. */
+  setRenderInterval(interval: number): void {
+    const input = this.querySelector<HTMLInputElement>(
+      '#settingRenderInterval',
+    );
+    if (input) input.value = String(interval);
+  }
+
   showWorldEditorActions(): void {
     this.querySelectorAll<HTMLElement>('.world-editor-action').forEach((el) => {
       el.style.display = '';
@@ -141,6 +197,7 @@ export class WorldSetupElement extends HTMLElement {
       const el = this.querySelector(`[data-group="${name}"]`);
       if (el) (el as HTMLElement).style.display = 'none';
     }
+    this.#toolRail.sync();
   }
 
   showOnlyGroups(...groups: string[]): void {
@@ -150,6 +207,7 @@ export class WorldSetupElement extends HTMLElement {
         ? ''
         : 'none';
     });
+    this.#toolRail.sync();
   }
 
   static readonly template = WORLD_SETUP_TEMPLATE;

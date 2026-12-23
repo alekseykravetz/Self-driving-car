@@ -143,26 +143,27 @@ The `<animation-loop-toolbar>` custom element provides real-time controls and mo
 
 **Features:**
 
-1. **Play/Pause Toggle** (⏸️ / ▶️)
+1. **Play/Pause Toggle**
 
    - Pauses and resumes the simulation
    - Respects pause state for time tracking
    - Shared across all SimulatorShell pages
 
-2. **Render Interval Throttle** (e.g., "1 / 60")
+2. **Render Interval Throttle** (Settings menu → "Draw every N frames")
 
    - Controls how many animation frames pass between renders
    - Physics always runs at full 60 FPS; only draw pass is throttled
    - Higher values = more frames skipped = faster simulation with choppier visuals
    - Useful for speeding up training without affecting physics accuracy
-   - The `<input>` value is read on `change` and reported to the shell, which
+   - Set in `<world-setup>` (`setRenderIntervalListener`); the toolbar's own field
+     is hidden and follows. A `change` is reported to the shell, which
      keeps it in `loopState.renderInterval` — no DOM read in the frame loop.
 
 3. **Elapsed Simulation Time** (HH:MM:SS)
 
    - Displays time since simulation started
    - Only counts frames when simulation is running
-   - Reset button (⟲) clears the counter
+   - The reset button (`restart`) clears the counter
    - Based on `SIMULATION_FPS = 60` constant (see Units.md)
 
 4. **Rendering FPS Counter** (0-60 fps)
@@ -710,29 +711,29 @@ interface WorldDrawOptions {
 
 ### Border Modes
 
-Three radio-button options in `<world-setup>`:
+Three options in the **Borders** menu of `<world-setup>`:
 
-| Mode       | Icon | Behavior                                                           |
-| ---------- | ---- | ------------------------------------------------------------------ |
-| No borders | 🚫   | Cars ignore road borders entirely (no collision detection)         |
-| Damage     | 💀   | Cars are marked damaged on collision and stop (default)            |
-| Collision  | 🛡️   | Cars are pushed back onto road and continue (`borderCollision.ts`) |
+| Mode       | Icon       | Behavior                                                           |
+| ---------- | ---------- | ------------------------------------------------------------------ |
+| No borders | `no-entry` | Cars ignore road borders entirely (no collision detection)         |
+| Damage     | `skull`    | Cars are marked damaged on collision and stop (default)            |
+| Collision  | `shield`   | Cars are pushed back onto road and continue (`borderCollision.ts`) |
 
 ### Tracking Modes
 
-Radio-button group in `<world-setup>` (wired by `ToolbarModeControls` in
+The **Follow** menu of `<world-setup>` (wired by `ToolbarModeControls` in
 `modeControls.ts`):
 
-| Mode     | Icon | Behavior                                                                                                                                                                 |
-| -------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| No track | ✋   | Viewport stays in place; user pans freely                                                                                                                                |
-| Best car | 🏆   | Viewport + camera follow a selected car from the ranked best pool (default: rank #1 / best fitness)                                                                      |
-| Keys car | 🎮   | Viewport + camera follow user-controlled KEYS car; the KEYS car is drawn with `showSensor: true` and the network visualizer shows its brain instead of the best AI car's |
+| Mode          | Icon      | Behavior                                                                                                                                                                 |
+| ------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Nothing       | `hand`    | Viewport stays in place; user pans freely                                                                                                                                |
+| Best car      | `trophy`  | Viewport + camera follow a selected car from the ranked best pool (default: rank #1 / best fitness)                                                                      |
+| My car (keys) | `gamepad` | Viewport + camera follow user-controlled KEYS car; the KEYS car is drawn with `showSensor: true` and the network visualizer shows its brain instead of the best AI car's |
 
 #### Best-pool car picker
 
-When tracking mode is **Best car**, a small prev/next picker appears beside the
-mode buttons (`#bestTrackingCarPicker`):
+When tracking mode is **Best car**, the prev/next picker in the playback bar works
+(`#bestTrackingCarPicker`):
 
 - Label format: `CarName · rank/count` (e.g. `Car 7 · 1/5`).
 - ← / → step through `session.bestPool` by rank index (`0` = current #1).
@@ -1216,8 +1217,8 @@ carries the spawn-heading flip (`R`), green wave (`G`), zoom modifiers, and the
 visualizer-density key. On **mobile** the tracking group is kept visible (it
 doubles as the free-drag / follow-viewport control) and the shortcuts toolbar is
 trimmed to just the `R` spawn-heading flip. `styles/pages/_mobile.css` mirrors
-this: `body:has(traffic-panel) #shortcutsToolbar` stays `flex` (unlike the other
-simulators, which hide it), and the keys-car tracking option (`#trackModeKeys`)
+this: on a phone the rail shows only Follow, and in traffic also Keys (the
+other simulators hide it), and the keys-car tracking option (`#trackModeKeys`)
 is always hidden on touch (there is no keyboard-driven car). Human
 Backpropagation, which has no pool tracking, hides the tracking group on mobile.
 
@@ -1243,7 +1244,7 @@ Backpropagation" `graduation` card on the landing page.
 
 The shared `<world-setup>` toolbar is trimmed for this single-car simulator:
 
-- **Simple mode** shows only the Viewport section.
+- **Simple mode** shows only the Settings groups for scrolling and performance.
 - **World mode** hides the Car picker, the selected-car row, and Tracking; the
   World and Viewport sections remain available.
 

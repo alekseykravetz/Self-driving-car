@@ -131,6 +131,9 @@ function makeMockToolbars() {
   } as unknown as LayoutToolbarElement;
 
   const toolbarPanel = {
+    setRenderIntervalListener:
+      vi.fn<(listener: (interval: number) => void) => void>(),
+    setRenderInterval: vi.fn(),
     setViewportModeListener: vi.fn(),
     addEventListener: vi.fn(),
     querySelector: vi.fn(),
@@ -557,6 +560,20 @@ describe('SimulatorShell', () => {
       expect(toolbar.setPaused).toHaveBeenCalledWith(false);
       expect(toolbar.setRenderInterval).toHaveBeenCalledWith(1);
       expect(toolbar.setElapsedFrames).toHaveBeenCalledWith(0);
+    });
+
+    it('shows one draw interval in the bar and in the Settings menu', () => {
+      const { shell, toolbars } = createShell();
+      const settings = vi.mocked(toolbars.toolbarPanel);
+      const bar = toolbars.animationLoopToolbarMock;
+
+      settings.setRenderIntervalListener.mock.calls[0][0](4);
+      expect(shell.loopState.renderInterval).toBe(4);
+      expect(bar.setRenderInterval).toHaveBeenLastCalledWith(4);
+
+      chooseRenderInterval(toolbars, 9);
+      expect(shell.loopState.renderInterval).toBe(9);
+      expect(settings.setRenderInterval).toHaveBeenLastCalledWith(9);
     });
 
     it('setPaused() / togglePause() change the state and the toolbar follows', () => {

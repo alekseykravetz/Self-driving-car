@@ -70,9 +70,10 @@
     <canvas id="myCanvas"></canvas>
 
     <div id="simulatorToolbar">
-      <world-setup></world-setup>
-      <world-layers-toolbar></world-layers-toolbar>
-      <shortcuts-toolbar></shortcuts-toolbar>
+      <world-setup>
+        <world-layers-toolbar data-slot="layers"></world-layers-toolbar>
+        <shortcuts-toolbar data-slot="keys"></shortcuts-toolbar>
+      </world-setup>
     </div>
     <world-editor-panel></world-editor-panel>
     <canvas id="miniMapCanvas"></canvas>

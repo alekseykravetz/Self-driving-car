@@ -80,11 +80,12 @@
     <training-init-modal></training-init-modal>
 
     <div id="simulatorToolbar">
-      <world-setup></world-setup>
-      <layout-toolbar></layout-toolbar>
-      <animation-loop-toolbar></animation-loop-toolbar>
-      <world-layers-toolbar></world-layers-toolbar>
-      <shortcuts-toolbar></shortcuts-toolbar>
+      <world-setup>
+        <world-layers-toolbar data-slot="layers"></world-layers-toolbar>
+        <layout-toolbar data-slot="view"></layout-toolbar>
+        <shortcuts-toolbar data-slot="keys"></shortcuts-toolbar>
+        <animation-loop-toolbar data-slot="playback"></animation-loop-toolbar>
+      </world-setup>
     </div>
 
     <!-- Shown while a large world is built at start-up or on a world switch. -->

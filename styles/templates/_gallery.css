@@ -154,6 +154,20 @@
     gap: var(--space-2\.5);
   }
 
+  /* The playback bar's surface, for its content on its own. */
+  .gallery-bar-surface {
+    width: max-content;
+    padding: var(--space-1\.5);
+    border-radius: var(--radius-xl);
+    background: var(--color-bg-glass);
+  }
+
+  /* <world-setup> fills the map area of a page; here it fills this. */
+  .gallery-frame {
+    position: relative;
+    height: 640px;
+  }
+
   .gallery-sidebar {
     width: 260px;
     max-width: 100%;

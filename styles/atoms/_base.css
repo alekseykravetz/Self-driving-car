@@ -35,10 +35,16 @@ body:not(.main-page) {
      falls back to the UA default (black), making decorative icon holders such
      as `.stat-emoji` invisible on the dark panels. */
   color: var(--color-text-primary);
+  font-family: var(--font-ui);
   overflow: hidden;
   display: flex;
   justify-content: center;
   align-items: center;
+}
+
+/* Form controls do not inherit the page font by default. */
+body:not(.main-page) :is(button, input, select, textarea) {
+  font-family: inherit;
 }
 
 body:has(#simulatorLayout) {

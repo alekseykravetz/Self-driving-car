@@ -91,11 +91,11 @@ tinted ("stale") until rebuilt.
 
 ## World Layers toolbar (`<world-layers-toolbar>`)
 
-The editor's bottom "Generate" checkbox has been replaced by a floating
+The **Layers** menu of the tool rail is the
 `<world-layers-toolbar>` (`ts/ui/molecules/worldLayersToolbar.ts` +
 `worldLayersToolbarTemplate.ts` beside it). It gives independent **visibility**
-control over each world layer via `<app-icon>` toggle buttons, plus the
-`regenerate` Regenerate action:
+control over each world layer, one named switch per layer, plus the
+`regenerate` "Keep items up to date" switch:
 
 | Icon (`<app-icon>`) | Layer       | Draws                                                       |
 | ------------------- | ----------- | ----------------------------------------------------------- |
@@ -1063,7 +1063,7 @@ class WorldEditor {
 
 Manages which editor is active at a time, triggers world regeneration when the graph changes, and handles save/load operations.
 
-The viewport wheel-mode toggle and the World file actions (load / OSM import) are hosted by the shared `<world-setup>`: the editor calls `showWorldEditorActions()` to reveal the OSM button and Storage group (Save / Clear), `hideGroups(...)` to hide the simulator-only groups, and `setViewportModeListener(...)` to drive `setViewportMode()`.
+The viewport wheel-mode toggle and the World file actions (load / OSM import) are hosted by the shared `<world-setup>`: the editor calls `showWorldEditorActions()` to reveal "Import from OpenStreetMap" (in the world picker) and the Storage group ("Save world" / "Clear"), `hideGroups(...)` to hide the simulator-only groups, and `setViewportModeListener(...)` to drive `setViewportMode()`.
 
 ### Graph Editor (`graphEditor.ts`)
 
@@ -1096,7 +1096,7 @@ The primary tool for designing the road network.
 The `G` / `I` editor-switch keys are always-active root bindings registered by
 `WorldEditor`; the rest are pushed by the active editor.
 
-These keys are mirrored in the shared `<shortcuts-toolbar>` (top-left). `S` / `E`
+These keys are mirrored in the shared `<shortcuts-toolbar>` (the **Keys** menu). `S` / `E`
 / `C` flash when pressed; `O` and `H` light while held and can be **clicked to
 latch** their mode on permanently (effective state = latched OR key-held). `T`
 belongs to the Corridor group and latches the open-ended (tunnel) corridor mode.
@@ -1289,14 +1289,13 @@ The `WorldLoader` utility handles file parsing:
 The world editor page provides a complete UI for map creation, split across two
 panels:
 
-- **Shared `<world-setup>`** (top-left, from `ts/ui/molecules/`): the **World** group
-  (Load 🌍 / OSM Import 🗺️) and a **Storage** group (Save 💾 / Clear 🗑️), plus
-  the **Viewport** mode toggle (mouse 🖱️ vs. touchpad ☝️). The editor-only OSM,
-  Storage group and separator are revealed via `showWorldEditorActions()`, while
-  the simulator-only groups (Car, Borders, Tracking, Debug) are hidden via
-  `hideGroups(...)`. Toolbar order in editor mode: World → OSM → (separator) →
-  Storage → Car → Selected → Viewport → Debug.
-- **Shared `<shortcuts-toolbar>`** (top-left, from `ts/ui/molecules/`): visualizes the
+- **Shared `<world-setup>`** (`ts/ui/organisms/worldSetup.ts`): the top row with
+  the world picker, "Save world" and "Clear", and the tool rail with **Layers**,
+  **Keys** and **Settings** (mouse or touchpad scrolling). The first row of the
+  world picker is "Import from OpenStreetMap". `showWorldEditorActions()` reveals
+  the editor-only buttons, and `hideGroups(...)` hides the simulator-only groups
+  (car, borders, tracking, debug), which also removes their rail buttons.
+- **Shared `<shortcuts-toolbar>`** (the Keys menu of the rail, from `ts/ui/molecules/`): visualizes the
   editor-switch keys (`G` → Graph editor, `I` → Inspect tool), the
   graph-editor momentary keys (`S` / `E` / `C`) plus the `Ctrl` zoom modifier.
   The `O` / `H` / `T` road-mode toggles were **moved out** of this toolbar into
