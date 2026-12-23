@@ -536,6 +536,8 @@ describe('bundled worlds', () => {
 
       expect(bytes(resaved)).toBeLessThanOrEqual(bytes(text));
     },
-    30_000,
+    // The city world takes 4 s here, three times that with coverage, and more
+    // than 30 s on a busy CI runner: this limit is only for a test that hangs.
+    120_000,
   );
 });
