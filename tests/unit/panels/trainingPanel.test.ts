@@ -169,6 +169,36 @@ describe('<training-panel> reports through listeners', () => {
     expect(onSettings).not.toHaveBeenCalled();
   });
 
+  it('offers to run or undo the car edits only while they wait', () => {
+    const panel = mount();
+    const apply = byId<HTMLButtonElement>(panel, 'applyCarConfigBtn');
+    const undo = byId<HTMLButtonElement>(panel, 'undoCarConfigBtn');
+    const tab = panel.querySelector('[data-tab="car"]')!;
+    const onApply = vi.fn();
+    const onUndo = vi.fn();
+    panel.setCarConfigApplyListener(onApply);
+    panel.setCarConfigUndoListener(onUndo);
+    expect([apply.disabled, undo.disabled]).toEqual([true, true]);
+    apply.click();
+    expect(onApply).not.toHaveBeenCalled();
+
+    panel.setCarConfigPending(true);
+    expect(byId(panel, 'carPendingText').textContent).toBe(
+      'Your changes are not running yet.',
+    );
+    expect(tab.classList.contains('pending')).toBe(true);
+    expect(tab.getAttribute('aria-label')).toContain('not running yet');
+    apply.click();
+    undo.click();
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onUndo).toHaveBeenCalledTimes(1);
+
+    panel.setCarConfigPending(false);
+    expect([apply.disabled, undo.disabled]).toEqual([true, true]);
+    expect(tab.classList.contains('pending')).toBe(false);
+    expect(tab.getAttribute('aria-label')).toBe('Car');
+  });
+
   it('writing values from code calls no listener', () => {
     const panel = mount();
     const onSettings = vi.fn();

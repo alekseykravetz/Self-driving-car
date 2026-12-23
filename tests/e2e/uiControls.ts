@@ -91,12 +91,9 @@ export async function setNumber(
   await closeMenu(page);
 }
 
-/**
- * Put an edited car parameter into effect. Nothing to do today: a committed
- * edit restarts the training by itself.
- */
+/** Put the edited car parameters into effect: the training starts again. */
 export async function applyCarEdits(page: Page): Promise<void> {
-  await page.locator('#stat-gen').waitFor();
+  await press(page, 'applyCarConfigBtn');
 }
 
 /** Pick a bundled car in the car picker, then close the picker. */

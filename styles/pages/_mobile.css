@@ -223,6 +223,16 @@
       overflow: visible;
       padding: var(--space-1) var(--space-1\.5);
     }
+    /* The whole column scrolls here, not the form alone. */
+    .panel-tab-body--car > .car-config-section {
+      flex: none;
+      overflow: visible;
+    }
+    .car-pending-actions .btn-sm {
+      height: auto;
+      min-height: var(--size-touch-target);
+      white-space: normal;
+    }
     training-panel .panel-heading {
       flex-wrap: wrap;
     }

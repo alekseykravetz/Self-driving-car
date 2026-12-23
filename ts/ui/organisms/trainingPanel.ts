@@ -74,6 +74,8 @@ export class TrainingPanelElement extends HTMLElement {
   #tabChangeListener: (tab: string) => void = () => {};
   #settingsChangeListener: (settings: TrainingSettings) => void = () => {};
   #carConfigChangeListener: (carConfig: CarInfo) => void = () => {};
+  #carConfigApplyListener: () => void = () => {};
+  #carConfigUndoListener: () => void = () => {};
 
   // DOM Elements
   #carCountInput: HTMLInputElement | null = null;
@@ -146,6 +148,16 @@ export class TrainingPanelElement extends HTMLElement {
     this.#carConfigChangeListener = listener;
   }
 
+  /** The user wants the edited car to run: the run starts again. */
+  setCarConfigApplyListener(listener: () => void): void {
+    this.#carConfigApplyListener = listener;
+  }
+
+  /** The user drops the edits: put the running car back into the form. */
+  setCarConfigUndoListener(listener: () => void): void {
+    this.#carConfigUndoListener = listener;
+  }
+
   // ── Initialization ───────────────────────────────────
 
   #initDOMElements(): void {
@@ -184,6 +196,7 @@ export class TrainingPanelElement extends HTMLElement {
 
     // Idle is off until told otherwise: dim the row + hide the range.
     this.setIdleEnabled(false);
+    this.setCarConfigPending(false);
   }
 
   #addEventListeners(): void {
@@ -198,6 +211,13 @@ export class TrainingPanelElement extends HTMLElement {
     );
     this.querySelector('#discardBtn')?.addEventListener('click', () =>
       this.#discardListener(),
+    );
+
+    this.querySelector('#applyCarConfigBtn')?.addEventListener('click', () =>
+      this.#carConfigApplyListener(),
+    );
+    this.querySelector('#undoCarConfigBtn')?.addEventListener('click', () =>
+      this.#carConfigUndoListener(),
     );
 
     // Toggle idle (freeze far cars) by clicking the idle stats row
@@ -277,6 +297,25 @@ export class TrainingPanelElement extends HTMLElement {
   /** Write the car-config form. Does not call the car-config listener. */
   public setCarSettings(info: CarInfo): void {
     this.#carConfigPanel.setCarSettings(info);
+  }
+
+  /** Whether the form shows another car than the one that is running. */
+  setCarConfigPending(pending: boolean): void {
+    const text = this.querySelector('#carPendingText');
+    if (text) {
+      text.textContent = pending
+        ? 'Your changes are not running yet.'
+        : 'A change here needs a restart to run.';
+    }
+    this.querySelectorAll<HTMLButtonElement>(
+      '.car-pending-actions button',
+    ).forEach((button) => (button.disabled = !pending));
+    const tab = this.querySelector('[data-tab="car"]');
+    tab?.classList.toggle('pending', pending);
+    tab?.setAttribute(
+      'aria-label',
+      pending ? 'Car, changes not running yet' : 'Car',
+    );
   }
 
   // ── Rendering (data in) ──────────────────────────────

@@ -75,7 +75,7 @@ export class CarConfigPanel {
     // #carConfigSection and are wired by the panel element itself.
     if (this.#section) wireNumInputRows(this.#section);
 
-    // A changed car parameter restarts training / rebuilds the car.
+    // The page decides what a changed car parameter does.
     for (const input of this.#form.inputs) {
       input.addEventListener('change', () => {
         this.#updateSummary();

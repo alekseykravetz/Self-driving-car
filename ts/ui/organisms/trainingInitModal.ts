@@ -33,6 +33,8 @@ export interface TrainingInitOpenOptions {
   /** World-mode training (real OSM road scale) gets realistic-physics defaults on 'fresh'; simple mode keeps arcade defaults. */
   isWorldMode: boolean;
   onStart: (result: TrainingInitResult) => void;
+  /** The car a fresh brain starts with, instead of the default car. */
+  freshCarConfig?: CarInfo;
   onCancel: () => void;
 }
 
@@ -294,7 +296,9 @@ export class TrainingInitModalElement extends HTMLElement {
       if (note) note.textContent = '(locked to brain source)';
     } else {
       if (source === 'fresh') {
-        this.#form?.write(this.#freshCarDefaults());
+        this.#form?.write(
+          this.#options?.freshCarConfig ?? this.#freshCarDefaults(),
+        );
       }
       if (note) note.textContent = '';
     }
