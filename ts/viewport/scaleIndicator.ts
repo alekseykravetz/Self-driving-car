@@ -77,8 +77,10 @@ export class ScaleIndicator {
     ctx: CanvasRenderingContext2D,
     viewportWidth: number,
     viewportHeight: number,
+    left?: number,
   ): void {
     this.update(viewportWidth, viewportHeight);
+    if (left !== undefined) this.position.x = left;
 
     const x1 = this.position.x;
     const y = this.position.y;

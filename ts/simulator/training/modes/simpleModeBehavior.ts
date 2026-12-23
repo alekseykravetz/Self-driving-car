@@ -153,6 +153,7 @@ export class SimpleTrainingStrategy {
     this.#parent.toolbarPanel.hideCameraDebug();
     this.#parent.showHeatmapLayerOnly();
     this.#parent.layoutToolbar.setDefaultLayoutMode('camera-big');
+    this.#parent.mapStrip = true;
 
     const simpleWorld = new SimpleWorld(
       this.#parent.gameCanvas.width / 2,
@@ -269,21 +270,63 @@ export class SimpleTrainingStrategy {
       return;
     }
 
-    const simpleWorld = this.#parent.world as SimpleWorld;
+    const trackingKeys = this.#parent.toolbarPanel.trackingMode === 'keys';
+    const keysCar = trackingKeys
+      ? cars.find((c) => c.type === 'KEYS')
+      : undefined;
+    const trackedCar = keysCar ?? this.#parent.getBestTrackingCar(bestCar);
 
+    this.#parent.viewport.reset();
+    if (this.#parent.mapShown) {
+      this.#drawMap(trackedCar, trackingKeys);
+    }
+
+    const shownCar = trackedCar;
+    this.#parent.drawNetworkVisualizer(
+      time,
+      shownCar?.brain ?? bestCar.brain,
+      shownCar?.sensor?.stateAware,
+    );
+
+    if (this.#parent.miniMap) {
+      const viewPoint = scale(this.#parent.viewport.getOffset(), -1);
+      this.#parent.miniMap.draw(
+        this.#parent.miniMapGreenPalette
+          ? {
+              viewPoint,
+              cars,
+              roadColor: '#BBB',
+              carColor: 'red',
+              backgroundColor: '#2a5',
+              mainViewportZoom: this.#parent.viewport.zoom,
+            }
+          : { viewPoint, cars, mainViewportZoom: this.#parent.viewport.zoom },
+      );
+    }
+
+    this.#parent.renderCameraView(trackedCar, {
+      traffic: this.#simpleState.traffic,
+    });
+  }
+
+  /** The road, the traffic, the cars and the heatmap on the map canvas. */
+  #drawMap(trackedCar: Car, trackingKeys: boolean): void {
+    const { viewport } = this.#parent;
+    if (!viewport) return;
+    const simpleWorld = this.#parent.world as SimpleWorld;
+    const cars = this.#parent.session.cars;
     const viewportTop =
       this.#simpleState.simpleViewY -
-      this.#parent.gameCanvas.height * 0.5 * this.#parent.viewport.zoom;
+      this.#parent.gameCanvas.height * 0.5 * viewport.zoom;
     const viewportBottom =
       this.#simpleState.simpleViewY +
-      this.#parent.gameCanvas.height * 0.5 * this.#parent.viewport.zoom;
+      this.#parent.gameCanvas.height * 0.5 * viewport.zoom;
 
     const settings = this.#parent.session.settings;
     const drawMasks = settings.carCount <= 5000;
 
-    this.#parent.viewport.reset();
     simpleWorld.draw(this.#parent.gameCtx, { viewPoint: new Point(0, 0) });
-    this.#parent.viewport.drawScaleIndicator(this.#parent.gameCtx);
+    this.#parent.drawScale();
 
     for (let i = 0; i < this.#simpleState.traffic.length; i++) {
       if (
@@ -297,12 +340,6 @@ export class SimpleTrainingStrategy {
         );
       }
     }
-
-    const trackingKeys = this.#parent.toolbarPanel.trackingMode === 'keys';
-    const keysCar = trackingKeys
-      ? cars.find((c) => c.type === 'KEYS')
-      : undefined;
-    const trackedCar = keysCar ?? this.#parent.getBestTrackingCar(bestCar);
 
     drawSimulatorCars(
       this.#parent.gameCtx,
@@ -320,36 +357,6 @@ export class SimpleTrainingStrategy {
       trackedCar,
     );
 
-    this.#parent.drawHeatmap(this.#parent.viewport.getVisibleBounds());
-
-    const shownCar = trackedCar;
-    this.#parent.drawNetworkVisualizer(
-      time,
-      shownCar?.brain ?? bestCar.brain,
-      shownCar?.sensor?.stateAware,
-    );
-
-    if (this.#parent.miniMap) {
-      const viewPoint = scale(this.#parent.viewport.getOffset(), -1);
-      const floatingMiniMap =
-        this.#parent.layoutToolbar.showMiniMap &&
-        !this.#parent.layoutToolbar.showVisualizer;
-      this.#parent.miniMap.draw(
-        floatingMiniMap
-          ? {
-              viewPoint,
-              cars,
-              roadColor: '#BBB',
-              carColor: 'red',
-              backgroundColor: '#2a5',
-              mainViewportZoom: this.#parent.viewport.zoom,
-            }
-          : { viewPoint, cars, mainViewportZoom: this.#parent.viewport.zoom },
-      );
-    }
-
-    this.#parent.renderCameraView(trackedCar, {
-      traffic: this.#simpleState.traffic,
-    });
+    this.#parent.drawHeatmap(viewport.getVisibleBounds());
   }
 }

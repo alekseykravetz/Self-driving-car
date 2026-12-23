@@ -12,7 +12,14 @@ import type { AnimationLoopToolbarElement } from '../../ui/molecules/animationLo
 import type { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
 import type { SimulatorPageHost } from '../views/simulatorPageHost.js';
 import { LS_KEYS, readJson, writeJson } from '../../storage/localStore.js';
-import { resizeSimulatorLayout } from '../rendering/layoutManager.js';
+import {
+  DOCKED_MINI_MAP_SIZE,
+  resizeSimulatorLayout,
+} from '../rendering/layoutManager.js';
+import type {
+  LayoutArrangement,
+  SimulatorLayout,
+} from '../rendering/layoutManager.js';
 import type { NeuralNetwork } from '../../neural-network/network.js';
 import { HeatmapGrid } from '../../math/heatmapGrid.js';
 import { HeatmapRenderer } from '../../rendering/heatmapRenderer.js';
@@ -75,6 +82,13 @@ export abstract class SimulatorShell {
   // The current world's viewport, mini-map and camera. Replaced as a unit by
   // `openWorldView()`, which disposes the previous world's first.
   #worldView: WorldView | null = null;
+
+  /** How this page arranges its canvases (see `layoutManager.ts`). */
+  protected arrangement: LayoutArrangement = 'columns';
+  /** Docked pages: with 3D large, show the map as a strip (simple road). */
+  mapStrip: boolean = false;
+  /** Where the canvases are; `null` before the first `resizeLayout()`. */
+  #canvasLayout: SimulatorLayout | null = null;
 
   // Shared UI panels (custom elements present on every simulator page).
   toolbarPanel: WorldSetupElement;
@@ -200,6 +214,11 @@ export abstract class SimulatorShell {
     options: Omit<WorldViewOptions, 'gameCanvas' | 'miniMapCanvas'>,
   ): WorldView {
     this.#worldView?.dispose();
+    // The mini-map takes its size from its canvas, once.
+    if (this.arrangement === 'docked') {
+      this.miniMapCanvas.width = DOCKED_MINI_MAP_SIZE;
+      this.miniMapCanvas.height = DOCKED_MINI_MAP_SIZE;
+    }
     this.#worldView = createWorldView({
       ...options,
       gameCanvas: this.gameCanvas,
@@ -283,7 +302,7 @@ export abstract class SimulatorShell {
    * Called from the subclass draw pass (before the viewport reset).
    */
   resizeLayout(): void {
-    resizeSimulatorLayout(
+    this.#canvasLayout = resizeSimulatorLayout(
       {
         gameCanvas: this.gameCanvas,
         networkCanvas: this.networkCanvas,
@@ -291,6 +310,9 @@ export abstract class SimulatorShell {
         cameraCanvas: this.cameraCanvas,
       },
       {
+        arrangement: this.arrangement,
+        mapStrip: this.mapStrip,
+        showSidePanel: this.layoutToolbar.showSidePanel,
         showCamera: this.layoutToolbar.showCameraView,
         showNetwork: this.layoutToolbar.showVisualizer,
         showMiniMap: this.layoutToolbar.showMiniMap,
@@ -298,6 +320,33 @@ export abstract class SimulatorShell {
       },
       this.viewport,
     );
+  }
+
+  /** False while the layout has no place for the map: no need to draw it. */
+  get mapShown(): boolean {
+    return this.#canvasLayout?.map !== null;
+  }
+
+  /** False while the 3D view is switched off or has no place. */
+  get cameraShown(): boolean {
+    return (
+      this.layoutToolbar.showCameraView && this.#canvasLayout?.camera !== null
+    );
+  }
+
+  /** Left edge of the map's scale label, clear of a docked mini-map. */
+  get scaleLeft(): number | undefined {
+    return this.#canvasLayout?.scaleLeft;
+  }
+
+  /**
+   * Whether the mini-map paints the map's green and grey: where it floats over
+   * the map (no network beside it). A docked mini-map is always black with
+   * white roads, whichever tab of the panel is open.
+   */
+  get miniMapGreenPalette(): boolean {
+    if (this.arrangement === 'docked') return false;
+    return this.layoutToolbar.showMiniMap && !this.layoutToolbar.showVisualizer;
   }
 
   /**
@@ -340,6 +389,7 @@ export abstract class SimulatorShell {
     match?: (boolean | null)[],
   ): void {
     if (!this.layoutToolbar.showVisualizer) return;
+    if (this.#canvasLayout?.network === null) return;
     this.networkCtx.clearRect(
       0,
       0,

@@ -24,5 +24,8 @@ export const LAYOUT_TOOLBAR_TEMPLATE = `
       <button type="button" id="showMiniMap" class="menu-row view-toggle-btn active" data-mark="switch">
         ${menuRowContent('compass', 'Mini-map')}
       </button>
+      <button type="button" id="showSidePanel" class="menu-row view-toggle-btn active" data-mark="switch" style="display: none">
+        ${menuRowContent('width', 'Side panel', 'Statistics and settings')}
+      </button>
     </div>
 `;

@@ -173,6 +173,13 @@
     max-width: 100%;
   }
 
+  /* A panel that fills the window's height on its page. */
+  .gallery-panel {
+    width: var(--size-side-panel);
+    max-width: 100%;
+    height: 640px;
+  }
+
   .gallery-wide {
     max-width: 1120px;
   }

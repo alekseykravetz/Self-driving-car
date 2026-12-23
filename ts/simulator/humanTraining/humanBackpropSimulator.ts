@@ -513,10 +513,8 @@ export class HumanBackpropSimulator extends SimulatorShell {
 
     if (this.miniMap) {
       const viewPoint = scale(this.viewport.getOffset(), -1);
-      const floatingMiniMap =
-        this.layoutToolbar.showMiniMap && !this.layoutToolbar.showVisualizer;
       this.miniMap.draw(
-        floatingMiniMap
+        this.miniMapGreenPalette
           ? {
               viewPoint,
               cars: [this.#car],

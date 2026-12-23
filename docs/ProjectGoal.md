@@ -28,7 +28,7 @@ grow. That imposes concrete engineering requirements:
   borders regardless of any fixed proximity constant.
 - **Bounded per-frame work.** Cars far from the area of interest are put
   **idle** (frozen) based on a configurable range, so off-screen population
-  doesn't cost CPU every frame. Idle range is tunable from the training panel.
+  doesn't cost CPU every frame. The range is set in the Settings menu.
 - **Cheap rendering at scale.** Car sprites are pre-composited once and cached
   by color/size, so drawing each car is a single `drawImage` even with
   thousands of cars on screen.

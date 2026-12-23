@@ -548,10 +548,8 @@ export class TrafficSimulator extends SimulatorShell {
     // game canvas, so it mirrors the world editor's palette (grey roads) and
     // paints its own green backdrop into the canvas bitmap. Next to the network
     // panel it sits on a black backdrop and uses white roads.
-    const floatingMiniMap =
-      this.layoutToolbar.showMiniMap && !this.layoutToolbar.showVisualizer;
     this.miniMap?.draw(
-      floatingMiniMap
+      this.miniMapGreenPalette
         ? {
             viewPoint,
             cars: this.#cars,

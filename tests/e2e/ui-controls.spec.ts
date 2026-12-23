@@ -374,6 +374,104 @@ test.describe('Training', () => {
     await expect(frozen).not.toHaveText(some);
   });
 
+  test('the Idle cell, the Settings menu and the session agree', async ({
+    page,
+  }) => {
+    const session = (): Promise<[boolean, number]> =>
+      page.evaluate(() => {
+        const { idleEnabled, settings } = (
+          window as unknown as {
+            __sim: {
+              session: {
+                idleEnabled: boolean;
+                settings: { idleRange: number };
+              };
+            };
+          }
+        ).__sim.session;
+        return [idleEnabled, settings.idleRange];
+      });
+    const cell = page.locator('#stat-frozen-row');
+    const box = page.locator('#settingFreeze');
+    await expect(cell).toContainText('Off');
+
+    await press(page, 'stat-frozen-row');
+    await expect(box).toBeChecked();
+    expect((await session())[0]).toBe(true);
+    await setNumber(page, 'settingIdleRange', 2400);
+    expect(await session()).toEqual([true, 2400]);
+    await expect(page.locator('#idleRange')).toHaveValue('2400');
+
+    await press(page, 'settingFreeze');
+    expect(await session()).toEqual([false, 2400]);
+    await expect(cell).toHaveClass(/disabled/);
+
+    // The start dialog sets the distance too.
+    await press(page, 'newTrainingBtn');
+    await page.locator('#tiIdleRange').fill('3000');
+    await page.locator('#tiStartBtn').click();
+    expect(await session()).toEqual([false, 3000]);
+    await expect(page.locator('#settingIdleRange')).toHaveValue('3000');
+  });
+
+  test('the side panel can be hidden, and the small view made large', async ({
+    page,
+  }) => {
+    const box = async (id: string) =>
+      (await page.locator(`#${id}`).boundingBox())!;
+    const windowWidth = page.viewportSize()!.width;
+    const panel = page.locator('training-panel');
+    const swap = page.locator('#swapViewsBtn');
+
+    // The 3D view sits on the panel; the button there swaps the two.
+    expect((await box('cameraCanvas')).x).toBe((await panel.boundingBox())!.x);
+    await swap.click();
+    await expect(page.locator('#layoutCameraBig')).toHaveClass(/active/);
+    await expect
+      .poll(async () => {
+        const map = await box('gameCanvas');
+        return map.height < (await box('cameraCanvas')).height;
+      })
+      .toBe(true);
+
+    // Without the panel the small map has no place.
+    await press(page, 'showSidePanel');
+    await expect(panel).toBeHidden();
+    await expect(swap).toBeHidden();
+    await expect(page.locator('#gameCanvas')).toBeHidden();
+    await expect
+      .poll(async () => (await box('cameraCanvas')).width)
+      .toBe(windowWidth);
+    await press(page, 'layoutTopBig');
+    await expect
+      .poll(
+        async () => (await page.locator('#gameCanvas').boundingBox())?.width,
+      )
+      .toBe(windowWidth);
+
+    await press(page, 'showSidePanel');
+    await expect(panel).toBeVisible();
+    await expect(page.locator('#cameraCanvas')).toBeVisible();
+  });
+
+  test('the mini-map keeps its colours when the Brain tab opens', async ({
+    page,
+  }) => {
+    // Its corner is empty land: transparent over black, never green.
+    const corner = (): Promise<number[]> =>
+      page.evaluate(() => {
+        const canvas = document.getElementById(
+          'miniMapCanvas',
+        ) as HTMLCanvasElement;
+        return [...canvas.getContext('2d')!.getImageData(179, 90, 1, 1).data];
+      });
+    const before = await corner();
+    await press(page, 'showVisualizer');
+    await expect(page.locator('#networkCanvas')).toBeVisible();
+    await nextDraw(page);
+    expect(await corner()).toEqual(before);
+  });
+
   test('save and clear change the stored pool and its three marks', async ({
     page,
   }) => {

@@ -6,6 +6,7 @@ export class LayoutToolbarElement extends HTMLElement {
   #_showCameraView: boolean = true;
   #_showVisualizer: boolean = true;
   #_showMiniMap: boolean = true;
+  #_showSidePanel: boolean = true;
 
   #onLayoutModeChange: ((mode: LayoutMode) => void) | null = null;
   #onPanelToggle: (() => void) | null = null;
@@ -39,6 +40,35 @@ export class LayoutToolbarElement extends HTMLElement {
     return this.#_showMiniMap;
   }
 
+  /** Always true on a page whose panel cannot be hidden. */
+  get showSidePanel(): boolean {
+    return this.#_showSidePanel;
+  }
+
+  /**
+   * A page with the docked layout: its side panel can be hidden, and a tab of
+   * the panel shows the network, so the Brain switch goes away (the page calls
+   * {@link setVisualizerShown} when that tab opens or closes).
+   */
+  useDockedLayout(): void {
+    const sidePanel = this.querySelector<HTMLElement>('#showSidePanel');
+    if (sidePanel) sidePanel.style.display = '';
+    const visualizer = this.querySelector<HTMLElement>('#showVisualizer');
+    if (visualizer) visualizer.style.display = 'none';
+  }
+
+  /** Show or stop drawing the network. Does not call the toggle listener. */
+  setVisualizerShown(on: boolean): void {
+    this.#_showVisualizer = on;
+    this.querySelector('#showVisualizer')?.classList.toggle('active', on);
+  }
+
+  /** Choose the large view, as the two buttons of the menu do. */
+  setLayoutMode(mode: LayoutMode): void {
+    this.setDefaultLayoutMode(mode);
+    this.#onLayoutModeChange?.(mode);
+  }
+
   setLayoutModeListener(listener: (mode: LayoutMode) => void): void {
     this.#onLayoutModeChange = listener;
   }
@@ -58,6 +88,8 @@ export class LayoutToolbarElement extends HTMLElement {
     this.#_showVisualizer = vis ? vis.classList.contains('active') : true;
     const mm = this.querySelector('#showMiniMap') as HTMLButtonElement | null;
     this.#_showMiniMap = mm ? mm.classList.contains('active') : true;
+    const panel = this.querySelector('#showSidePanel');
+    this.#_showSidePanel = panel ? panel.classList.contains('active') : true;
   }
 
   /** Update cached state from a button's classList. */
@@ -71,6 +103,9 @@ export class LayoutToolbarElement extends HTMLElement {
         break;
       case 'showMiniMap':
         this.#_showMiniMap = btn.classList.contains('active');
+        break;
+      case 'showSidePanel':
+        this.#_showSidePanel = btn.classList.contains('active');
         break;
     }
   }
@@ -110,24 +145,12 @@ export class LayoutToolbarElement extends HTMLElement {
   }
 
   #initLayoutButtons(): void {
-    const layoutTopBig = this.querySelector(
-      '#layoutTopBig',
-    ) as HTMLButtonElement | null;
-    const layoutCameraBig = this.querySelector(
-      '#layoutCameraBig',
-    ) as HTMLButtonElement | null;
-
-    const setLayout = (mode: LayoutMode) => {
-      this.#_layoutMode = mode;
-      if (layoutTopBig)
-        layoutTopBig.classList.toggle('active', mode === 'topview-big');
-      if (layoutCameraBig)
-        layoutCameraBig.classList.toggle('active', mode === 'camera-big');
-      if (this.#onLayoutModeChange) this.#onLayoutModeChange(mode);
-    };
-
-    layoutTopBig?.addEventListener('click', () => setLayout('topview-big'));
-    layoutCameraBig?.addEventListener('click', () => setLayout('camera-big'));
+    this.querySelector('#layoutTopBig')?.addEventListener('click', () =>
+      this.setLayoutMode('topview-big'),
+    );
+    this.querySelector('#layoutCameraBig')?.addEventListener('click', () =>
+      this.setLayoutMode('camera-big'),
+    );
   }
 
   #initPanelToggles(): void {

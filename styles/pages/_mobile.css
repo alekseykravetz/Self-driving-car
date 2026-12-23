@@ -182,6 +182,66 @@
       max-width: 140px;
       width: 140px;
     }
+    training-panel#trainingManagerPanel {
+      min-width: 140px;
+      width: 140px;
+      overflow-y: auto;
+    }
+    /* Until the phone layout exists: one narrow column that scrolls as a
+       whole, and no network. */
+    training-panel .stat-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* No Settings menu here: the panel's own field sets the idle distance
+       (its inline style hides it while idle is off). */
+    #idleRangeWrap {
+      display: flex;
+      flex: none;
+    }
+    #idleRangeWrap > .num-input-row {
+      flex: 1;
+      min-width: 0;
+      padding: 0 var(--space-1\.5);
+    }
+    training-panel .panel-tabs {
+      padding: var(--space-1);
+    }
+    training-panel .panel-tab[data-tab='brain'],
+    training-panel .panel-tab-name {
+      display: none;
+    }
+    training-panel .panel-tab-body {
+      flex: none;
+      overflow: visible;
+      padding: var(--space-1) var(--space-1\.5);
+    }
+    training-panel .panel-heading {
+      flex-wrap: wrap;
+    }
+    training-panel .panel-heading-name {
+      flex-basis: 100%;
+    }
+    training-panel .ctrl:has(> :is(.num-input-row, input[type='text'])) {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-0\.5);
+    }
+    training-panel#trainingManagerPanel .num-input-row input[type='number'] {
+      flex: 1;
+      width: auto;
+    }
+    training-panel#trainingManagerPanel input[type='text'] {
+      width: 100%;
+    }
+    training-panel .panel-actions {
+      padding: var(--space-1\.5);
+    }
+    training-panel .panel-actions-row {
+      flex-direction: column;
+    }
+    training-panel .panel-actions :is(.btn-lg, .btn-sm) {
+      flex: none;
+    }
     /* The human-training panel keeps its desktop width on a phone. */
     human-training-panel #trainingManagerPanel {
       min-width: 180px;

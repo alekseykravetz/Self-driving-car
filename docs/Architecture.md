@@ -297,7 +297,7 @@ DOM-free functions shared by all canvas-based simulators (TrainingSimulator, Tra
 | `types.ts`                                | Shared domain types: `BorderMode` ('none'                                                                | 'damage' | 'collision'), `LayoutMode` ('topview-big' \| 'camera-big') — extracted from UI molecules to prevent upward FSD imports |
 | `spatialGridUtils.ts`                     | `buildRoadBorders()`, `queryBordersNearCar()`, `pointToSegmentDistanceSq()`                              |
 | `trafficControlUtils.ts`                  | `buildTrafficControls(world)` + `queryTrafficControlsNearCar(grid, car)` for AI traffic-light perception |
-| `ts/simulator/rendering/layoutManager.ts` | Canvas resize logic for multi-panel layout (page code, not a service)                                    |
+| `ts/simulator/rendering/layoutManager.ts` | Where the canvases go: `computeSimulatorLayout` (pure) and the function that applies it (page code)      |
 
 ### 5d. Reusable Simulator Core (`ts/simulator/core/`, `ts/simulator/traffic/`, `ts/simulator/racing/`)
 
@@ -408,6 +408,7 @@ into three layers under `ts/ui/`:
 | --------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `collapsibleToolbar.ts`           | —                          | `makeToolbarCollapsible(host, name)` — collapse/expand behaviour for a toolbar; no toolbar uses it since the tool rail                |
 | `toolRail.ts`                     | —                          | `ToolRail` — the rail buttons of a host: one menu open at a time, `sync()` hides the button of an empty menu                          |
+| `panelTabs.ts`                    | —                          | `PanelTabs` — the tabs of a side panel: one `[data-tab-panel]` section open at a time                                                 |
 | `menuRow.ts`                      | —                          | `menuRowContent(icon, name, hint)` — the inside of a menu row                                                                         |
 | `modeControls.ts`                 | —                          | `ToolbarModeControls` — border/tracking/viewport modes + best-pool track-car index                                                    |
 | `numInputRow.ts`                  | —                          | `numInputRowHtml`, `wireNumInputRows`, `readNumInput` — the labelled number input with +/- buttons and its one reader                 |
@@ -416,7 +417,7 @@ into three layers under `ts/ui/`:
 | `previewSimulator.ts`             | `<preview-simulator>`      | Landing-page canvas shell: owns the canvas and a `ResizeObserver`, runs an engine the page injects                                    |
 | `worldLayersToolbar.ts`           | `<world-layers-toolbar>`   | Per-layer visibility toggles + `regenerate` Regenerate + `heatmap` overlay toggle                                                     |
 | `worldLayersToolbarTemplate.ts`   | —                          | HTML template for the layers toolbar                                                                                                  |
-| `layoutToolbar.ts`                | `<layout-toolbar>`         | Layout toggle, camera/network/minimap visibility                                                                                      |
+| `layoutToolbar.ts`                | `<layout-toolbar>`         | Large view, camera/network/minimap/panel visibility                                                                                   |
 | `layoutToolbarTemplate.ts`        | —                          | HTML template for the layout toolbar                                                                                                  |
 | `animationLoopToolbar.ts`         | `<animation-loop-toolbar>` | Play/pause, elapsed time, FPS (the render interval is shown in the Settings menu)                                                     |
 | `animationLoopToolbarTemplate.ts` | —                          | HTML template for the animation loop toolbar                                                                                          |
@@ -784,7 +785,7 @@ were rewritten to allocate nothing per car/ray/segment:
   event handlers instead of calling `querySelector()` every frame.
 - **Layout resize skip-on-no-change**: `resizeSimulatorLayout` compares cached viewport
   width, panel width, inner height, and toggle states against the previous call — if nothing
-  changed the entire function returns before any DOM reads or writes.
+  changed the function returns before any DOM write.
 - **Dirty-checked stats display**: `TrainingPanelElement.renderStats` skips `.textContent` writes when the
   value hasn't changed since the last render frame, avoiding unnecessary repaints.
 - **Cached localStorage reads**: `TrainingSession.storedPool()` reads `localStorage` once and
@@ -862,7 +863,7 @@ ts/
   ui/
     atoms/                ← smallest building blocks: appIcon.ts, iconRegistry.ts, tooltip.ts, html.ts,
     │                         dom.ts (checked page lookups), slots.ts, bootPage.ts, pageError.ts
-    molecules/            ← compound components: collapsibleToolbar (collapse helper), toolRail, menuRow, shortcutsToolbar,
+    molecules/            ← compound components: collapsibleToolbar (collapse helper), toolRail, panelTabs, menuRow, shortcutsToolbar,
     │                         worldLayersToolbar, editorToolbar, layoutToolbar, animationLoopToolbar,
     │                         modeControls, numInputRow, carConfigForm, carConfigPanel,
     │                         generationProgress, previewSimulator

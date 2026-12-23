@@ -87,6 +87,26 @@ const MENUS: { menu: string; icon: IconName; label: string; body: string }[] = [
             'Higher = fewer redraws = a faster simulation with choppier visuals. Physics always runs at full rate.',
         })}
       </div>
+      <div class="controls-separator" data-group="freeze-sep" style="display: none"></div>
+      <div class="controls-group" data-group="freeze" style="display: none">
+        <span class="controls-group-label">Idle cars</span>
+        <label class="menu-row">
+          ${menuRowContent('frozen', 'Freeze far cars', 'They wait, and use no computing')}
+          <input type="checkbox" id="settingFreeze" class="menu-switch" />
+        </label>
+        <div data-freeze-range hidden>
+          ${numInputRowHtml({
+            id: 'settingIdleRange',
+            label: 'Distance from best',
+            min: 200,
+            max: 20000,
+            step: 200,
+            value: 1000,
+            title:
+              'Cars farther than this from the best car are frozen, in world pixels (14 to a metre)',
+          })}
+        </div>
+      </div>
       <div class="controls-separator" data-group="debug-sep"></div>
       <div class="controls-group" data-group="debug">
         <span class="controls-group-label">Advanced</span>

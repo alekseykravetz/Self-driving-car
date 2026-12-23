@@ -9,7 +9,9 @@ import {
   formatKmhFromPxPerFrame,
 } from '../../math/worldUnits.js';
 import { CarConfigPanel } from '../molecules/carConfigPanel.js';
+import { fillSlots, takeChildren } from '../atoms/slots.js';
 import { readNumInput } from '../molecules/numInputRow.js';
+import { PanelTabs } from '../molecules/panelTabs.js';
 import { PoolTable } from './poolTable.js';
 
 /** The numbers of the Statistics section. */
@@ -38,10 +40,14 @@ export interface TrainingPoolView {
  * holds the training-parameter and car-config inputs, and reports clicks and
  * edits through listeners. The population and the genetic step live in
  * `TrainingSession` (`ts/simulation/genetics/trainingSession.ts`).
+ *
+ * The page may give it a canvas with `data-slot="brain"`, shown in the Brain
+ * tab.
  */
 export class TrainingPanelElement extends HTMLElement {
   #carConfigPanel!: CarConfigPanel;
   #poolTable!: PoolTable;
+  #tabs!: PanelTabs;
 
   // Cached values to avoid unnecessary DOM writes per frame.
   #cachedIteration: number = -1;
@@ -56,6 +62,7 @@ export class TrainingPanelElement extends HTMLElement {
   #saveListener: () => void = () => {};
   #discardListener: () => void = () => {};
   #idleToggleListener: () => void = () => {};
+  #tabChangeListener: (tab: string) => void = () => {};
   #settingsChangeListener: (settings: TrainingSettings) => void = () => {};
   #carConfigChangeListener: (carConfig: CarInfo) => void = () => {};
 
@@ -83,7 +90,9 @@ export class TrainingPanelElement extends HTMLElement {
     if (this.#rendered) return;
     this.#rendered = true;
     this.id = 'trainingManagerPanel';
+    const children = takeChildren(this);
     this.innerHTML = TrainingPanelElement.template;
+    fillSlots(this, children);
     this.#initDOMElements();
     this.#addEventListeners();
   }
@@ -109,6 +118,11 @@ export class TrainingPanelElement extends HTMLElement {
   /** The Idle stats row was clicked. */
   setIdleToggleListener(listener: () => void): void {
     this.#idleToggleListener = listener;
+  }
+
+  /** The user opened another tab: `train`, `brain` or `car`. */
+  setTabChangeListener(listener: (tab: string) => void): void {
+    this.#tabChangeListener = listener;
   }
 
   /** A training parameter was typed or stepped; gets the four current values. */
@@ -146,6 +160,8 @@ export class TrainingPanelElement extends HTMLElement {
       this.#carConfigChangeListener(this.getCarSettings()),
     );
     this.#poolTable = new PoolTable(this);
+    this.#tabs = new PanelTabs(this);
+    this.#tabs.setChangeListener((tab) => this.#tabChangeListener(tab));
 
     // Idle is off until told otherwise: dim the row + hide the range.
     this.setIdleEnabled(false);
@@ -246,9 +262,15 @@ export class TrainingPanelElement extends HTMLElement {
 
   // ── Rendering (data in) ──────────────────────────────
 
-  /** Dim the idle stats row + show/hide the idle range input. */
+  /** The open tab: `train`, `brain` or `car`. */
+  get selectedTab(): string {
+    return this.#tabs.selected;
+  }
+
+  /** Dim the idle cell (it then reads "Off") and hide the range input. */
   setIdleEnabled(enabled: boolean): void {
     this.#statFrozenRow?.classList.toggle('disabled', !enabled);
+    this.#statFrozenRow?.setAttribute('aria-pressed', String(enabled));
     if (this.#idleRangeWrap) {
       this.#idleRangeWrap.style.display = enabled ? '' : 'none';
     }
