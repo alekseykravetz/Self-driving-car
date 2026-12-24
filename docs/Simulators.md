@@ -354,8 +354,7 @@ kept until the page closes). Nothing is stored: a reload shows everything.
 statistics, the Settings menu (`<world-setup>`: `setFreezeListener`,
 `setFreeze`) and the start dialog. `TrainingSimulator` owns it and updates the
 session and every view together. The panel's own `#idleRange` input still holds
-the distance for `getSettings()`, but is hidden wherever the Settings menu is
-available (a phone still shows it).
+the distance for `getSettings()`, but is hidden.
 
 ### Wiring
 
@@ -1264,18 +1263,11 @@ simulator. See [Viewport.md](Viewport.md#one-way-zoom-sync) for details.
 | Tracking       | Toolbar tracking mode (best/keys) | Stats-panel selection                    |
 | Toolbar extras | —                                 | Spawn Car picker; tracking group hidden  |
 
-**Mobile toolbar (≤ 768 px):** `#initToolbar()` reads
-`window.matchMedia('(max-width: 768px)')`. On desktop the pool-tracking group is
-hidden (`hideGroups('tracking-sep', 'tracking')`) and the shortcuts toolbar
-carries the spawn-heading flip (`R`), green wave (`G`), zoom modifiers, and the
-visualizer-density key. On **mobile** the tracking group is kept visible (it
-doubles as the free-drag / follow-viewport control) and the shortcuts toolbar is
-trimmed to just the `R` spawn-heading flip (the green wave is registered as a
-`hidden` binding there, so that its switch in the panel works). `styles/pages/_mobile.css` mirrors
-this: on a phone the rail shows only Follow, and in traffic also Keys (the
-other simulators hide it), and the keys-car tracking option (`#trackModeKeys`)
-is always hidden on touch (there is no keyboard-driven car). Human
-Backpropagation, which has no pool tracking, hides the tracking group on mobile.
+**The same on every width:** `#initToolbar()` hides the pool-tracking group
+(the panel's selection decides what is followed; "Unselect" in the Cars tab
+stops it) and registers all bindings. What a phone has no use for, such as the
+Keys menu, is hidden by `styles/pages/_mobile.css`, so a rotation needs no
+reload. See [Phone](#phone).
 
 ---
 
@@ -1567,11 +1559,14 @@ setting `canvas.width` clears the canvas.
 
 A page has one of three arrangements (`SimulatorShell.arrangement`):
 
-| Arrangement | Pages                                     |
-| ----------- | ----------------------------------------- |
-| `docked`    | Training, live traffic and human training |
-| `race`      | Race, in its default mode                 |
-| `columns`   | Every other page on a phone               |
+| Arrangement | Pages                                       |
+| ----------- | ------------------------------------------- |
+| `docked`    | Training, live traffic and human training   |
+| `race`      | Race, in its default mode                   |
+| `columns`   | None today; the default of `SimulatorShell` |
+
+In a window of 899 px or less `docked` and `race` become the [phone](#phone)
+layout.
 
 ### Docked
 
@@ -1603,16 +1598,45 @@ view. For a window `W × H`, with `M = W − P`:
   `<world-setup>`) makes P 0 like a hidden panel. `<training-panel>` is then a
   card over the map that takes no room, so its size is not measured; the other
   two panels are hidden.
-- A window of 768 px or less gets the columns, with no network and no mini-map,
-  until the phone layout exists.
 
 ### Race
 
 No panel. The large view is the whole window, the small one an inset of 320 × 200
 at the top right, 16 px from the edges. The mini-map is 250 × 250, 20 px from the
 bottom and right edges. `data-small-view="inset"` and `data-large` go on `<body>`,
-because this page has no `#simulatorLayout`. On a phone the map is the upper half
-and the 3D view the lower half, and both are always shown.
+because this page has no `#simulatorLayout`.
+
+### Phone
+
+Up to `PHONE_MAX_WIDTH` = 899 px (`ts/ui/atoms/breakpoint.ts`; the media query of
+`styles/pages/_mobile.css` repeats the number, and
+`tests/unit/panels/breakpoint.test.ts` compares them).
+
+At the bottom of the page is one block: `<phone-nav>`. Its box is as high as all
+of its rows (statistics, playback bar or the editor's hint, buttons, safe area);
+the rows that belong to other elements are laid over it by the stylesheet. Its
+measured height goes into the layout as `phoneBottom`, so CSS alone decides which
+rows there are. With `H' = H − phoneBottom`:
+
+| Piece                 | Place                                        |
+| --------------------- | -------------------------------------------- |
+| Large view            | 0, 0, W, H'                                  |
+| Small view            | W − 150, 62, 140, 88                         |
+| Simple road, map      | W − 102, 62, 92, at most 210                 |
+| Mini-map, if switched | left bottom corner (race: right), 10 px away |
+
+- **Sheets.** `PhoneSheets` (`ts/ui/organisms/phoneSheets.ts`) opens the side
+  panel, the tool rail and its menus over the block, one at a time. They are the
+  same elements as on a computer with the class `.sheet-open`; a wide window
+  ignores it. A simulator calls `usePhoneNav(entries, panel)`: an entry opens a
+  `tab` of the panel or a `menu`, or it `run`s at once (the green one). "Tools" is
+  added to every page.
+- The network is drawn only while the Brain sheet is open.
+- `applyMobileDefaults()` starts a phone without network and mini-map. The
+  mini-map switch is kept for each of the two layouts, so a rotation restores it.
+- **Hide controls** leaves the large view, the playback bar and the pool card.
+- A page without `<phone-nav>` falls back to columns, or in the race to two
+  halves. `?mode=phone` removes the element: phone tilt has a layout of its own.
 
 ### Columns
 

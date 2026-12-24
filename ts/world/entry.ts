@@ -4,7 +4,9 @@
 import '../ui/atoms/appIcon.js';
 import '../ui/atoms/tooltip.js';
 import { bootPage } from '../ui/atoms/bootPage.js';
+import { isPhoneLayout } from '../ui/atoms/breakpoint.js';
 import { requireById, requireElement } from '../ui/atoms/dom.js';
+import { PhoneNavElement } from '../ui/molecules/phoneNav.js';
 import { WorldEditorPanelElement } from '../ui/organisms/worldEditorPanel.js';
 import { StoreManager } from '../store/storeManager.js';
 import { EDITOR_MINI_MAP_SIZE, WorldEditor } from './page/worldEditorPage.js';
@@ -15,12 +17,14 @@ void bootPage(async () => {
   const myCanvas = requireById('myCanvas', HTMLCanvasElement);
   const miniMapCanvas = requireById('miniMapCanvas', HTMLCanvasElement);
   const panel = requireElement('world-editor-panel', WorldEditorPanelElement);
-  // The map has the room beside the panel; on a phone the panel lies over it.
-  const phone = window.matchMedia('(max-width: 768px)');
+  const phoneNav = requireElement('phone-nav', PhoneNavElement);
+  // The map has the room beside the panel, and on a phone above the navigation.
   function resizeCanvas(): void {
-    const panelWidth = phone.matches ? 0 : panel.getBoundingClientRect().width;
+    const phone = isPhoneLayout();
+    const panelWidth = phone ? 0 : panel.getBoundingClientRect().width;
+    const navHeight = phone ? phoneNav.getBoundingClientRect().height : 0;
     myCanvas.width = Math.max(0, Math.floor(window.innerWidth - panelWidth));
-    myCanvas.height = window.innerHeight;
+    myCanvas.height = Math.max(0, Math.floor(window.innerHeight - navHeight));
   }
 
   resizeCanvas();

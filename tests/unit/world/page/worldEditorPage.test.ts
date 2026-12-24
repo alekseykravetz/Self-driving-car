@@ -540,6 +540,9 @@ vi.mock('../../../../ts/ui/molecules/editorToolbar.js', () => ({
 vi.mock('../../../../ts/ui/molecules/toolOptions.js', () => ({
   ToolOptionsElement: class {},
 }));
+vi.mock('../../../../ts/ui/molecules/phoneNav.js', () => ({
+  PhoneNavElement: class {},
+}));
 vi.mock('../../../../ts/ui/organisms/worldSetup.js', () => ({
   WorldSetupElement: class {},
 }));

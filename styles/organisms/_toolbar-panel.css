@@ -8,6 +8,11 @@
   pointer-events: none;
 }
 
+/* pages/_mobile.css shows it. (The gallery has one inside its stage.) */
+body > phone-nav {
+  display: none;
+}
+
 #topControls {
   position: absolute;
   inset: 0;

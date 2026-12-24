@@ -1,6 +1,7 @@
 import type { LayoutMode } from '../../simulation/types.js';
 import type { Viewport } from '../../viewport/viewport.js';
 import { Point } from '../../math/primitives/point.js';
+import { PHONE_MAX_WIDTH } from '../../ui/atoms/breakpoint.js';
 
 /**
  * Where the canvases of a simulator page go: `computeSimulatorLayout` is the
@@ -13,10 +14,8 @@ export const LAYOUT_CONTROL_PANEL_WIDTH = 200;
 export const LAYOUT_NETWORK_PANEL_WIDTH = 300;
 export const LAYOUT_SMALL_VIEW_WIDTH = 300;
 
-// Phone breakpoint — kept in sync with the 768px CSS media query. On mobile the
-// training panel is shrunk (CSS) and the secondary 3D view is scaled down so the
-// top-down view, 3D view and panel all fit on a narrow screen.
-const LAYOUT_MOBILE_MAX_WIDTH = 768;
+// `columns` in a window as narrow as a phone: the side panel and the small view
+// shrink. The app pages have <phone-nav> and get `computePhone` instead.
 const LAYOUT_MOBILE_CONTROL_PANEL_WIDTH = 140;
 const LAYOUT_MOBILE_MIN_SMALL_VIEW_WIDTH = 90;
 
@@ -29,7 +28,7 @@ const DOCKED_GAP = 16;
 const DOCKED_STRIP_WIDTH = 200;
 /** Where the scale label starts when the mini-map sits in its corner. */
 const DOCKED_SCALE_LEFT = DOCKED_GAP + DOCKED_MINI_MAP_SIZE + DOCKED_GAP;
-/** The same in the strip, which is barely wider than the label. */
+/** The same in a view that is barely wider than the label. */
 const DOCKED_STRIP_SCALE_LEFT = 8;
 
 // The race page: no side panel, and the small view and the round mini-map in
@@ -38,6 +37,13 @@ const RACE_INSET_WIDTH = 320;
 const RACE_INSET_HEIGHT = 200;
 export const RACE_MINI_MAP_SIZE = 250;
 const RACE_MINI_MAP_GAP = 20;
+
+// The phone: one large view over the bottom block, the small one under the row
+// of the world and car buttons (`styles/pages/_mobile.css`).
+const PHONE_GAP = 10;
+const PHONE_SMALL_TOP = 62;
+const PHONE_SMALL_VIEW: Size = { width: 140, height: 88 };
+const PHONE_STRIP: Size = { width: 92, height: 210 };
 
 export interface LayoutCanvases {
   gameCanvas: HTMLCanvasElement;
@@ -79,6 +85,11 @@ export interface LayoutInput extends LayoutPanelState {
   viewportHeight: number;
   /** Columns only: the measured side-panel width; 0 = not measurable. */
   controlPanelWidth: number;
+  /**
+   * The height of what a phone has at the bottom of the page (<phone-nav>);
+   * absent on a page without it. Only a window as narrow as a phone uses it.
+   */
+  phoneBottom?: number;
   /** Docked only: the room the panel's Brain tab has for the network. */
   networkSlot: Size | null;
 }
@@ -95,8 +106,8 @@ export interface Rect extends Size {
 
 /** One rectangle per canvas; `null` = not shown. */
 export interface SimulatorLayout {
-  /** The arrangement in effect: a phone always gets columns. */
-  arrangement: LayoutArrangement;
+  /** The arrangement in effect. */
+  arrangement: LayoutArrangement | 'phone';
   map: Rect | null;
   camera: Rect | null;
   /** Docked: at 0,0 of its tab, not of the page. */
@@ -114,13 +125,76 @@ function rect(x: number, y: number, width: number, height: number): Rect {
 
 export function computeSimulatorLayout(input: LayoutInput): SimulatorLayout {
   if (input.arrangement === 'columns') return computeColumns(input);
+  if (isPhoneWidth(input) && input.phoneBottom !== undefined) {
+    return computePhone(input, input.phoneBottom);
+  }
   if (input.arrangement === 'race') return computeRace(input);
-  // Phones keep the columns until they get a layout of their own; the network
-  // and the mini-map have no room there.
-  if (input.viewportWidth <= LAYOUT_MOBILE_MAX_WIDTH && !input.controlsHidden) {
+  // Without <phone-nav> a narrow page falls back to columns; the network and
+  // the mini-map have no room there.
+  if (isPhoneWidth(input) && !input.controlsHidden) {
     return computeColumns({ ...input, showNetwork: false, showMiniMap: false });
   }
   return computeDocked(input);
+}
+
+const isPhoneWidth = (input: LayoutInput): boolean =>
+  input.viewportWidth <= PHONE_MAX_WIDTH;
+
+function computePhone(input: LayoutInput, bottom: number): SimulatorLayout {
+  const { viewportWidth: width, networkSlot, layoutMode } = input;
+  // Never 0: a `Viewport` cannot compute with an empty canvas.
+  const height = Math.max(1, Math.floor(input.viewportHeight - bottom));
+  const large = rect(0, 0, width, height);
+  const isRace = input.arrangement === 'race';
+  const isStrip = input.mapStrip && layoutMode === 'camera-big';
+  const size = isStrip ? PHONE_STRIP : PHONE_SMALL_VIEW;
+  // Hidden controls leave one view, as on a computer.
+  const small =
+    input.controlsHidden && !isStrip
+      ? null
+      : rect(
+          width - PHONE_GAP - size.width,
+          PHONE_SMALL_TOP,
+          size.width,
+          // A phone on its side is lower than the strip.
+          Math.max(1, Math.min(size.height, height - PHONE_SMALL_TOP)),
+        );
+
+  let map: Rect | null = large;
+  let camera: Rect | null = null;
+  let smallView: SimulatorLayout['smallView'] = 'none';
+  if (input.showCamera) {
+    const mapIsLarge = layoutMode === 'topview-big';
+    map = mapIsLarge ? large : small;
+    camera = mapIsLarge ? small : large;
+    if (small) smallView = isStrip ? 'strip' : 'inset';
+  }
+
+  const miniMapSize = isRace ? RACE_MINI_MAP_SIZE : DOCKED_MINI_MAP_SIZE;
+  return {
+    arrangement: 'phone',
+    map,
+    camera,
+    network:
+      input.showNetwork && networkSlot
+        ? rect(0, 0, networkSlot.width, networkSlot.height)
+        : null,
+    miniMap: input.showMiniMap
+      ? rect(
+          isRace ? width - PHONE_GAP - miniMapSize : PHONE_GAP,
+          height - PHONE_GAP - miniMapSize,
+          miniMapSize,
+          miniMapSize,
+        )
+      : null,
+    smallView,
+    scaleLeft:
+      map !== large
+        ? DOCKED_STRIP_SCALE_LEFT
+        : input.showMiniMap && !isRace && map === large
+          ? 2 * PHONE_GAP + DOCKED_MINI_MAP_SIZE
+          : undefined,
+  };
 }
 
 const panelIsShown = (state: LayoutPanelState): boolean =>
@@ -183,9 +257,9 @@ function computeDocked(input: LayoutInput): SimulatorLayout {
 
 function computeRace(input: LayoutInput): SimulatorLayout {
   const { viewportWidth: width, viewportHeight: height } = input;
-  // A phone keeps the two halves until it gets a layout of its own. It has no
-  // View menu there, so what the menu would switch off is shown.
-  const isPhone = width <= LAYOUT_MOBILE_MAX_WIDTH;
+  // Without <phone-nav> a narrow page shows two halves. It has no View menu
+  // there, so what the menu would switch off is shown.
+  const isPhone = isPhoneWidth(input);
   const large = rect(0, 0, width, height);
   const inset = rect(
     width - DOCKED_GAP - RACE_INSET_WIDTH,
@@ -229,7 +303,7 @@ function computeRace(input: LayoutInput): SimulatorLayout {
 function computeColumns(input: LayoutInput): SimulatorLayout {
   const { viewportWidth, viewportHeight: height } = input;
   const { showCamera, showNetwork, showMiniMap } = input;
-  const isMobile = viewportWidth <= LAYOUT_MOBILE_MAX_WIDTH;
+  const isMobile = isPhoneWidth(input);
 
   let usedWidth =
     input.controlPanelWidth > 0
@@ -303,6 +377,7 @@ export function resizeSimulatorLayout(
   const controlPanelEl =
     document.getElementById('trainingManagerPanel') ??
     document.getElementById('trafficStatsPanel');
+  const phoneNav = document.querySelector('phone-nav');
   const input: LayoutInput = {
     ...panelState,
     viewportWidth,
@@ -311,6 +386,10 @@ export function resizeSimulatorLayout(
     controlPanelWidth: panelState.controlsHidden
       ? 0
       : (controlPanelEl?.getBoundingClientRect().width ?? 0),
+    phoneBottom:
+      phoneNav && viewportWidth <= PHONE_MAX_WIDTH
+        ? phoneNav.getBoundingClientRect().height
+        : undefined,
     networkSlot:
       panelState.arrangement === 'docked' && panelState.showNetwork
         ? contentSize(canvases.networkCanvas.parentElement)
@@ -332,7 +411,7 @@ export function resizeSimulatorLayout(
 
   // The race page has no element around its canvases but the body.
   const pageEl =
-    layoutEl ?? (layout.arrangement === 'race' ? document.body : null);
+    layoutEl ?? (input.arrangement === 'race' ? document.body : null);
   if (pageEl) {
     // What the stylesheet needs to know of the result.
     const docked = layout.arrangement === 'docked';

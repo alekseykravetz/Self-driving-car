@@ -68,6 +68,12 @@ export class LayoutToolbarElement extends HTMLElement {
     this.querySelector('#showVisualizer')?.classList.toggle('active', on);
   }
 
+  /** Show or hide the mini-map. Does not call the toggle listener. */
+  setMiniMapShown(on: boolean): void {
+    this.#_showMiniMap = on;
+    this.querySelector('#showMiniMap')?.classList.toggle('active', on);
+  }
+
   /** Choose the large view, as the two buttons of the menu do. */
   setLayoutMode(mode: LayoutMode): void {
     this.setDefaultLayoutMode(mode);
@@ -116,14 +122,10 @@ export class LayoutToolbarElement extends HTMLElement {
   }
 
   /**
-   * Mobile defaults: uncheck the 3D view, network visualizer and mini-map so
-   * only the top-down view is rendered on small screens.
+   * Phone defaults: no network and no mini-map, which have no room beside the
+   * large view and the small one.
    */
   applyMobileDefaults(): void {
-    const cameraView = this.querySelector(
-      '#showCameraView',
-    ) as HTMLButtonElement | null;
-    if (cameraView) cameraView.classList.remove('active');
     const visualizer = this.querySelector(
       '#showVisualizer',
     ) as HTMLButtonElement | null;

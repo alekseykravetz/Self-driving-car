@@ -1,6 +1,7 @@
 import { carConfigFieldsHtml } from '../molecules/carConfigForm.js';
 import { numInputRowHtml } from '../molecules/numInputRow.js';
 import {
+  SHEET_CLOSE_HTML,
   carPendingHtml,
   panelTabHtml,
   statCellHtml,
@@ -34,6 +35,7 @@ export const TRAINING_PANEL_TEMPLATE = `
   ${panelTabHtml('brain', 'brain', 'Brain')}
   ${panelTabHtml('car', 'car', 'Car', 'car-config')}
 </div>
+${SHEET_CLOSE_HTML}
 
 <!-- ── Train: parameters and pool ──────────────────── -->
 <section class="panel-tab-body" data-tab-panel="train">

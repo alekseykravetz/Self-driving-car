@@ -29,3 +29,8 @@ export function readTsSources(roots) {
   for (const root of roots) walk(root.replace(/\/+$/, ''), out);
   return out;
 }
+
+/** One other file as text, e.g. a stylesheet (repo-relative path). */
+export function readSource(file) {
+  return readFileSync(join(ROOT, file), 'utf8');
+}

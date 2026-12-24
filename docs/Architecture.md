@@ -394,6 +394,7 @@ into three layers under `ts/ui/`:
 | `html.ts`         | Escaping `html` tagged template, `setHtml`, `trustedHtml` — the only way data reaches `innerHTML`   |
 | `slots.ts`        | `takeChildren`, `fillSlots` — put an element's page-HTML children into its own markup               |
 | `dom.ts`          | Checked page lookups: `requireElement(tag, Class)`, `optionalElement`, `requireById(id, Class)`     |
+| `breakpoint.ts`   | `PHONE_MAX_WIDTH` (899), `isPhoneLayout()`, `onPhoneLayoutChange(cb)` — the one phone breakpoint    |
 | `bootPage.ts`     | `bootPage(start)` — runs a page entry's start-up and shows a banner if it throws                    |
 | `pageError.ts`    | `showPageError(title, error)` — the visible page-level failure banner                               |
 
@@ -427,6 +428,7 @@ into three layers under `ts/ui/`:
 | `shortcutsToolbarTemplate.ts`     | —                          | HTML template for the shortcuts toolbar                                                                                               |
 | `editorToolbar.ts`                | `<editor-toolbar>`         | Editor-mode buttons (Graph, Marking, Stop, Start, Light, etc.)                                                                        |
 | `toolOptions.ts`                  | `<tool-options>`           | The options of the editor's active tool, each with its key                                                                            |
+| `phoneNav.ts`                     | `<phone-nav>`              | The bottom navigation of a phone; its height is what the map leaves free                                                              |
 | `editorToolbarTemplate.ts`        | —                          | HTML template for the editor toolbar                                                                                                  |
 
 **Organism-level panels:**
@@ -446,6 +448,7 @@ into three layers under `ts/ui/`:
 | `storePanel.ts`                       | `<store-panel>`                 | Landing-page read-only viewer/manager                                                                          |
 | `storePanelTemplate.ts`               | —                               | HTML template for the store panel                                                                              |
 | `worldSetup.ts`                       | `<world-setup>`                 | Frame of a page's controls: pickers, tool rail and menus, playback bar; places the other toolbars in its slots |
+| `phoneSheets.ts`                      | —                               | `PhoneSheets` — opens the side panel, the tool rail and its menus as bottom sheets from `<phone-nav>`          |
 | `worldSetupTemplate.ts`               | —                               | HTML template: top row, rail, menus, playback bar                                                              |
 | `assetSelectors.ts`                   | —                               | `ToolbarAssetSelectors` — world/car picker popovers and file I/O binding (reads the store)                     |
 | `poolTable.ts`                        | —                               | `PoolTable` — the best-pool table and status dots of the training panel (given rows + pool)                    |
@@ -865,14 +868,14 @@ ts/
   │                         pointerGestures.ts, simulatorShortcuts.ts, viewShortcuts.ts
   ui/
     atoms/                ← smallest building blocks: appIcon.ts, iconRegistry.ts, tooltip.ts, html.ts,
-    │                         dom.ts (checked page lookups), slots.ts, bootPage.ts, pageError.ts
+    │                         dom.ts (checked page lookups), breakpoint.ts, slots.ts, bootPage.ts, pageError.ts
     molecules/            ← compound components: collapsibleToolbar (collapse helper), toolRail, panelTabs, sidePanelParts, resizableCard, menuRow, shortcutsToolbar,
-    │                         worldLayersToolbar, editorToolbar, toolOptions, layoutToolbar, animationLoopToolbar,
+    │                         worldLayersToolbar, editorToolbar, toolOptions, phoneNav, layoutToolbar, animationLoopToolbar,
     │                         modeControls, numInputRow, carConfigForm, carConfigPanel,
     │                         generationProgress, previewSimulator
     organisms/            ← full feature panels: trainingPanel (+ poolTable), trainingInitModal,
                              humanTrainingPanel, humanTrainingConfigModal, trafficPanel, storePanel,
-                             worldEditorPanel, worldSetup (+ assetSelectors)
+                             worldEditorPanel, worldSetup (+ assetSelectors), phoneSheets
 ```
 
 - **Templates live beside their element.** Every `*Template.ts` sits in the same `ts/ui/molecules/` or `ts/ui/organisms/` folder as the custom element that consumes it (e.g. `ts/ui/organisms/trafficPanelTemplate.ts`). Do not create `templates/` folders under domain directories (`ts/traffic/`, `ts/simulator/…`).

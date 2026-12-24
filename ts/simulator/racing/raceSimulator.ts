@@ -74,7 +74,18 @@ export class RaceSimulator extends SimulatorShell {
         ),
       onViewportModeChange: (mode) => this.viewport?.setMode(mode),
     });
-    this.racePanel.createPanel(() => this.#initializeRace(this.#world));
+    const restart = (): void => this.#initializeRace(this.#world);
+    this.racePanel.createPanel(restart);
+    this.usePhoneNav([
+      { id: 'follow', icon: 'trophy', label: 'Follow', menu: 'follow' },
+      {
+        id: 'restart',
+        icon: 'restart',
+        label: 'Restart',
+        primary: true,
+        run: restart,
+      },
+    ]);
 
     const storeWorld =
       StoreManager.getActiveWorld() ?? StoreManager.getEditorWorld();
@@ -361,7 +372,7 @@ export class RaceSimulator extends SimulatorShell {
       screenBounds: visible,
       renderRadius: this.viewport.getRenderRadius(),
     });
-    this.viewport.drawScaleIndicator(this.gameCtx);
+    this.drawScale();
     this.drawHeatmap(visible);
     this.miniMap.draw({
       viewPoint,

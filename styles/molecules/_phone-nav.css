@@ -1,0 +1,57 @@
+/* ── <phone-nav>: the bottom navigation of a phone ───────────────────
+   Only the buttons. Where it is shown and how high it is: the app pages'
+   part of pages/_mobile.css. */
+
+.phone-nav {
+  display: flex;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  height: var(--size-phone-nav);
+  padding: var(--space-1);
+}
+
+.phone-nav-btn {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--size-control);
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xl);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  text-shadow: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The hover style of a button stays after a tap: none here. */
+.phone-nav-btn:hover {
+  box-shadow: none;
+}
+
+.phone-nav-btn > app-icon {
+  font-size: var(--size-icon-lg);
+}
+
+.phone-nav-btn[aria-pressed='true'] {
+  background: var(--color-bg-active);
+}
+
+.phone-nav-btn--primary {
+  outline: 1px solid var(--color-accent-green-border);
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
+}
+
+.phone-nav-btn:focus-visible {
+  outline: 2px solid var(--color-accent-green);
+  outline-offset: -2px;
+}

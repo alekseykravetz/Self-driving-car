@@ -127,6 +127,7 @@ const railButton = ({ menu, icon, label }: (typeof MENUS)[number]): string => `
 const toolMenu = ({ menu, label, body }: (typeof MENUS)[number]): string => `
     <section class="tool-menu" id="toolMenu-${menu}" data-menu="${menu}" aria-label="${label}" hidden>
       <header class="tool-menu-header">
+        <button type="button" class="tool-menu-back">&larr; All tools</button>
         <h2 class="tool-menu-title">${label}</h2>
         <button type="button" class="tool-menu-close" aria-label="Close ${label}">
           <app-icon name="close"></app-icon>
@@ -180,7 +181,13 @@ export const WORLD_SETUP_TEMPLATE = `
       </div>
     </div>
 
-    <nav class="tool-rail" aria-label="Tools">${MENUS.map(railButton).join('')}
+    <nav class="tool-rail" aria-label="Tools">
+      <div class="tool-rail-header">
+        <h2 class="tool-menu-title">Tools</h2>
+        <button type="button" class="tool-menu-close" aria-label="Close the tools">
+          <app-icon name="close"></app-icon>
+        </button>
+      </div>${MENUS.map(railButton).join('')}
     </nav>
 ${MENUS.map(toolMenu).join('')}
 
@@ -200,6 +207,6 @@ ${MENUS.map(toolMenu).join('')}
         <app-icon></app-icon>
         <span></span>
       </button>
-      <button type="button" id="hideControlsBtn" class="bar-btn" aria-pressed="false" hidden>Hide controls</button>
+      <button type="button" id="hideControlsBtn" class="bar-btn" aria-pressed="false" hidden><span class="bar-btn-verb">Hide</span><span class="bar-btn-more"> controls</span></button>
     </div>
 `;

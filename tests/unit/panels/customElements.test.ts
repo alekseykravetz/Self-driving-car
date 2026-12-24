@@ -12,6 +12,7 @@ import { AnimationLoopToolbarElement } from '../../../ts/ui/molecules/animationL
 import { EditorToolbarElement } from '../../../ts/ui/molecules/editorToolbar.js';
 import { GenerationProgressElement } from '../../../ts/ui/molecules/generationProgress.js';
 import { LayoutToolbarElement } from '../../../ts/ui/molecules/layoutToolbar.js';
+import { PhoneNavElement } from '../../../ts/ui/molecules/phoneNav.js';
 import { PreviewSimulatorElement } from '../../../ts/ui/molecules/previewSimulator.js';
 import { ShortcutsToolbarElement } from '../../../ts/ui/molecules/shortcutsToolbar.js';
 import { ToolOptionsElement } from '../../../ts/ui/molecules/toolOptions.js';
@@ -57,6 +58,7 @@ const ELEMENTS: [string, new () => HTMLElement, string | null][] = [
   ['editor-toolbar', EditorToolbarElement, 'editorToolbar'],
   ['generation-progress', GenerationProgressElement, null],
   ['layout-toolbar', LayoutToolbarElement, 'layoutToolbar'],
+  ['phone-nav', PhoneNavElement, null],
   ['preview-simulator', PreviewSimulatorElement, null],
   ['shortcuts-toolbar', ShortcutsToolbarElement, 'shortcutsToolbar'],
   ['tool-options', ToolOptionsElement, null],

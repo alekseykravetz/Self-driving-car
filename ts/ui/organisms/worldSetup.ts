@@ -141,7 +141,8 @@ export class WorldSetupElement extends HTMLElement {
     }
     const button = this.querySelector<HTMLElement>('#hideControlsBtn');
     if (button) {
-      button.textContent = hidden ? 'Show controls' : 'Hide controls';
+      const verb = button.querySelector('.bar-btn-verb');
+      if (verb) verb.textContent = hidden ? 'Show' : 'Hide';
       button.setAttribute('aria-pressed', String(hidden));
     }
     this.#syncQuickAction();
@@ -267,6 +268,31 @@ export class WorldSetupElement extends HTMLElement {
   setQuickActionListener(listener: () => void): void {
     this.#onQuickAction = listener;
     this.#syncQuickAction();
+  }
+
+  /** The open tool menu's name, or null. */
+  get openMenu(): string | null {
+    return this.#toolRail.openMenu;
+  }
+
+  /** Phones: the list of the tool menus is open as a sheet. */
+  get toolsOpen(): boolean {
+    return this.#toolRail.toolsOpen;
+  }
+
+  /** Phones: open the list of the tool menus, or one menu. */
+  openTools(menu?: string): void {
+    if (menu) this.#toolRail.open(menu);
+    else this.#toolRail.openTools();
+  }
+
+  closeTools(): void {
+    this.#toolRail.close();
+  }
+
+  /** Hear of every menu or list of menus that opens or closes. */
+  setToolsChangeListener(listener: () => void): void {
+    this.#toolRail.setChangeListener(listener);
   }
 
   showWorldEditorActions(): void {

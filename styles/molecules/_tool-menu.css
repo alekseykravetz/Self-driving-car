@@ -31,6 +31,11 @@
   font-weight: var(--weight-bold);
 }
 
+/* Back to the list of the menus, where that is a sheet (a phone). */
+.tool-menu-back {
+  display: none;
+}
+
 .tool-menu-close {
   display: flex;
   align-items: center;

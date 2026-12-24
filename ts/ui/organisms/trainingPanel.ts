@@ -312,6 +312,10 @@ export class TrainingPanelElement extends HTMLElement {
     return this.#tabs.selected;
   }
 
+  selectTab(tab: string): void {
+    this.#tabs.select(tab);
+  }
+
   /**
    * Turn the panel into a card over the map that shows the pool alone, or back.
    * It is the same table, so the rows, the picked ones and the open tab stay;

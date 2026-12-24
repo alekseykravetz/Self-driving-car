@@ -229,6 +229,10 @@ export class HumanTrainingPanelElement extends HTMLElement {
     this.#onAutopilot = cb;
   }
   /** The user opened another tab: `learn`, `brain` or `car`. */
+  selectTab(tab: string): void {
+    this.#tabs.select(tab);
+  }
+
   setTabChangeListener(cb: (tab: string) => void): void {
     this.#onTabChange = cb;
   }

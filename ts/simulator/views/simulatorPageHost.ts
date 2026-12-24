@@ -3,6 +3,7 @@ import { LayoutToolbarElement } from '../../ui/molecules/layoutToolbar.js';
 import { AnimationLoopToolbarElement } from '../../ui/molecules/animationLoopToolbar.js';
 import { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
 import { GenerationProgressElement } from '../../ui/molecules/generationProgress.js';
+import { PhoneNavElement } from '../../ui/molecules/phoneNav.js';
 import { StoreManager } from '../../store/storeManager.js';
 import { prebuildWorld } from '../../world/loader/loadWorld.js';
 import {
@@ -43,6 +44,8 @@ export class SimulatorPageHost {
   readonly worldLayersToolbar: WorldLayersToolbarElement | null;
   /** The "Loading world…" overlay; absent on a page that does not declare it. */
   readonly generationProgress: GenerationProgressElement | null;
+  /** Absent on a page without a phone layout (the race with phone tilt). */
+  readonly phoneNav: PhoneNavElement | null;
 
   constructor() {
     this.gameCanvas = requireById('gameCanvas', HTMLCanvasElement);
@@ -59,6 +62,7 @@ export class SimulatorPageHost {
       'world-layers-toolbar',
       WorldLayersToolbarElement,
     );
+    this.phoneNav = optionalElement('phone-nav', PhoneNavElement);
     this.generationProgress = optionalElement(
       'generation-progress',
       GenerationProgressElement,

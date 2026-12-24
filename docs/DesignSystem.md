@@ -373,6 +373,7 @@ Compound groups — composed from atoms to form reusable UI patterns.
 | `_tool-rail.css`           | The tool rail: labelled icon buttons that open menus                                                                                               |
 | `_tool-menu.css`           | A tool menu and its rows (`.menu-row`)                                                                                                             |
 | `_tool-options.css`        | `<tool-options>` — the options of the editor's active tool, with their keys                                                                        |
+| `_phone-nav.css`           | `<phone-nav>` — the buttons at the bottom of a phone                                                                                               |
 | `_swap-views-btn.css`      | `#swapViewsBtn` — the button on a small view that makes it the large one                                                                           |
 | `_generation-progress.css` | `<generation-progress>` — full-screen progress overlay for OSM import / Regenerate items                                                           |
 
@@ -394,6 +395,20 @@ Compound groups — composed from atoms to form reusable UI patterns.
 `#simulatorToolbar` covers the map area with `pointer-events: none`; only the
 pieces take clicks. They have a nearly opaque background instead of a backdrop
 blur, which the browser would repaint with every frame of the canvas.
+
+### On a phone
+
+Up to 899 px the pieces move to the bottom (`_mobile.css`, the block of the app
+pages): `<phone-nav>` is an opaque block with the statistics and the playback bar
+laid over it, and the rail, its menus and the side panel are sheets on top of it,
+at most 72% of the map high. The rail is a grid of tiles there. Its menus have
+"All tools" to go back, and a side panel shows its open tab as the title.
+
+- `--size-touch-target` and `--size-control-md` are 44 px there, so use them for
+  the height of anything that is tapped.
+- The landing page has its own breakpoint, 768 px, in its own block.
+- In that block `--phone-buttons`, `--phone-bar`, `--phone-stats` and their sum
+  `--phone-bottom` are the heights of the rows; `--phone-sheet` limits a sheet.
 
 ### Side panel
 
@@ -462,9 +477,9 @@ Page-level layout shells — define the grid/flex arrangement for each page type
 
 Page-specific overrides and responsive rules.
 
-| File          | Scope                                     |
-| ------------- | ----------------------------------------- |
-| `_mobile.css` | Mobile-responsive overrides for all pages |
+| File          | Scope                                                                      |
+| ------------- | -------------------------------------------------------------------------- |
+| `_mobile.css` | The landing page up to 768 px, and the phone layout of the app pages (899) |
 
 ---
 
@@ -565,7 +580,7 @@ styles/
   molecules/              ← compound groups: _stat-row.css, _toggle-row.css, _num-input-row.css, _btn-group.css,
   │                          _param-grid.css, _controls-group.css, _asset-picker.css, _collapsible.css,
   │                          _collapsible-toolbar.css, _view-toggles.css, _shortcuts-keys.css,
-  │                          _tool-rail.css, _tool-menu.css, _tool-options.css, _swap-views-btn.css,
+  │                          _tool-rail.css, _tool-menu.css, _tool-options.css, _phone-nav.css, _swap-views-btn.css,
   │                          _generation-progress.css, _preview-simulator.css
   organisms/              ← full feature panels: _toolbar-panel.css, _modals.css, _training-panel.css,
   │                          _traffic-panel.css, _store-panel.css, _human-training.css, _world-layers.css,

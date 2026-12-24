@@ -1,3 +1,4 @@
+import { isPhoneLayout } from '../atoms/breakpoint.js';
 import type { BorderMode, TrackingMode } from '../../simulation/types.js';
 
 export type ToolbarViewportMode = 'mouse' | 'touchpad';
@@ -102,8 +103,8 @@ export class ToolbarModeControls {
     this.#initViewportModeButtons();
 
     // On phone-sized screens default to touchpad wheel behavior (two-finger
-    // scroll pans). Kept in sync with the 768px CSS breakpoint.
-    if (window.matchMedia?.('(max-width: 768px)').matches) {
+    // scroll pans).
+    if (isPhoneLayout()) {
       this.setViewportMode('touchpad');
     }
   }

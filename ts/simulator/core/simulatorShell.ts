@@ -1,3 +1,10 @@
+import {
+  isPhoneLayout,
+  onPhoneLayoutChange,
+} from '../../ui/atoms/breakpoint.js';
+import type { PhoneNavElement } from '../../ui/molecules/phoneNav.js';
+import { PhoneSheets } from '../../ui/organisms/phoneSheets.js';
+import type { PhoneNavEntry } from '../../ui/organisms/phoneSheets.js';
 import type { WorldLayerVisibility } from '../../world/types.js';
 import { DEFAULT_LAYER_VISIBILITY } from '../../world/types.js';
 import { NetworkVisualizer } from '../../neural-network/visualizer.js';
@@ -60,6 +67,7 @@ import type { VisibleWorldRect } from '../../math/primitives/rect.js';
 /** What the shell needs from the side panel of a docked page. */
 export interface DockedPanel {
   readonly selectedTab: string;
+  selectTab(tab: string): void;
   setTabChangeListener(listener: (tab: string) => void): void;
 }
 
@@ -94,6 +102,10 @@ export abstract class SimulatorShell {
   protected arrangement: LayoutArrangement = 'columns';
   /** Docked pages: with 3D large, show the map as a strip (simple road). */
   mapStrip: boolean = false;
+  #phoneNav: PhoneNavElement | null = null;
+  #phoneSheets: PhoneSheets | null = null;
+  /** The side panel of a docked page. */
+  #dockedPanel: DockedPanel | null = null;
   /** Where the canvases are; `null` before the first `resizeLayout()`. */
   #canvasLayout: SimulatorLayout | null = null;
 
@@ -186,13 +198,17 @@ export abstract class SimulatorShell {
 
     this.#wireNetworkInteractivity();
 
-    // On phone-sized screens, hide the network visualizer and mini-map by
-    // default. The matching CSS hides the related panel sections; this unchecks
-    // the toggles the layout reads each frame. Kept in sync with the 768px CSS
-    // breakpoint.
-    if (window.matchMedia('(max-width: 768px)').matches) {
-      this.layoutToolbar.applyMobileDefaults();
-    }
+    this.#phoneNav = host.phoneNav ?? null;
+    if (isPhoneLayout()) this.layoutToolbar.applyMobileDefaults();
+    // The mini-map is on in a wide window and off on a phone, until the user
+    // says otherwise: each layout keeps its own switch across a rotation.
+    let otherMiniMap = isPhoneLayout();
+    onPhoneLayoutChange(() => {
+      const shown = this.layoutToolbar.showMiniMap;
+      this.layoutToolbar.setMiniMapShown(otherMiniMap);
+      otherMiniMap = shown;
+      this.#syncNetworkShown();
+    });
   }
 
   /** Top-down viewport of the current world; `null` before the first load. */
@@ -337,11 +353,45 @@ export abstract class SimulatorShell {
   protected useDockedPanel(panel: DockedPanel): void {
     const { layoutToolbar } = this;
     layoutToolbar.useDockedLayout();
-    const showNetwork = (tab: string): void =>
-      layoutToolbar.setVisualizerShown(tab === 'brain');
-    panel.setTabChangeListener(showNetwork);
-    showNetwork(panel.selectedTab);
+    this.#dockedPanel = panel;
+    panel.setTabChangeListener(() => this.#syncNetworkShown());
+    this.#syncNetworkShown();
     this.connectSwapButton();
+  }
+
+  /** The network is drawn while the Brain tab can be seen. */
+  #syncNetworkShown(): void {
+    const panel = this.#dockedPanel;
+    if (!panel) return;
+    const panelClosed =
+      isPhoneLayout() && !!this.#phoneSheets && !this.#phoneSheets.panelOpen;
+    this.layoutToolbar.setVisualizerShown(
+      panel.selectedTab === 'brain' && !panelClosed,
+    );
+  }
+
+  /**
+   * Give the phone layout its bottom navigation. `panel` is the side panel the
+   * entries with a `tab` open.
+   */
+  protected usePhoneNav(
+    entries: readonly PhoneNavEntry[],
+    panel: (DockedPanel & HTMLElement) | null = null,
+  ): void {
+    if (!this.#phoneNav) return;
+    const element = panel?.matches('.side-panel')
+      ? panel
+      : panel?.querySelector<HTMLElement>('.side-panel');
+    this.#phoneSheets = new PhoneSheets(
+      this.#phoneNav,
+      this.toolbarPanel,
+      entries,
+      panel && element
+        ? { element, selectTab: (tab) => panel.selectTab(tab) }
+        : null,
+    );
+    this.#phoneSheets.setPanelChangeListener(() => this.#syncNetworkShown());
+    this.#syncNetworkShown();
   }
 
   /** `#swapViewsBtn` on the small view makes it the large one. */
