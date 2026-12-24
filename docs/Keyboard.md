@@ -326,6 +326,10 @@ Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each
 
 Modal dialogs (`TrainingInitModalElement`, `HumanTrainingConfigModalElement`) use `pushBindings`/`popBindings` for the Escape key: pushed when the modal opens, popped when it closes via `#start()` or `#cancel()`. The modal receives a `KeyboardManager` reference via a `setKeyboardManager()` setter.
 
+### On a phone
+
+Up to 899 px wide (`ts/ui/atoms/breakpoint.ts`) the Keys menu is hidden by `styles/pages/_mobile.css`. The bindings stay registered, so a keyboard connected to a tablet works, and every action also has a button in a sheet.
+
 ### Held/latched toggle extracted
 
 `LatchedToggle` (`ts/input/latchedToggle.ts`) replaces 4 copies of the held/latched state machine. Toggle bindings in `KeyboardManager` create a `LatchedToggle` internally; the binding's `toggle.onActivate`/`onDeactivate` fire when the effective state changes. Click-to-latch on the toolbar is wired automatically. `latchOnly` bindings call `toggleLatch()` on keydown only (no physical hold).

@@ -13,17 +13,6 @@
     display: block;
   }
 
-  #rightPanel {
-    display: flex;
-    flex-direction: column;
-    flex-shrink: 0;
-    order: 10;
-  }
-
-  #rightPanel.hidden {
-    display: none;
-  }
-
   /* The controls lie over the views, not over the side columns (network and
      panel). A narrow window has no room to spare beside the panel. */
   #simulatorLayout ~ #simulatorToolbar {

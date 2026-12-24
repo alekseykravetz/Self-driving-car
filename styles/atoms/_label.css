@@ -16,15 +16,3 @@
   color: var(--color-text-dim);
   margin-left: var(--space-2);
 }
-
-/* ── World editor ──────────────────────────────────────────────── */
-
-.group-title {
-  color: var(--color-text-secondary);
-  font-family: var(--font-ui);
-  font-size: var(--text-base);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide);
-  margin-right: var(--space-1);
-  white-space: nowrap;
-}
