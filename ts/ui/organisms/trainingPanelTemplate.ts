@@ -1,28 +1,10 @@
-import type { IconName } from '../atoms/iconRegistry.js';
 import { carConfigFieldsHtml } from '../molecules/carConfigForm.js';
 import { numInputRowHtml } from '../molecules/numInputRow.js';
-
-const statCell = (
-  icon: IconName,
-  label: string,
-  id: string,
-  value: string,
-  className = '',
-): string => `
-    <div class="stat-cell ${className}">
-      <app-icon name="${icon}"></app-icon>
-      <span class="stat-cell-label">${label}</span>
-      <span class="stat-cell-value" id="${id}">${value}</span>
-    </div>`;
-
-/** `dot`: the tab repeats this status dot of its page (see `PoolTable`). */
-const tab = (id: string, icon: IconName, label: string, dot = ''): string => `
-  <button type="button" class="panel-tab" data-tab="${id}" aria-label="${label}">
-    <app-icon name="${icon}"></app-icon>
-    <span class="panel-tab-name">${label}</span>
-    ${dot && `<span class="status-dot" data-dot-copy="${dot}"></span>`}
-    ${id === 'car' ? '<app-icon class="panel-tab-mark" name="edit"></app-icon>' : ''}
-  </button>`;
+import {
+  carPendingHtml,
+  panelTabHtml,
+  statCellHtml,
+} from '../molecules/sidePanelParts.js';
 
 const IDLE_TITLE =
   'Cars farther than this distance from the best car are frozen (idle) to save performance';
@@ -30,17 +12,17 @@ const IDLE_TITLE =
 export const TRAINING_PANEL_TEMPLATE = `
 <!-- ── Statistics ──────────────────────────────────── -->
 <div id="statsPanel" class="stat-grid">
-  ${statCell('dna', 'Generation', 'stat-gen', '0')}
-  ${statCell('alive', 'Alive', 'stat-alive', '0', 'stat-cell--alive')}
-  ${statCell('skull', 'Dead', 'stat-dead', '0')}
+  ${statCellHtml('dna', 'Generation', 'stat-gen', '0')}
+  ${statCellHtml('alive', 'Alive', 'stat-alive', '0', { className: 'stat-cell--alive' })}
+  ${statCellHtml('skull', 'Dead', 'stat-dead', '0')}
   <button type="button" class="stat-cell stat-cell--toggle" id="stat-frozen-row" title="Freeze the cars far behind the best one: click to switch on or off">
     <app-icon name="frozen"></app-icon>
     <span class="stat-cell-label">Idle</span>
     <span class="stat-cell-value stat-cell-off">Off</span>
     <span class="stat-cell-value" id="stat-frozen">0</span>
   </button>
-  ${statCell('road', 'Best', 'stat-dist', '0')}
-  ${statCell('dash', 'Speed', 'stat-speed', '0 km/h')}
+  ${statCellHtml('road', 'Best', 'stat-dist', '0')}
+  ${statCellHtml('dash', 'Speed', 'stat-speed', '0 km/h')}
 </div>
 <!-- Set in the Settings menu; this field holds the value. -->
 <div class="idle-range-wrap" id="idleRangeWrap" title="${IDLE_TITLE}">
@@ -48,9 +30,9 @@ export const TRAINING_PANEL_TEMPLATE = `
 </div>
 
 <div class="panel-tabs">
-  ${tab('train', 'graduation', 'Train', 'pool')}
-  ${tab('brain', 'brain', 'Brain')}
-  ${tab('car', 'car', 'Car', 'car-config')}
+  ${panelTabHtml('train', 'graduation', 'Train', 'pool')}
+  ${panelTabHtml('brain', 'brain', 'Brain')}
+  ${panelTabHtml('car', 'car', 'Car', 'car-config')}
 </div>
 
 <!-- ── Train: parameters and pool ──────────────────── -->
@@ -90,19 +72,7 @@ export const TRAINING_PANEL_TEMPLATE = `
 
 <!-- ── Car: the car form, always open here ─────────── -->
 <section class="panel-tab-body panel-tab-body--car" data-tab-panel="car">
-  <!-- Always there, so that a first edit does not move the form under the
-       pointer; its buttons work only while an edit waits. -->
-  <div class="car-pending">
-    <span class="car-pending-text" id="carPendingText" role="status"></span>
-    <div class="car-pending-actions">
-      <button type="button" id="applyCarConfigBtn" class="btn-sm btn-success-outline" title="Start again from generation 0 with this car">
-        <app-icon name="restart"></app-icon> Restart with this car
-      </button>
-      <button type="button" id="undoCarConfigBtn" class="btn-sm" title="Go back to the car that is running">
-        Undo
-      </button>
-    </div>
-  </div>
+  ${carPendingHtml('Restart with this car', 'Start again from generation 0 with this car')}
   <div class="car-config-section" id="carConfigSection">
     <div class="panel-heading" id="carConfigToggle">
       <span class="panel-heading-name">Car setup</span>

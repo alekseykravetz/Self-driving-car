@@ -869,6 +869,66 @@ test.describe('Traffic', () => {
     await press(page, 'keyG');
     await expect.poll(allGreen).toBe(false);
   });
+
+  test('the switches in the panel and the keys R and G agree', async ({
+    page,
+  }) => {
+    const reverse = page.locator('#trafficReverseSwitch');
+    const green = page.locator('#trafficGreenSwitch');
+    await pickCar(page, CAR);
+    await press(page, 'loopPauseBtn');
+    await clickMap(page);
+    const ahead = (await selectedCar(page))!;
+
+    await page.keyboard.down('r');
+    await expect(reverse).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.up('r');
+    await expect(reverse).toHaveAttribute('aria-checked', 'false');
+
+    await press(page, 'trafficReverseSwitch');
+    await expect(reverse).toHaveAttribute('aria-checked', 'true');
+    await clickMap(page);
+    expect((await selectedCar(page))!.angle - ahead.angle).toBeCloseTo(Math.PI);
+    await press(page, 'keyR');
+    await expect(reverse).toHaveAttribute('aria-checked', 'false');
+
+    await press(page, 'trafficGreenSwitch');
+    await expect(green).toHaveAttribute('aria-checked', 'true');
+    await press(page, 'keyG');
+    await expect(green).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('with the controls hidden, "Add cars" still spawns', async ({
+    page,
+  }) => {
+    const count = page.locator('#trafficCount');
+    await pickCar(page, CAR);
+    await setNumber(page, 'trafficSpawnCount', 7);
+    await expect(page.locator('#trafficSpawnCustomBtn')).toHaveText(
+      /Spawn 7 cars/,
+    );
+    await page.getByRole('button', { name: 'Hide controls' }).click();
+    await expect(page.locator('traffic-panel')).toBeHidden();
+    await page.getByRole('button', { name: 'Add cars' }).click();
+    await page.getByRole('button', { name: 'Show controls' }).click();
+    await expect(page.locator('traffic-panel')).toBeVisible();
+    await expect(count).toHaveText('7 cars');
+  });
+
+  test('the statistics follow the selected car; its brain is in a tab', async ({
+    page,
+  }) => {
+    const speed = page.locator('#trafficSelectedSpeed');
+    await pickCar(page, CAR);
+    await expect(speed).toHaveText('—');
+    await clickMap(page);
+    await expect(speed).toHaveText(/km\/h$/);
+    await expect(page.locator('#networkCanvas')).toBeHidden();
+    await page.locator('[data-tab="brain"]').click();
+    await expect.poll(() => area(page, 'networkCanvas')).toBeGreaterThan(0);
+    await press(page, 'trafficUnselectBtn');
+    await expect(speed).toHaveText('—');
+  });
 });
 
 test.describe('World editor', () => {
@@ -1288,5 +1348,69 @@ test.describe('Human training', () => {
     expect(await view(page)).not.toEqual(start);
     await press(page, 'htRestartDrive');
     await expect.poll(() => view(page)).toEqual(start);
+  });
+
+  test('the switches in the panel and the keys L and P agree', async ({
+    page,
+  }) => {
+    const learn = page.locator('#htLearnSwitch');
+    const autopilot = page.locator('#htAutopilotSwitch');
+    const banner = page.locator('#htAutopilotBanner');
+    await learn.click();
+    await expect(page.locator('#htLearningState')).toHaveText('PAUSED');
+    // The keys work right after a click on a switch.
+    await page.keyboard.press('l');
+    await expect(learn).toHaveAttribute('aria-checked', 'true');
+
+    await autopilot.click();
+    await expect(banner).toBeVisible();
+    for (const tab of ['brain', 'car', 'learn']) {
+      await page.locator(`[data-tab="${tab}"]`).click();
+      await expect(banner, tab).toBeVisible();
+    }
+    await page.keyboard.press('p');
+    await expect(autopilot).toHaveAttribute('aria-checked', 'false');
+    await expect(banner).toBeHidden();
+  });
+
+  test('an edited car waits for "Rebuild the car", and can be undone', async ({
+    page,
+  }) => {
+    const notice = page.locator('.car-pending');
+    const start = await view(page);
+    await page.keyboard.down('ArrowUp');
+    await runFrames(page, 60);
+    await page.keyboard.up('ArrowUp');
+
+    const width = await openControl(page, 'carWidth');
+    const before = await width.inputValue();
+    await setNumber(page, 'carWidth', Number(before) + 5);
+    await expect(notice).toContainText('not running yet');
+    expect(await view(page)).not.toEqual(start);
+
+    await press(page, 'undoCarConfigBtn');
+    await expect(width).toHaveValue(before);
+    await expect(notice).not.toContainText('not running yet');
+
+    await page.keyboard.press('p');
+    await setNumber(page, 'carWidth', Number(before) + 5);
+    await press(page, 'applyCarConfigBtn');
+    await expect(notice).not.toContainText('not running yet');
+    await expect(width).toHaveValue(String(Number(before) + 5));
+    // The new car stands at the start, in the driver's hands.
+    await expect(page.locator('#htAutopilotBanner')).toBeHidden();
+    await expect.poll(() => view(page)).toEqual(start);
+  });
+
+  test('the brain tab shows the network, and its numbers on demand', async ({
+    page,
+  }) => {
+    await expect(page.locator('#networkCanvas')).toBeHidden();
+    await page.locator('[data-tab="brain"]').click();
+    await expect.poll(() => area(page, 'networkCanvas')).toBeGreaterThan(0);
+    await expect(page.locator('#htBrainInspector')).toBeHidden();
+    await page.locator('.ht-brain-numbers summary').click();
+    await expect(page.locator('#htBrainInspector')).toBeVisible();
+    expect(await area(page, 'networkCanvas')).toBeGreaterThan(200 * 200);
   });
 });

@@ -185,19 +185,14 @@
       display: none;
     }
 
-    #trainingManagerPanel {
-      min-width: 140px;
-      max-width: 140px;
-      width: 140px;
-    }
-    training-panel#trainingManagerPanel {
+    .side-panel {
       min-width: 140px;
       width: 140px;
       overflow-y: auto;
     }
     /* Until the phone layout exists: one narrow column that scrolls as a
        whole, and no network. */
-    training-panel .stat-grid {
+    .side-panel .stat-grid {
       grid-template-columns: minmax(0, 1fr);
     }
     /* No Settings menu here: the panel's own field sets the idle distance
@@ -211,14 +206,14 @@
       min-width: 0;
       padding: 0 var(--space-1\.5);
     }
-    training-panel .panel-tabs {
+    .side-panel .panel-tabs {
       padding: var(--space-1);
     }
-    training-panel .panel-tab[data-tab='brain'],
-    training-panel .panel-tab-name {
+    .side-panel .panel-tab[data-tab='brain'],
+    .side-panel .panel-tab-name {
       display: none;
     }
-    training-panel .panel-tab-body {
+    .side-panel .panel-tab-body {
       flex: none;
       overflow: visible;
       padding: var(--space-1) var(--space-1\.5);
@@ -233,31 +228,31 @@
       min-height: var(--size-touch-target);
       white-space: normal;
     }
-    training-panel .panel-heading {
+    .side-panel .panel-heading {
       flex-wrap: wrap;
     }
-    training-panel .panel-heading-name {
+    .side-panel .panel-heading-name {
       flex-basis: 100%;
     }
-    training-panel .ctrl:has(> :is(.num-input-row, input[type='text'])) {
+    .side-panel .ctrl:has(> :is(.num-input-row, input[type='text'])) {
       flex-direction: column;
       align-items: stretch;
       gap: var(--space-0\.5);
     }
-    training-panel#trainingManagerPanel .num-input-row input[type='number'] {
+    .side-panel .num-input-row input[type='number'] {
       flex: 1;
       width: auto;
     }
-    training-panel#trainingManagerPanel input[type='text'] {
+    .side-panel .ctrl input[type='text'] {
       width: 100%;
     }
-    training-panel .panel-actions {
+    .side-panel .panel-actions {
       padding: var(--space-1\.5);
     }
-    training-panel .panel-actions-row {
+    .side-panel .panel-actions-row {
       flex-direction: column;
     }
-    training-panel .panel-actions :is(.btn-lg, .btn-sm) {
+    .side-panel .panel-actions :is(.btn-lg, .btn-sm) {
       flex: none;
     }
     /* The pool card keeps its own size and its scrolling table. */
@@ -270,37 +265,29 @@
       flex: 1;
       overflow: hidden;
     }
-    /* The human-training panel keeps its desktop width on a phone. */
-    human-training-panel #trainingManagerPanel {
-      min-width: 180px;
-      max-width: 200px;
+    /* The human-training panel is wider, and shows the numbers of the brain. */
+    human-training-panel > .side-panel {
+      min-width: 200px;
       width: 200px;
     }
-    #trainingManagerPanel .panel-section {
-      padding: var(--space-2) var(--space-1\.5);
+    human-training-panel .side-panel .panel-tab[data-tab='brain'] {
+      display: flex;
     }
-    #trainingManagerPanel .section-title {
-      font-size: var(--text-xs);
-      letter-spacing: var(--tracking-wide);
+    human-training-panel .brain-slot {
+      display: none;
     }
-    #trainingManagerPanel input[type='number'],
-    #trainingManagerPanel input[type='text'] {
-      font-size: var(--text-base);
-      padding: var(--space-1) var(--space-1);
+    .ht-slider-label > input {
+      flex-basis: 100%;
+      order: 1;
     }
-    /* The compact stepper row keeps its own, tighter padding. */
-    #trainingManagerPanel .num-input-row-sm input[type='number'] {
-      padding: var(--space-0\.5) var(--space-1);
+    /* The hints name keys, and a phone has none. */
+    .side-panel .menu-row-hint {
+      display: none;
     }
-
-    #trafficStatsPanel {
-      min-width: 140px;
-      max-width: 140px;
-      width: 140px;
-    }
-    #trafficStatsPanel input[type='text'] {
-      font-size: var(--text-base);
-      padding: var(--space-1) var(--space-1);
+    .ht-state-row,
+    .ht-slider-label,
+    .traffic-list-tools {
+      flex-wrap: wrap;
     }
 
     /* Full-screen app pages lock scrolling; the landing page must scroll. */

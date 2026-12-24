@@ -2,7 +2,10 @@ import { TRAFFIC_PANEL_TEMPLATE } from './trafficPanelTemplate.js';
 import type { Car } from '../../car/car.js';
 import type { SafeHtml } from '../atoms/html.js';
 import { html, setHtml } from '../atoms/html.js';
-import { wireNumInputRows } from '../molecules/numInputRow.js';
+import { fillSlots, takeChildren } from '../atoms/slots.js';
+import { readNumInput, wireNumInputRows } from '../molecules/numInputRow.js';
+import { PanelTabs } from '../molecules/panelTabs.js';
+import { PanelSwitch } from '../molecules/sidePanelParts.js';
 import {
   formatKmhFromPxPerFrame,
   formatMetersFromWorldPixels,
@@ -12,10 +15,11 @@ import {
 /**
  * <traffic-panel> — side panel for the Live Traffic Jam simulator.
  *
- * Lists every car the user has placed on the road, showing a colour swatch,
+ * Statistics, three tabs (Spawn, Cars, Brain) and fixed actions. The Cars tab
+ * lists every car the user has placed on the road, showing a colour swatch,
  * name, alive/crashed status, live speed and distance travelled, plus an
- * expandable read-only view of each car's full configuration (mirroring the
- * collapsed "Car Config" section of the training panel).
+ * expandable read-only view of each car's full configuration. The page may give
+ * the element a canvas with `data-slot="brain"`, shown in the Brain tab.
  *
  * The panel is a pure view over a `Car[]` owned by the simulator:
  *   - `setCars(cars)` rebuilds the list when membership changes (spawn / remove
@@ -26,9 +30,11 @@ import {
  * Interactions are surfaced through listener setters:
  *   - select (click a row)  → track that car
  *   - remove (row ✕ button) → drop a single car
- *   - clear  (toolbar)      → drop all cars
- *   - pause  (toolbar)      → toggle the simulation
- *   - spawn (1K/2K/custom)  → bulk-spawn N cars at random road positions
+ *   - clear  (button)       → drop all cars
+ *   - reverse / green lights → ask for the switch's other state; the page owns
+ *     the state (its keys change it too) and shows it with `setReverse(on)` /
+ *     `setGreenLights(on)`
+ *   - spawn (three buttons)  → bulk-spawn N cars at random road positions
  *   - unselect (button)     → clear the tracked car without removing it
  *   - the search box filters the visible rows by car name (client-side only;
  *     `#cars`/`#rows` are unaffected, so selection/removal still work as usual)
@@ -46,6 +52,11 @@ const TRAFFIC_REFRESH_INTERVAL_MS = 200;
  * moves by at least this much, so small 1-2 km/h engine jitter stays readable
  * instead of flickering. A car reaching a full stop always repaints to 0. */
 const SPEED_UPDATE_THRESHOLD_KMH = 2;
+
+/** Distance travelled; a car pushed back a hair does not read "-0.0 m". */
+function distanceText(car: Car): string {
+  return formatMetersFromWorldPixels(car.fitness).replace(/^-(?=0\.0 )/, '');
+}
 
 /** Read-only HTML for a car's full configuration. */
 function tpConfigHtml(car: Car): SafeHtml {
@@ -101,7 +112,17 @@ export class TrafficPanelElement extends HTMLElement {
   #onClear: (() => void) | null = null;
   #onDeleteDamaged: (() => void) | null = null;
   #onSpawn: ((count: number) => void) | null = null;
+  #onReverse: ((on: boolean) => void) | null = null;
+  #onGreenLights: ((on: boolean) => void) | null = null;
+  #onTabChange: ((tab: string) => void) | null = null;
   #filterQuery: string = '';
+
+  #tabs!: PanelTabs;
+  #reverseSwitch!: PanelSwitch;
+  #greenSwitch!: PanelSwitch;
+  #spawnCountInput: HTMLInputElement | null = null;
+  #selectedSpeed: HTMLElement | null = null;
+  #selectedDistance: HTMLElement | null = null;
 
   /** Rendered once: a reconnect keeps the DOM, state and listeners. */
   #rendered = false;
@@ -110,7 +131,21 @@ export class TrafficPanelElement extends HTMLElement {
     if (this.#rendered) return;
     this.#rendered = true;
     this.id = 'trafficStatsPanel';
+    this.classList.add('side-panel');
+    const children = takeChildren(this);
     this.innerHTML = TRAFFIC_PANEL_TEMPLATE;
+    fillSlots(this, children);
+
+    this.#tabs = new PanelTabs(this);
+    this.#tabs.setChangeListener((tab) => this.#onTabChange?.(tab));
+    this.#reverseSwitch = new PanelSwitch(this, 'trafficReverseSwitch', (on) =>
+      this.#onReverse?.(on),
+    );
+    this.#greenSwitch = new PanelSwitch(this, 'trafficGreenSwitch', (on) =>
+      this.#onGreenLights?.(on),
+    );
+    this.#selectedSpeed = this.querySelector('#trafficSelectedSpeed');
+    this.#selectedDistance = this.querySelector('#trafficSelectedDistance');
 
     const clearBtn = this.querySelector(
       '#trafficClearBtn',
@@ -132,9 +167,14 @@ export class TrafficPanelElement extends HTMLElement {
     unselectBtn?.addEventListener('click', () => this.unselect());
 
     wireNumInputRows(this);
-    const spawnCountInput = this.querySelector(
-      '#trafficSpawnCount',
-    ) as HTMLInputElement | null;
+    this.#spawnCountInput = this.querySelector('#trafficSpawnCount');
+    this.#spawnCountInput?.addEventListener('input', () =>
+      this.#syncSpawnLabel(),
+    );
+    this.#spawnCountInput?.addEventListener('change', () =>
+      this.#syncSpawnLabel(),
+    );
+    this.#syncSpawnLabel();
     const spawn1kBtn = this.querySelector(
       '#trafficSpawn1kBtn',
     ) as HTMLButtonElement | null;
@@ -146,10 +186,7 @@ export class TrafficPanelElement extends HTMLElement {
     const spawnCustomBtn = this.querySelector(
       '#trafficSpawnCustomBtn',
     ) as HTMLButtonElement | null;
-    spawnCustomBtn?.addEventListener('click', () => {
-      const count = parseInt(spawnCountInput?.value ?? '', 10);
-      if (Number.isFinite(count) && count > 0) this.#onSpawn?.(count);
-    });
+    spawnCustomBtn?.addEventListener('click', () => this.spawnChosenCount());
 
     const searchInput = this.querySelector(
       '#trafficCarSearch',
@@ -158,6 +195,56 @@ export class TrafficPanelElement extends HTMLElement {
       this.#filterQuery = searchInput.value;
       this.#applyFilter();
     });
+  }
+
+  /** Report a spawn of as many cars as the count field says. */
+  spawnChosenCount(): void {
+    const count = this.#chosenCount;
+    if (count > 0) this.#onSpawn?.(count);
+  }
+
+  /** 0 while the field holds no usable number. */
+  get #chosenCount(): number {
+    return Math.max(0, readNumInput(this.#spawnCountInput, 0, true));
+  }
+
+  #syncSpawnLabel(): void {
+    const label = this.querySelector('#trafficSpawnLabel');
+    if (!label) return;
+    const count = this.#chosenCount;
+    label.textContent =
+      count > 0
+        ? `Spawn ${count.toLocaleString('en-US')} car${count === 1 ? '' : 's'}`
+        : 'Spawn cars';
+  }
+
+  /** The open tab: `spawn`, `cars` or `brain`. */
+  get selectedTab(): string {
+    return this.#tabs.selected;
+  }
+
+  setTabChangeListener(listener: (tab: string) => void): void {
+    this.#onTabChange = listener;
+  }
+
+  /** The user asks to turn new cars around, or not any more. */
+  setReverseListener(listener: (on: boolean) => void): void {
+    this.#onReverse = listener;
+  }
+
+  /** The user asks for all lights green, or for their normal cycle. */
+  setGreenLightsListener(listener: (on: boolean) => void): void {
+    this.#onGreenLights = listener;
+  }
+
+  /** Show whether new cars are turned around. */
+  setReverse(on: boolean): void {
+    this.#reverseSwitch.set(on);
+  }
+
+  /** Show whether all lights are held green. */
+  setGreenLights(on: boolean): void {
+    this.#greenSwitch.set(on);
   }
 
   getSelectedCar(): Car | null {
@@ -250,6 +337,7 @@ export class TrafficPanelElement extends HTMLElement {
       return;
     }
     this.#lastRefreshTs = now;
+    this.#showSelectedStats();
 
     for (const entry of this.#rows) {
       const { car, row, status, speed, dist, swatch } = entry;
@@ -271,7 +359,7 @@ export class TrafficPanelElement extends HTMLElement {
         speed.textContent = formatKmhFromPxPerFrame(car.speed);
         entry.lastSpeedKmh = speedKmh;
       }
-      const distText = formatMetersFromWorldPixels(car.fitness);
+      const distText = distanceText(car);
       if (entry.lastDist !== distText) {
         dist.textContent = distText;
         entry.lastDist = distText;
@@ -312,6 +400,22 @@ export class TrafficPanelElement extends HTMLElement {
         sorted[i].row.style.order = order;
         sorted[i].lastOrder = order;
       }
+    }
+  }
+
+  /** Speed and distance of the selected car, in the statistics. */
+  #showSelectedStats(): void {
+    const car = this.#selected;
+    const speed = car ? formatKmhFromPxPerFrame(Math.abs(car.speed)) : '—';
+    const distance = car ? distanceText(car) : '—';
+    if (this.#selectedSpeed && this.#selectedSpeed.textContent !== speed) {
+      this.#selectedSpeed.textContent = speed;
+    }
+    if (
+      this.#selectedDistance &&
+      this.#selectedDistance.textContent !== distance
+    ) {
+      this.#selectedDistance.textContent = distance;
     }
   }
 

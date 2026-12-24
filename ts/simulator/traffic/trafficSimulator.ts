@@ -1,4 +1,5 @@
 import { SimulatorShell } from '../core/simulatorShell.js';
+import type { LayoutArrangement } from '../rendering/layoutManager.js';
 import type { SimulatorPageHost } from '../views/simulatorPageHost.js';
 import { SpatialHashGrid } from '../../math/spatialGrid.js';
 import type { GridSegment } from '../../math/spatialGrid.js';
@@ -33,6 +34,7 @@ import { getNearestSegment, scale } from '../../math/utils.js';
 import { pointInView } from '../../world/worldViewCulling.js';
 import { carAngleFromDirection } from '../../math/direction.js';
 import { Point } from '../../math/primitives/point.js';
+import type { VisibleWorldRect } from '../../math/primitives/rect.js';
 import type { BorderMode } from '../../simulation/types.js';
 import { BODY_MARGIN_RATIO } from '../../car/config.js';
 import { Light } from '../../world/markings/light.js';
@@ -67,6 +69,7 @@ const SEGMENT_SEARCH_RADIUS = 200;
 const MAX_BULK_SPAWN = 20000;
 
 export class TrafficSimulator extends SimulatorShell {
+  protected override arrangement: LayoutArrangement = 'docked';
   #world: World | null = null;
   #roadBorders: GridSegment[] = [];
   #borderGrid!: SpatialHashGrid;
@@ -107,6 +110,8 @@ export class TrafficSimulator extends SimulatorShell {
 
     this.#initToolbar();
     this.#initStatsPanel();
+    this.useDockedPanel(this.#statsPanel);
+    this.#initHideControls();
 
     // Paint a car wherever the user left-clicks the road. Left-click is free:
     // viewport panning uses the middle mouse button.
@@ -166,24 +171,28 @@ export class TrafficSimulator extends SimulatorShell {
         toggle: {
           onActivate: () => {
             this.#reverseHeading = true;
+            this.#statsPanel.setReverse(true);
           },
           onDeactivate: () => {
             this.#reverseHeading = false;
+            this.#statsPanel.setReverse(false);
           },
         },
       };
+      const greenWave = greenWaveBinding({
+        group: 'Spawn',
+        onActivate: () => this.#enableGreenWave(),
+        onDeactivate: () => this.#disableGreenWave(),
+      });
       // On mobile only the spawn-heading flip is useful; the desktop toolbar
       // also exposes green-wave, zoom modifiers and the visualizer density key.
+      // The green wave still has its switch in the panel there.
       this.#keyboardManager.setBindings(
         isMobile
-          ? [reverseHeadingBinding]
+          ? [reverseHeadingBinding, { ...greenWave, hidden: true }]
           : [
               reverseHeadingBinding,
-              greenWaveBinding({
-                group: 'Spawn',
-                onActivate: () => this.#enableGreenWave(),
-                onDeactivate: () => this.#disableGreenWave(),
-              }),
+              greenWave,
               // Shared Ctrl / Shift zoom-modifier indicators (traffic is always
               // a full world view, so include the Shift fine-zoom key).
               ...zoomViewBindings(),
@@ -207,6 +216,7 @@ export class TrafficSimulator extends SimulatorShell {
   }
 
   #enableGreenWave(): void {
+    this.#statsPanel.setGreenLights(true);
     if (!this.#world) return;
     for (const marking of this.#world.markings) {
       if (marking instanceof Light) {
@@ -216,6 +226,7 @@ export class TrafficSimulator extends SimulatorShell {
   }
 
   #disableGreenWave(): void {
+    this.#statsPanel.setGreenLights(false);
     if (!this.#world) return;
     this.#world.trafficManager.releaseAllOverrides();
   }
@@ -236,6 +247,22 @@ export class TrafficSimulator extends SimulatorShell {
       this.#statsPanel.setCars(this.#cars);
     });
     this.#statsPanel.setSpawnListener((count) => this.#spawnRandomCars(count));
+    // The keyboard manager owns both states, because R and G change them too.
+    this.#statsPanel.setReverseListener((on) =>
+      this.#keyboardManager?.setToggleActive('keyR', on),
+    );
+    this.#statsPanel.setGreenLightsListener((on) =>
+      this.#keyboardManager?.setToggleActive('keyG', on),
+    );
+  }
+
+  /** Hidden controls leave the views and the bar, with "Add cars" in it. */
+  #initHideControls(): void {
+    this.toolbarPanel.setControlsHiddenListener(() => {});
+    this.toolbarPanel.setQuickAction('car', 'Add cars');
+    this.toolbarPanel.setQuickActionListener(() =>
+      this.#statsPanel.spawnChosenCount(),
+    );
   }
 
   #loadWorld(worldInfo: World | null): void {
@@ -509,6 +536,46 @@ export class TrafficSimulator extends SimulatorShell {
     // The one visible rectangle of this frame.
     const visible = this.viewport.getVisibleBounds();
 
+    const selected = this.#statsPanel.getSelectedCar();
+    if (this.mapShown) this.#drawMap(viewPoint, visible, selected);
+
+    this.miniMap?.draw({
+      viewPoint,
+      cars: this.#cars,
+      mainViewportZoom: this.viewport.zoom,
+    });
+
+    this.drawNetworkVisualizer(
+      time,
+      selected?.brain,
+      selected?.sensor?.stateAware,
+    );
+
+    if (this.cameraShown && this.camera) {
+      const keyCar = selected ?? this.#cars[0];
+      const traffic = keyCar
+        ? this.#cars.filter((c) => c !== keyCar)
+        : this.#cars;
+      this.camera.render(this.cameraCtx, this.#world, {
+        keyCar,
+        cars: this.#cars,
+        traffic,
+        showTrees: this.worldLayers.trees,
+        showBuildings: this.worldLayers.buildings,
+      });
+    }
+
+    this.#statsPanel.refresh();
+  }
+
+  /** The world, the cars, the spawn preview and the heatmap on the map. */
+  #drawMap(
+    viewPoint: Point,
+    visible: VisibleWorldRect,
+    selected: Car | null,
+  ): void {
+    if (!this.#world || !this.viewport) return;
+
     // Draw the world without its own cars; we render the placed cars ourselves
     // so we can grey-out wrecks and show the selected car's sensor.
     this.#world.draw(this.gameCtx, {
@@ -519,9 +586,8 @@ export class TrafficSimulator extends SimulatorShell {
       renderRadius: this.viewport.getRenderRadius(),
     });
 
-    this.viewport.drawScaleIndicator(this.gameCtx);
+    this.drawScale();
 
-    const selected = this.#statsPanel.getSelectedCar();
     for (let i = 0; i < this.#cars.length; i++) {
       const car = this.#cars[i];
       // Off-screen cars are not drawn; the selected one always is, because
@@ -543,45 +609,6 @@ export class TrafficSimulator extends SimulatorShell {
     this.#drawSpawnPreview();
 
     this.drawHeatmap(visible);
-
-    // When the network visualizer is hidden the mini-map floats over the green
-    // game canvas, so it mirrors the world editor's palette (grey roads) and
-    // paints its own green backdrop into the canvas bitmap. Next to the network
-    // panel it sits on a black backdrop and uses white roads.
-    this.miniMap?.draw(
-      this.miniMapGreenPalette
-        ? {
-            viewPoint,
-            cars: this.#cars,
-            roadColor: '#BBB',
-            carColor: 'red',
-            backgroundColor: '#2a5',
-            mainViewportZoom: this.viewport.zoom,
-          }
-        : { viewPoint, cars: this.#cars, mainViewportZoom: this.viewport.zoom },
-    );
-
-    this.drawNetworkVisualizer(
-      time,
-      selected?.brain,
-      selected?.sensor?.stateAware,
-    );
-
-    if (this.layoutToolbar.showCameraView && this.camera) {
-      const keyCar = selected ?? this.#cars[0];
-      const traffic = keyCar
-        ? this.#cars.filter((c) => c !== keyCar)
-        : this.#cars;
-      this.camera.render(this.cameraCtx, this.#world, {
-        keyCar,
-        cars: this.#cars,
-        traffic,
-        showTrees: this.worldLayers.trees,
-        showBuildings: this.worldLayers.buildings,
-      });
-    }
-
-    this.#statsPanel.refresh();
   }
 
   // ── Helpers ──────────────────────────────────────────

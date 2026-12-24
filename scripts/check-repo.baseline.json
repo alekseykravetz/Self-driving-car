@@ -5,7 +5,7 @@
     "styles/molecules/_collapsible-toolbar.css :: font-size: 8px ×1",
     "styles/molecules/_preview-simulator.css :: font-size: 1.05rem ×1",
     "styles/molecules/_stat-row.css :: font-family: monospace ×1",
-    "styles/organisms/_human-training.css :: font-family: monospace ×5",
+    "styles/organisms/_human-training.css :: font-family: monospace ×4",
     "styles/organisms/_modals.css :: font-size: 0.75rem ×2",
     "styles/organisms/_modals.css :: font-size: 0.78rem ×2",
     "styles/organisms/_modals.css :: font-size: 0.85rem ×1",

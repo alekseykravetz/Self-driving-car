@@ -1171,21 +1171,34 @@ at all (free driving). When a car crashes it becomes **ghosted**:
 
 ### Statistics panel (`<traffic-panel>`)
 
-A side panel (`ts/ui/organisms/trafficPanel.ts`) lists every placed car
-and is a pure view over the simulator's `#cars` array:
+The docked side panel (`ts/ui/organisms/trafficPanel.ts`) is a pure view over
+the simulator's `#cars` array.
 
-| Column / control | Content                                             |
-| ---------------- | --------------------------------------------------- |
-| Colour swatch    | Car colour (grey when crashed)                      |
-| Name             | Sequential number only (`car.name`, e.g. `1`, `2`)  |
-| Status           | 🟢 alive / 💥 crashed                               |
-| Speed            | Live `car.speed`                                    |
-| Distance         | `Math.round(car.fitness)` (accumulated travel)      |
-| Config (caret)   | Expandable, read-only view of the car's full config |
-| Remove (✕)       | Drops a single car                                  |
-| Unselect         | Clears the tracked car without removing it          |
-| Clear            | Drops all cars                                      |
-| Pause            | Toggles the simulation (drives `isPaused()`)        |
+- **Statistics:** the number of cars (`#trafficCount`), and the speed and the
+  distance of the selected car ("—" without one).
+- **Spawn tab:** the count field, "Add 1,000" and "Add 2,000" (they spawn at
+  once), and two switches: "Turn new cars around" and "All lights green".
+- **Cars tab:** the search, Unselect and the list below.
+- **Brain tab:** the network canvas of the page (`data-slot="brain"`).
+- **Actions:** "Spawn N cars" (N is the count field), "Clear all" and "Delete
+  crashed". With the controls hidden, the playback bar has "Add cars", which
+  does the same as "Spawn N cars" (`panel.spawnChosenCount()`).
+
+The `KeyboardManager` owns the state of the two switches, because R and G change
+it too: a click calls `setToggleActive('keyR' | 'keyG', on)`, and the bindings'
+`onActivate` / `onDeactivate` show the result with `panel.setReverse(on)` /
+`setGreenLights(on)`. The switches are buttons, not checkboxes: a focused
+`<input>` would keep the shortcuts from working.
+
+| In a row of the list | Content                                             |
+| -------------------- | --------------------------------------------------- |
+| Colour swatch        | Car colour (grey when crashed)                      |
+| Name                 | Sequential number only (`car.name`, e.g. `1`, `2`)  |
+| Status               | alive / crashed                                     |
+| Speed                | Live `car.speed`                                    |
+| Distance             | Accumulated travel (`car.fitness`) in metres        |
+| Config (caret)       | Expandable, read-only view of the car's full config |
+| Remove (✕)           | Drops a single car                                  |
 
 `setCars(cars)` rebuilds the list when membership changes (spawn / remove /
 clear); `refresh()` updates the live values in place every render frame without
@@ -1257,7 +1270,8 @@ hidden (`hideGroups('tracking-sep', 'tracking')`) and the shortcuts toolbar
 carries the spawn-heading flip (`R`), green wave (`G`), zoom modifiers, and the
 visualizer-density key. On **mobile** the tracking group is kept visible (it
 doubles as the free-drag / follow-viewport control) and the shortcuts toolbar is
-trimmed to just the `R` spawn-heading flip. `styles/pages/_mobile.css` mirrors
+trimmed to just the `R` spawn-heading flip (the green wave is registered as a
+`hidden` binding there, so that its switch in the panel works). `styles/pages/_mobile.css` mirrors
 this: on a phone the rail shows only Follow, and in traffic also Keys (the
 other simulators hide it), and the keys-car tracking option (`#trackModeKeys`)
 is always hidden on touch (there is no keyboard-driven car). Human
@@ -1326,8 +1340,9 @@ class HumanBackpropSimulator extends SimulatorShell {
    frames that actually change the situation (see "Novelty-gated training").
 4. On crash, `#onCrash` saves the brain and respawns the car at the start
    (keeping the brain).
-5. The inline **Car Config** section rebuilds the car live on any edit,
-   preserving the brain when the network topology (rays / state-aware / hidden
+5. An edit in the panel's **Car** tab waits: the tab says "Your changes are not
+   running yet." until **Rebuild the car** (`#applyInlineConfig`) or **Undo**.
+   Rebuilding starts at the start position with the autopilot off, preserving the brain when the network topology (rays / state-aware / hidden
    layers) is unchanged and starting a fresh one otherwise. **Restart drive**
    respawns the car without touching the brain; **New brain** reopens the config
    modal and starts a fresh random brain (like the training simulator's "New
@@ -1468,41 +1483,41 @@ state.
 
 ### Autopilot toggle (P key)
 
-Press **P** to let the brain drive (`Car.setAutopilot(true)`). The toggle lives
-on the shortcuts toolbar (a `KeyboardManager` `latchOnly` binding), not a
-checkbox — a checkbox stole focus from the canvas and broke the `L` shortcut
-until focus returned. While autopilot drives, press any drive key to **correct**
+Press **P** to let the brain drive (`Car.setAutopilot(true)`). The
+`KeyboardManager` owns the state (a `latchOnly` binding, `keyAutopilot`; learning
+is `keyLearn`); the switches of the Learn tab are buttons that call
+`setToggleActive`, not checkboxes — a checkbox stole focus from the canvas and
+broke the `L` shortcut until focus returned. While autopilot drives, press any drive key to **correct**
 it: the correction steers the car and (when learning is ON) trains the brain
 (DAgger — see above). The panel shows an "AUTOPILOT ACTIVE" banner; disengaging
 resets all controls to `false` so the car stops immediately.
 
 ### Panel info
 
-The `<human-training-panel>` displays live training information:
+The docked `<human-training-panel>` shows:
 
-- **How it works** — a collapsible section explaining the 5-step training flow.
-- **Learning state** — LEARNING (green) / PAUSED (orange) indicator with L-key
-  hint.
-- **Autopilot banner** — "AUTOPILOT ACTIVE" shown when the brain is driving.
-- **Car speed** — current speed in km/h, updated every frame.
-- **Accuracy** — rolling-window % + per-channel % under each key indicator.
-- **Brain activity** — a dot that pulses green on frames where `trainStep`
-  actually changed weights (learning is on, keys pressed, non-zero error).
-- **Training frames** — count of frames where the brain actually trained
-  (`brainChangedThisFrame`: a novel/decision frame that changed weights,
-  including DAgger corrections in autopilot) — not every idle frame.
-- **Learning rate** — slider (0.01–0.5).
-- **Storage** — a section (matching the training panel's) with **Save** /
-  **Clear** / **Download .car** buttons and a status dot showing the brain is
-  **saved** (green) or has **unsaved** changes (orange). The dot flips orange the
-  moment training changes a weight and back to green on the next auto-save.
-- **Car Config** — a collapsible section (the shared `CarConfigPanel`, same as
-  the training panel; both it and the two start dialogs read and write through
-  the one `CarConfigForm` in `ts/ui/molecules/carConfigForm.ts`) for live car/sensor edits; changing a param rebuilds the
-  car (see Car lifecycle step 5).
-- **Session** — **Restart drive** (respawn, keep brain) and **New brain**
-  (reopen the config modal for a fresh brain).
-- **Status** — "Brain: fresh", "Brain: loaded from save", or "Brain: saved".
+- **Statistics** — speed in km/h, training frames (frames where the brain
+  actually trained, `brainChangedThisFrame`: a novel/decision frame that changed
+  weights, including DAgger corrections in autopilot) and accuracy (rolling
+  window %).
+- **Learn tab** — the LEARNING (green) / PAUSED (orange) badge, the mode, a
+  **brain activity** dot that lights up on frames where `trainStep` changed
+  weights, the switches **Learning** and **Autopilot**, the **learning rate**
+  slider (0.01–0.5), the accuracy per key and "How it works".
+- **Brain tab** — the network canvas, and "Weights and biases" (the
+  brain inspector), closed at first.
+- **Car tab** — the car form (the shared `CarConfigPanel`, same as the training
+  panel; both it and the two start dialogs read and write through the one
+  `CarConfigForm` in `ts/ui/molecules/carConfigForm.ts`). An edit waits for
+  **Rebuild the car** (see Car lifecycle step 5).
+- **Autopilot banner** — "AUTOPILOT ACTIVE", above the actions, in every tab.
+- **Actions** — **Restart drive** (respawn, keep brain), **New brain** (reopen
+  the config modal for a fresh brain), **Save**, **Clear** and **.car**
+  (download).
+- **Storage** — a dot with a text, "Saved" (green) or "Not saved yet" (orange);
+  the Learn tab repeats the dot. It turns orange the moment training changes a
+  weight and green on the next auto-save. Beside it the status: "Brain: fresh",
+  "Brain: loaded from save" or "Brain: saved".
 
 ### Persistence
 
@@ -1552,10 +1567,10 @@ setting `canvas.width` clears the canvas.
 
 A page has one of two arrangements (`SimulatorShell.arrangement`):
 
-| Arrangement | Pages                           |
-| ----------- | ------------------------------- |
-| `docked`    | Training, both modes            |
-| `columns`   | Live traffic and human training |
+| Arrangement | Pages                                      |
+| ----------- | ------------------------------------------ |
+| `docked`    | Training, live traffic and human training  |
+| `columns`   | Race (no panel), and every page on a phone |
 
 ### Docked
 
@@ -1572,9 +1587,10 @@ view. For a window `W × H`, with `M = W − P`:
 - The mini-map floats at 16, H − 196 and is 180 × 180. It is always black with
   white roads (`SimulatorShell.miniMapGreenPalette`), and the map's scale label
   moves beside it (`scaleLeft`).
-- The network canvas is a child of `<training-panel>` (`data-slot="brain"`) and
-  gets the size of its tab. It is drawn only while the Brain tab is open: the
-  tab calls `layoutToolbar.setVisualizerShown(on)`.
+- The network canvas is a child of the page's panel (`data-slot="brain"`) and
+  gets the size of its tab. It is drawn only while the Brain tab is open:
+  `SimulatorShell.useDockedPanel(panel)` connects the tabs to
+  `layoutToolbar.setVisualizerShown(on)`, and `#swapViewsBtn` to the layout.
 - A map with no place is hidden at its last size, because a `Viewport` cannot
   work with a canvas of size 0, and is not drawn (`SimulatorShell.mapShown`).
 - The result is on `#simulatorLayout` for the stylesheet: `.docked`,
@@ -1584,7 +1600,8 @@ view. For a window `W × H`, with `M = W − P`:
   `layoutToolbar.setLayoutMode(mode)`.
 - **Hide controls** (`LayoutPanelState.controlsHidden`, from
   `<world-setup>`) makes P 0 like a hidden panel. `<training-panel>` is then a
-  card over the map that takes no room, so its size is not measured.
+  card over the map that takes no room, so its size is not measured; the other
+  two panels are hidden.
 - A window of 768 px or less gets the columns, with no network and no mini-map,
   until the phone layout exists.
 
