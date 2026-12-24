@@ -376,6 +376,74 @@ training-panel :is(.btn-lg, .btn-sm, .num-btn):focus-visible {
   overflow: hidden;
 }
 
+/* The form scrolls under the notice, which stays in place. */
+.panel-tab-body--car {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panel-tab-body--car > .car-config-section {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.car-pending {
+  flex: none;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.car-pending-text {
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-md);
+}
+
+.panel-tabs:has(.panel-tab.pending) ~ * .car-pending-text {
+  color: var(--color-accent-orange);
+  font-weight: var(--weight-semibold);
+}
+
+.car-pending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.car-pending-actions .btn-sm {
+  flex: 1 1 auto;
+  width: auto;
+  height: var(--size-touch-target);
+  margin: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-primary);
+  font-size: var(--text-md);
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+.car-pending-actions .btn-sm.btn-success-outline {
+  border-color: var(--color-accent-green-border);
+  color: var(--color-accent-green);
+}
+
+.car-pending-actions .btn-sm:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.panel-tab:not(.pending) > .panel-tab-mark {
+  display: none;
+}
+
+.panel-tab-mark {
+  color: var(--color-accent-orange);
+}
+
 .panel-heading {
   display: flex;
   align-items: center;

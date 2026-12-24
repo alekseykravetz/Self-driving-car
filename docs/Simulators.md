@@ -293,6 +293,9 @@ class TrainingPanelElement extends HTMLElement {
   setTabChangeListener(cb: (tab: string) => void): void; // train, brain, car
   setSettingsChangeListener(cb: (settings: TrainingSettings) => void): void;
   setCarConfigChangeListener(cb: (carConfig: CarInfo) => void): void;
+  setCarConfigApplyListener(cb: () => void): void; // Restart with this car
+  setCarConfigUndoListener(cb: () => void): void;
+  setCarConfigPending(pending: boolean): void;
 
   // The inputs it holds
   getSettings(): TrainingSettings;
@@ -325,6 +328,17 @@ and best pool, **Brain**: the network canvas the page gives it, **Car**: the car
 form) and the fixed actions (Next generation, Save, Clear, New training). What
 is saved is said in words beside each status dot ("Saved 5 of 5", "Differs from
 saved"), and the Train and Car tabs repeat the colour of their dot.
+
+**Edited car.** A committed car parameter does not restart the training: it
+waits in the form. While the form differs from `session.carConfig`, the Car tab
+has a mark and its two buttons work: "Restart with this car"
+(`#applyCarConfigBtn`, a new training) and "Undo" (`#undoCarConfigBtn`, the
+running car back into the form). Next generation and Save go on with the running
+car, because the pool's brains belong to it. In the start dialog a
+fresh brain starts with the edited car (`freshCarConfig`); a saved pool or
+selected cars keep the form locked to their own car. The notice keeps its place when nothing
+waits, so that a first edit does not move the rows under the pointer onto a
+button that restarts.
 
 **Hide controls** (`#hideControlsBtn` in the playback bar) leaves the views, the
 bar and the pool. `<world-setup>` hides its top row, rail and menus
@@ -364,8 +378,9 @@ this.#parent.startSession({
 
 Settings reach the session two ways: the panel's settings-change listener
 (typing fires `input`, the +/- buttons fire `change`) keeps the per-frame values
-current, and the simulator copies both the settings and the car config from the
-panel right before every new population.
+current, and the simulator copies them from the panel right before every new
+population. The car config is copied only when the training starts again
+(`#takeCarFromPanel`), see "Edited car" below.
 
 ### Key Design Decisions
 
@@ -447,29 +462,29 @@ the pool per the chosen source, then runs `newTraining()`.
 
 ### Control Panel UI
 
-| Control           | Type       | Range      | Purpose                                                                                      |
-| ----------------- | ---------- | ---------- | -------------------------------------------------------------------------------------------- |
-| Car Count         | Number     | 0–5000     | Population per generation                                                                    |
-| Pool Size         | Number     | 1–20       | Number of elite survivors                                                                    |
-| Mutation Rate     | Number     | 0.001–1.0  | Randomization strength                                                                       |
-| Idle Range        | Number     | 200–20000  | Freeze cars farther than this from best car                                                  |
-| Save (💾)         | Button     | —          | Persist brains + car config to localStorage                                                  |
-| Discard (🗑️)      | Button     | —          | Clear all saved data from localStorage                                                       |
-| Pause (⏸️)        | Button     | —          | Toggle simulation pause                                                                      |
-| Next Gen (🧬)     | Button     | —          | Next generation (keeps top brains + mutates)                                                 |
-| New Train (🔄)    | Button     | —          | Opens the Training-Init modal (params + car config + brain source)                           |
-| Max Speed         | Number     | 1–20       | Car maximum speed (change → new training)                                                    |
-| Accel             | Number     | 0.001–1    | Car acceleration (change → new training)                                                     |
-| Friction          | Number     | 0.001–0.5  | Car friction (change → new training)                                                         |
-| Width             | Number     | 10–100     | Car body width (change → new training)                                                       |
-| Height            | Number     | 20–150     | Car body height (change → new training)                                                      |
-| Rays              | Number     | 1–20       | Sensor ray count (change → new training)                                                     |
-| Ray Len           | Number     | 50–500     | Sensor ray length (change → new training)                                                    |
-| Ray Spread        | Number     | 0.1–6.28   | Sensor angular spread (change → new training)                                                |
-| Ray Offset        | Number     | -3.14–3.14 | Sensor angular offset (change → new training)                                                |
-| Realistic Physics | Checkbox   | —          | Toggle `physicsModel` between `'arcade'` (default) and `'realistic'` (change → new training) |
-| Save Car          | Button     | —          | Download best car as `.car` JSON file                                                        |
-| Load Car          | File input | .car/.json | Load car config (triggers new training)                                                      |
+| Control           | Type       | Range      | Purpose                                                                                             |
+| ----------------- | ---------- | ---------- | --------------------------------------------------------------------------------------------------- |
+| Car Count         | Number     | 0–5000     | Population per generation                                                                           |
+| Pool Size         | Number     | 1–20       | Number of elite survivors                                                                           |
+| Mutation Rate     | Number     | 0.001–1.0  | Randomization strength                                                                              |
+| Idle Range        | Number     | 200–20000  | Freeze cars farther than this from best car                                                         |
+| Save (💾)         | Button     | —          | Persist brains + car config to localStorage                                                         |
+| Discard (🗑️)      | Button     | —          | Clear all saved data from localStorage                                                              |
+| Pause (⏸️)        | Button     | —          | Toggle simulation pause                                                                             |
+| Next Gen (🧬)     | Button     | —          | Next generation (keeps top brains + mutates)                                                        |
+| New Train (🔄)    | Button     | —          | Opens the Training-Init modal (params + car config + brain source)                                  |
+| Max Speed         | Number     | 1–20       | Car maximum speed (change → waits for a restart)                                                    |
+| Accel             | Number     | 0.001–1    | Car acceleration (change → waits for a restart)                                                     |
+| Friction          | Number     | 0.001–0.5  | Car friction (change → waits for a restart)                                                         |
+| Width             | Number     | 10–100     | Car body width (change → waits for a restart)                                                       |
+| Height            | Number     | 20–150     | Car body height (change → waits for a restart)                                                      |
+| Rays              | Number     | 1–20       | Sensor ray count (change → waits for a restart)                                                     |
+| Ray Len           | Number     | 50–500     | Sensor ray length (change → waits for a restart)                                                    |
+| Ray Spread        | Number     | 0.1–6.28   | Sensor angular spread (change → waits for a restart)                                                |
+| Ray Offset        | Number     | -3.14–3.14 | Sensor angular offset (change → waits for a restart)                                                |
+| Realistic Physics | Checkbox   | —          | Toggle `physicsModel` between `'arcade'` (default) and `'realistic'` (change → waits for a restart) |
+| Save Car          | Button     | —          | Download best car as `.car` JSON file                                                               |
+| Load Car          | File input | .car/.json | Load car config (triggers new training)                                                             |
 
 > **Render interval** lives in the separate `<animation-loop-toolbar>` (not the
 > training panel): a `1 / N frames` number input (1–10, default 2) that throttles

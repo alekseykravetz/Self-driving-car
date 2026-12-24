@@ -21,6 +21,7 @@ const tab = (id: string, icon: IconName, label: string, dot = ''): string => `
     <app-icon name="${icon}"></app-icon>
     <span class="panel-tab-name">${label}</span>
     ${dot && `<span class="status-dot" data-dot-copy="${dot}"></span>`}
+    ${id === 'car' ? '<app-icon class="panel-tab-mark" name="edit"></app-icon>' : ''}
   </button>`;
 
 const IDLE_TITLE =
@@ -88,7 +89,20 @@ export const TRAINING_PANEL_TEMPLATE = `
 </section>
 
 <!-- ── Car: the car form, always open here ─────────── -->
-<section class="panel-tab-body" data-tab-panel="car">
+<section class="panel-tab-body panel-tab-body--car" data-tab-panel="car">
+  <!-- Always there, so that a first edit does not move the form under the
+       pointer; its buttons work only while an edit waits. -->
+  <div class="car-pending">
+    <span class="car-pending-text" id="carPendingText" role="status"></span>
+    <div class="car-pending-actions">
+      <button type="button" id="applyCarConfigBtn" class="btn-sm btn-success-outline" title="Start again from generation 0 with this car">
+        <app-icon name="restart"></app-icon> Restart with this car
+      </button>
+      <button type="button" id="undoCarConfigBtn" class="btn-sm" title="Go back to the car that is running">
+        Undo
+      </button>
+    </div>
+  </div>
   <div class="car-config-section" id="carConfigSection">
     <div class="panel-heading" id="carConfigToggle">
       <span class="panel-heading-name">Car setup</span>

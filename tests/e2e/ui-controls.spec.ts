@@ -622,6 +622,81 @@ test.describe('Training', () => {
     await expect(page.locator('#dot-car-config')).toHaveClass(/\borange\b/);
   });
 
+  test('an edited car waits for a restart, and can be undone', async ({
+    page,
+  }) => {
+    const generation = page.locator('#stat-gen');
+    const apply = page.locator('#applyCarConfigBtn');
+    const undo = page.locator('#undoCarConfigBtn');
+    const notice = page.locator('.car-pending');
+    const speeds = () =>
+      readSim(page, (sim) => [
+        ...new Set(sim.session.cars.map((c) => c.maxSpeed)),
+      ]);
+    const storedSpeed = () =>
+      page.evaluate(
+        () =>
+          (
+            JSON.parse(localStorage.getItem('bestPool')!) as {
+              maxSpeed: number;
+            }[]
+          )[0].maxSpeed,
+      );
+    const [running] = await speeds();
+    await press(page, 'nextGenBtn');
+    await expect(generation).toHaveText('1');
+    await openControl(page, 'carMaxSpeed');
+    await expect(apply).toBeDisabled();
+    const formBefore = await page.locator('#carConfigSection').boundingBox();
+
+    // The edit runs nothing, and the form stays where it is.
+    await setNumber(page, 'carMaxSpeed', 5);
+    await expect(notice).toContainText('not running yet');
+    await expect(page.locator('[data-tab="car"]')).toHaveClass(/pending/);
+    expect(await page.locator('#carConfigSection').boundingBox()).toEqual(
+      formBefore,
+    );
+    await expect(generation).toHaveText('1');
+    expect(await speeds()).toEqual([running]);
+
+    // Next generation and Save go on with the running car.
+    await press(page, 'nextGenBtn');
+    await expect(generation).toHaveText('2');
+    expect(await speeds()).toEqual([running]);
+    await press(page, 'saveBtn', 'training-panel');
+    expect(await storedSpeed()).toBe(running);
+    await expect(page.locator('#dot-car-config')).toHaveClass(/\borange\b/);
+    await expect(apply).toBeEnabled();
+
+    await undo.click();
+    await expect(page.locator('#carMaxSpeed')).toHaveValue(String(running));
+    await expect(apply).toBeDisabled();
+    await expect(undo).toBeDisabled();
+    await expect(page.locator('#dot-car-config')).toHaveClass(/\bgreen\b/);
+    await expect(generation).toHaveText('2');
+
+    // The physics model counts as an edit too.
+    await press(page, 'carRealisticPhysics');
+    await expect(apply).toBeEnabled();
+    await press(page, 'carRealisticPhysics');
+    await expect(apply).toBeDisabled();
+
+    // The start dialog shows the edits; cancelled they wait, started they run.
+    await setNumber(page, 'carMaxSpeed', 4);
+    await press(page, 'newTrainingBtn');
+    await page.locator('.ti-source[data-source="fresh"]').click();
+    await expect(page.locator('#tiCarMaxSpeed')).toHaveValue('4');
+    await page.locator('#tiCancelBtn').click();
+    await expect(apply).toBeEnabled();
+    expect(await speeds()).toEqual([running]);
+    await press(page, 'newTrainingBtn');
+    await page.locator('.ti-source[data-source="fresh"]').click();
+    await page.locator('#tiStartBtn').click();
+    await expect(generation).toHaveText('0');
+    expect(await speeds()).toEqual([4]);
+    await expect(apply).toBeDisabled();
+  });
+
   test('new training asks first, then starts again', async ({ page }) => {
     await press(page, 'nextGenBtn');
     await expect(page.locator('#stat-gen')).toHaveText('1');

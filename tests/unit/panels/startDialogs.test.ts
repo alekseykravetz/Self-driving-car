@@ -132,6 +132,24 @@ describe('<training-init-modal>', () => {
     expect(result.carConfig.physicsModel).toBe('realistic');
   });
 
+  it('starts fresh with the car the page hands over', () => {
+    const modal = new TrainingInitModalElement();
+    document.body.appendChild(modal);
+    const onStart = vi.fn<(r: TrainingInitResult) => void>();
+    modal.open({
+      context: 'new',
+      defaults: DEFAULTS,
+      isWorldMode: true,
+      freshCarConfig: CAR,
+      onStart,
+      onCancel: vi.fn(),
+    });
+    expect(input(modal, 'tiCarMaxSpeed').disabled).toBe(false);
+    input(modal, 'tiStartBtn').click();
+    expect(onStart.mock.calls[0][0].brainSource).toBe('fresh');
+    expect(onStart.mock.calls[0][0].carConfig).toEqual(CAR);
+  });
+
   it('reports an edited car field', () => {
     const { modal, start } = open();
     input(modal, 'tiCarRayCount').value = '11';

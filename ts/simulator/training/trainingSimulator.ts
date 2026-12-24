@@ -254,8 +254,17 @@ export class TrainingSimulator extends SimulatorShell {
         range: settings.idleRange,
       });
     });
-    // A changed car parameter restarts training.
-    panel.setCarConfigChangeListener(() => this.#newTraining());
+    // An edited car waits in the form until the user restarts with it.
+    panel.setCarConfigChangeListener(() => {
+      this.#syncCarPending();
+      this.#renderPoolNow();
+    });
+    panel.setCarConfigApplyListener(() => this.#newTraining());
+    panel.setCarConfigUndoListener(() => {
+      panel.setCarSettings(this.session.carConfig);
+      this.#syncCarPending();
+      this.#renderPoolNow();
+    });
   }
 
   /** Freeze the cars far behind the best one: the session and both views. */
@@ -267,10 +276,33 @@ export class TrainingSimulator extends SimulatorShell {
     this.toolbarPanel.setFreeze(state);
   }
 
-  /** The panel's inputs are the source of the settings: copy them in. */
+  /**
+   * The panel's inputs are the source of the settings: copy them in. Not the
+   * car: the pool's brains belong to the car that is running, so an edited one
+   * is taken over only when the population starts again (`#takeCarFromPanel`).
+   */
   #syncSettingsFromPanel(): void {
     this.session.setSettings(this.#panel.getSettings());
+  }
+
+  #takeCarFromPanel(): void {
     this.session.setCarConfig(this.#panel.getCarSettings());
+    this.#syncCarPending();
+  }
+
+  /**
+   * Both sides were read from the form, so they are compared exactly.
+   * (`CarLoader.compareCarParams` leaves out the physics model.)
+   */
+  get #carIsPending(): boolean {
+    return (
+      JSON.stringify(this.#panel.getCarSettings()) !==
+      JSON.stringify(this.session.carConfig)
+    );
+  }
+
+  #syncCarPending(): void {
+    this.#panel.setCarConfigPending(this.#carIsPending);
   }
 
   #nextGeneration(): void {
@@ -281,8 +313,15 @@ export class TrainingSimulator extends SimulatorShell {
 
   #newTraining(): void {
     this.#syncSettingsFromPanel();
+    this.#takeCarFromPanel();
     this.#panel.clearPoolSelection();
     this.session.newTraining();
+  }
+
+  /** The first population of the page. */
+  #initializeCars(): void {
+    this.#takeCarFromPanel();
+    this.session.initializeCars();
   }
 
   #savePool(): void {
@@ -320,7 +359,7 @@ export class TrainingSimulator extends SimulatorShell {
       rows: this.session.poolRows(),
       storedPool: this.session.storedPool(),
       poolSize: this.session.settings.poolSize,
-      carConfig: this.session.carConfig,
+      carConfig: this.#panel.getCarSettings(),
     });
   }
 
@@ -340,12 +379,12 @@ export class TrainingSimulator extends SimulatorShell {
       poolSize: settings.poolSize,
       mutationRate: settings.mutationRate,
       idleRange: settings.idleRange,
-      carConfig: this.session.carConfig,
+      carConfig: this.#panel.getCarSettings(),
     };
 
     if (!this.initModal) {
       if (context === 'new') this.#newTraining();
-      else this.session.initializeCars();
+      else this.#initializeCars();
       return;
     }
 
@@ -353,6 +392,8 @@ export class TrainingSimulator extends SimulatorShell {
     this.initModal.open({
       context,
       defaults,
+      // An edited car is what a fresh start is for; else the default car.
+      freshCarConfig: this.#carIsPending ? defaults.carConfig : undefined,
       isWorldMode: !(this.#strategy instanceof SimpleTrainingStrategy),
       onStart: (result) => {
         this.setModalOpen(false);
@@ -362,7 +403,7 @@ export class TrainingSimulator extends SimulatorShell {
         this.setModalOpen(false);
         if (context === 'entry') {
           this.#syncSettingsFromPanel();
-          this.session.initializeCars();
+          this.#initializeCars();
         }
       },
     });
