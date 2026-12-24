@@ -2,16 +2,22 @@ import type { IconName } from '../atoms/iconRegistry.js';
 import { menuRowContent } from '../molecules/menuRow.js';
 import { panelTabHtml, SHEET_CLOSE_HTML } from '../molecules/sidePanelParts.js';
 
-/** An on/off property of a road: a whole row that can be clicked. */
+/**
+ * An on/off property of a road: a whole row that can be clicked. `key` turns it
+ * on while held, when drawing (see `setKeysShown`).
+ */
 function switchRow(
   id: string,
   icon: IconName,
   name: string,
-  checked = false,
+  { checked = false, key = '' } = {},
 ): string {
+  const keyHtml = key
+    ? ` <kbd aria-hidden="true" data-tooltip="Hold ${key} while you draw">${key}</kbd>`
+    : '';
   return `
         <label class="menu-row">
-          ${menuRowContent(icon, name)}
+          ${menuRowContent(icon, name + keyHtml)}
           <input type="checkbox" class="menu-switch" id="${id}"${checked ? ' checked' : ''}>
         </label>`;
 }
@@ -61,10 +67,10 @@ ${SHEET_CLOSE_HTML}
               <button type="button" class="num-btn" id="wepMaxSpeedInc" aria-label="Faster"><app-icon name="plus"></app-icon></button>
             </div>
           </div>
-          ${switchRow('wepOneWay', 'road', 'One-way')}
-          ${switchRow('wepSeparated', 'dash', 'Hard separation')}
+          ${switchRow('wepOneWay', 'road', 'One-way', { key: 'O' })}
+          ${switchRow('wepSeparated', 'dash', 'Hard separation', { key: 'H' })}
           ${switchRow('wepBridge', 'corridor', 'Bridge')}
-          ${switchRow('wepLaneMarkings', 'marking', 'Lane markings', true)}
+          ${switchRow('wepLaneMarkings', 'marking', 'Lane markings', { checked: true })}
           ${switchRow('wepParkingLeft', 'parking', 'Parking on the left')}
           ${switchRow('wepParkingRight', 'parking', 'Parking on the right')}
         </div>

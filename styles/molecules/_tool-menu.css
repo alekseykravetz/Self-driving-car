@@ -154,6 +154,17 @@
   line-height: 1.35;
 }
 
+/* The key that does the same. */
+.menu-row-name > kbd {
+  margin-left: var(--space-1\.5);
+  padding: var(--space-0\.5) var(--space-1\.5);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-active);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+}
+
 /* Radio: one of the group is on. */
 .menu-row[data-mark='radio'].active {
   background: var(--color-accent-green-bg);

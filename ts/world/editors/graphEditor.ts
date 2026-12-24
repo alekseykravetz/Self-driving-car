@@ -197,10 +197,9 @@ export class GraphEditor {
         key: 'o',
         label: 'O',
         title:
-          'O — One-way road mode. Hold while creating a segment, or click to latch it on permanently.',
+          'O — One-way roads: hold while you draw, or click here to keep it on',
         group: 'Graph',
         kind: 'toggle',
-        hidden: true,
         toggle: {
           onActivate: () => {
             this.#isOneWay = true;
@@ -217,10 +216,9 @@ export class GraphEditor {
         key: 'h',
         label: 'H',
         title:
-          'H — Hard-separation road mode (solid centre line). Hold while creating a segment, or click to latch it on permanently.',
+          'H — Roads with a hard separation: hold while you draw, or click here to keep it on',
         group: 'Graph',
         kind: 'toggle',
-        hidden: true,
         toggle: {
           onActivate: () => {
             this.#isSeparated = true;

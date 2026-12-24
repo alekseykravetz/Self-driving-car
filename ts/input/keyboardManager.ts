@@ -100,17 +100,15 @@ export class KeyboardManager implements KeyboardBindingManager {
     this.#allBindings = [...this.#rootBindings, ...this.#pushedBindings];
 
     // Render the visual toolbar from the ShortcutDef fields.
-    const defs: ShortcutDef[] = this.#allBindings
-      .filter((b) => !b.hidden)
-      .map((b) => ({
-        id: b.id,
-        label: b.label,
-        title: b.title,
-        group: b.group,
-        kind: b.kind ?? 'momentary',
-        display: b.display ?? b.kind === 'display',
-        keys: b.keys,
-      }));
+    const defs: ShortcutDef[] = this.#allBindings.map((b) => ({
+      id: b.id,
+      label: b.label,
+      title: b.title,
+      group: b.group,
+      kind: b.kind ?? 'momentary',
+      display: b.display ?? b.kind === 'display',
+      keys: b.keys,
+    }));
     this.#toolbar.setShortcuts(defs);
 
     // Initialise a LatchedToggle for every toggle binding.

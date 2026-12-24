@@ -538,6 +538,7 @@ export class WorldEditor {
     this.#phoneSheets?.close();
     this.#phoneSheets?.setResting(mode);
     this.#toolOptions.setOptions(TOOL_OPTIONS[mode] ?? []);
+    this.#worldEditorPanel.setKeysShown(mode === 'graph');
     if (mode === 'inspect') {
       this.#worldEditorPanel.showSegmentMetadata(null);
     } else {

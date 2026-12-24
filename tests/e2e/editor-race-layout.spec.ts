@@ -143,13 +143,44 @@ test.describe('World editor', () => {
       ['keyS', 'nearest to the pointer'],
       ['keyE', 'nearest to the pointer'],
       ['keyC', 'Clear the path'],
+      ['keyO', 'One-way roads'],
+      ['keyH', 'hard separation'],
     ]) {
       await expect(
         page.locator('.menu-row', { has: page.locator(`#${key}`) }),
       ).toContainText(text);
     }
-    await press(page, 'corridorBtn');
+    // The row of a mode switches it, together with the panel.
+    const row = (key: string) =>
+      page.locator('.menu-row', { has: page.locator(`#${key}`) });
+    await row('keyO').click();
+    await expect(page.locator('#keyO')).toHaveClass(/active/);
+    await expect(page.locator('#wepOneWay')).toBeChecked();
+    await page.locator('#wepOneWay').uncheck();
+    await expect(page.locator('#keyO')).not.toHaveClass(/active/);
+
+    await page.locator('#corridorBtn').click();
     await expect(option(page, 'keyT')).toBeVisible();
+    await expect(page.locator('#keyO')).toHaveCount(0);
+    // The click on the tool closed the menu.
+    await page.locator('.rail-btn[data-menu="keys"]').click();
+    await row('keyT').click();
+    await expect(option(page, 'keyT')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('the panel shows the keys O and H while Draw answers them', async ({
+    page,
+  }) => {
+    const key = (id: string) =>
+      page.locator('.menu-row', { has: page.locator(`#${id}`) }).locator('kbd');
+    await expect(key('wepOneWay')).toHaveText('O');
+    await expect(key('wepSeparated')).toHaveText('H');
+    await expect(key('wepOneWay')).toBeVisible();
+    await expect(key('wepBridge')).toHaveCount(0);
+    await press(page, 'inspectBtn');
+    await expect(key('wepOneWay')).toBeHidden();
+    await press(page, 'graphBtn');
+    await expect(key('wepSeparated')).toBeVisible();
   });
 
   test('one-way is one setting, in the panel and on O, and another tool ends it', async ({

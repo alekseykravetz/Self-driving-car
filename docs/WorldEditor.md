@@ -1097,7 +1097,7 @@ The `G` / `I` editor-switch keys are always-active root bindings registered by
 `WorldEditor`; the rest are pushed by the active editor.
 
 `O` and `H` are also the switches **One-way** and **Hard separation** of the
-panel, and `T` is the button **Open tunnel** above the tools (`<tool-options>`).
+panel, which show the key beside the name while Draw is active (not on phones), and `T` is the button **Open tunnel** above the tools (`<tool-options>`).
 They are on while the key is held; the switch or button **latches** them
 (effective state = latched OR key-held) until it is pressed again or the next tool.
 
@@ -1296,9 +1296,8 @@ The map fills the window beside the side panel; everything else floats over it:
   (car, borders, tracking, debug), which also removes their rail buttons.
 - **Shared `<shortcuts-toolbar>`** (the Keys menu of the rail, from `ts/ui/molecules/`): visualizes the
   editor-switch keys (`G` → Graph editor, `I` → Inspect tool), the
-  graph-editor momentary keys (`S` / `E` / `C`) plus the `Ctrl` zoom modifier.
-  `O` / `H` / `T` are not in this menu: `O` and `H` are switches of the panel, `T`
-  is in `<tool-options>` (see below).
+  keys of the active tool plus the `Ctrl` zoom modifier: `S` / `E` / `C` / `O` / `H`
+  while drawing, `T` with Corridor. A click on the row of `O`, `H` or `T` latches it.
 - **`<world-editor-panel>`** (the 320 px side panel, from `ts/ui/organisms/worldEditorPanel.ts`),
   with two tabs. **Road**: the road type, then the properties (lanes, max speed
   with a clear button that means "no limit", one-way, hard separation, bridge,

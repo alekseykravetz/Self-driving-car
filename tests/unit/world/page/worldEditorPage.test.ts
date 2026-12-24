@@ -157,6 +157,7 @@ const toolbarMocks = {
     getVisibility: vi.fn(() => ({})),
   }),
   worldEditorPanel: makeMockElement({
+    setKeysShown: vi.fn(),
     setBrushChangeListener: vi.fn(),
     setToggleOListener: vi.fn(),
     setToggleHListener: vi.fn(),
