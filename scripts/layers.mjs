@@ -106,13 +106,6 @@ export const RESTRICTIONS = [
 const UI_TIER = /^ui\/(atoms|molecules|organisms)\//;
 /** Highest layer a molecule may take a value from (domain). */
 const MOLECULE_MAX_VALUE_LAYER = 2;
-/**
- * The one molecule that reads storage: the collapsed flag of a toolbar is a
- * view preference with no owner above it. Do not add to this list.
- */
-const MOLECULE_STORAGE_EXCEPTION =
-  'ui/molecules/collapsibleToolbar.ts -> storage/localStore.ts';
-
 function uiTierViolation(fromRel, toRel, typeOnly) {
   const tier = UI_TIER.exec(fromRel)?.[1];
   if (!tier || tier === 'organisms') return null;
@@ -137,7 +130,6 @@ function uiTierViolation(fromRel, toRel, typeOnly) {
     return `UI tier violation: ${fromRel} is a molecule and must not import the organism ${toRel}. ${moveIt}`;
   }
   if (typeOnly) return null;
-  if (`${fromRel} -> ${toRel}` === MOLECULE_STORAGE_EXCEPTION) return null;
   const to = layerOf(toRel);
   if (to >= 0 && to <= MOLECULE_MAX_VALUE_LAYER && !/^storage\//.test(toRel)) {
     return null;

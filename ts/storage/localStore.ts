@@ -50,13 +50,9 @@ export const LEGACY_LS_KEYS = {
   bestCarInfo: 'bestCarInfo',
 } as const;
 
-/** Prefix of the per-toolbar collapse flags (`toolbar-collapsed:<id>`). */
-export const TOOLBAR_COLLAPSED_PREFIX = 'toolbar-collapsed:';
-
 export type LocalStoreKey =
   | (typeof LS_KEYS)[keyof typeof LS_KEYS]
-  | (typeof LEGACY_LS_KEYS)[keyof typeof LEGACY_LS_KEYS]
-  | `${typeof TOOLBAR_COLLAPSED_PREFIX}${string}`;
+  | (typeof LEGACY_LS_KEYS)[keyof typeof LEGACY_LS_KEYS];
 
 /** Keys shown (exportable, deletable) in the landing page's storage tab. */
 export const TRACKED_LS_KEYS: readonly LocalStoreKey[] = Object.values(LS_KEYS);

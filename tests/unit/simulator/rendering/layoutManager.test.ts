@@ -9,257 +9,9 @@ import type {
   LayoutInput,
   LayoutPanelState,
 } from '../../../../ts/simulator/rendering/layoutManager.js';
-import type { LayoutMode } from '../../../../ts/simulation/types.js';
 import type { Viewport } from '../../../../ts/viewport/viewport.js';
 
 type Size = [width: number, height: number] | null;
-
-/**
- * Canvas sizes recorded from the code before the docked layout existed:
- * window, what is shown, large view, then map, 3D, network, mini-map and
- * whether the mini-map floats. (300 where a 390 px window has no room left: a
- * canvas ignores a negative width.)
- */
-const COLUMNS: [
-  width: number,
-  height: number,
-  shown: string,
-  mode: LayoutMode,
-  map: Size,
-  camera: Size,
-  network: Size,
-  miniMap: Size,
-  floating: boolean,
-][] = [
-  [
-    1918,
-    913,
-    '3d+net+mini',
-    'topview-big',
-    [1118, 913],
-    [300, 913],
-    [300, 613],
-    [300, 300],
-    false,
-  ],
-  [
-    1918,
-    913,
-    '3d+net+mini',
-    'camera-big',
-    [300, 913],
-    [1118, 913],
-    [300, 613],
-    [300, 300],
-    false,
-  ],
-  [
-    1918,
-    913,
-    '3d+mini',
-    'topview-big',
-    [1418, 913],
-    [300, 913],
-    null,
-    [300, 300],
-    true,
-  ],
-  [
-    1918,
-    913,
-    '3d+net',
-    'camera-big',
-    [300, 913],
-    [1118, 913],
-    [300, 913],
-    null,
-    false,
-  ],
-  [
-    1918,
-    913,
-    'net+mini',
-    'topview-big',
-    [1418, 913],
-    null,
-    [300, 613],
-    [300, 300],
-    false,
-  ],
-  [1918, 913, 'map only', 'topview-big', [1718, 913], null, null, null, false],
-  [1918, 913, '3d', 'topview-big', [1418, 913], [300, 913], null, null, false],
-  [
-    1280,
-    720,
-    '3d+net+mini',
-    'topview-big',
-    [480, 720],
-    [300, 720],
-    [300, 420],
-    [300, 300],
-    false,
-  ],
-  [
-    1280,
-    720,
-    '3d+net+mini',
-    'camera-big',
-    [300, 720],
-    [480, 720],
-    [300, 420],
-    [300, 300],
-    false,
-  ],
-  [
-    1280,
-    720,
-    '3d+mini',
-    'topview-big',
-    [780, 720],
-    [300, 720],
-    null,
-    [300, 300],
-    true,
-  ],
-  [
-    1280,
-    720,
-    '3d+net',
-    'camera-big',
-    [300, 720],
-    [480, 720],
-    [300, 720],
-    null,
-    false,
-  ],
-  [
-    1280,
-    720,
-    'net+mini',
-    'topview-big',
-    [780, 720],
-    null,
-    [300, 420],
-    [300, 300],
-    false,
-  ],
-  [1280, 720, 'map only', 'topview-big', [1080, 720], null, null, null, false],
-  [1280, 720, '3d', 'topview-big', [780, 720], [300, 720], null, null, false],
-  [
-    768,
-    1024,
-    '3d+net+mini',
-    'topview-big',
-    [197, 1024],
-    [131, 1024],
-    [300, 724],
-    [300, 300],
-    false,
-  ],
-  [
-    768,
-    1024,
-    '3d+net+mini',
-    'camera-big',
-    [131, 1024],
-    [197, 1024],
-    [300, 724],
-    [300, 300],
-    false,
-  ],
-  [
-    768,
-    1024,
-    '3d+mini',
-    'topview-big',
-    [377, 1024],
-    [251, 1024],
-    null,
-    [300, 300],
-    true,
-  ],
-  [
-    768,
-    1024,
-    '3d+net',
-    'camera-big',
-    [131, 1024],
-    [197, 1024],
-    [300, 1024],
-    null,
-    false,
-  ],
-  [
-    768,
-    1024,
-    'net+mini',
-    'topview-big',
-    [328, 1024],
-    null,
-    [300, 724],
-    [300, 300],
-    false,
-  ],
-  [768, 1024, 'map only', 'topview-big', [628, 1024], null, null, null, false],
-  [768, 1024, '3d', 'topview-big', [377, 1024], [251, 1024], null, null, false],
-  [
-    390,
-    844,
-    '3d+net+mini',
-    'topview-big',
-    [300, 844],
-    [90, 844],
-    [300, 544],
-    [300, 300],
-    false,
-  ],
-  [
-    390,
-    844,
-    '3d+net+mini',
-    'camera-big',
-    [90, 844],
-    [300, 844],
-    [300, 544],
-    [300, 300],
-    false,
-  ],
-  [
-    390,
-    844,
-    '3d+mini',
-    'topview-big',
-    [150, 844],
-    [100, 844],
-    null,
-    [300, 300],
-    true,
-  ],
-  [
-    390,
-    844,
-    '3d+net',
-    'camera-big',
-    [90, 844],
-    [300, 844],
-    [300, 844],
-    null,
-    false,
-  ],
-  [
-    390,
-    844,
-    'net+mini',
-    'topview-big',
-    [0, 844],
-    null,
-    [300, 544],
-    [300, 300],
-    false,
-  ],
-  [390, 844, 'map only', 'topview-big', [250, 844], null, null, null, false],
-  [390, 844, '3d', 'topview-big', [150, 844], [100, 844], null, null, false],
-];
 
 const STATE: LayoutPanelState = {
   arrangement: 'docked',
@@ -314,50 +66,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('columns: the sizes from before the docked layout', () => {
-  it.each(COLUMNS)(
-    '%i x %i, %s, %s',
-    (
-      width,
-      height,
-      shown,
-      layoutMode,
-      map,
-      camera,
-      network,
-      mini,
-      floating,
-    ) => {
-      setWindow(width, height);
-      const viewport = { center: null } as unknown as Viewport;
-      resizeSimulatorLayout(
-        canvases,
-        {
-          ...STATE,
-          arrangement: 'columns',
-          showCamera: shown.includes('3d'),
-          showNetwork: shown.includes('net'),
-          showMiniMap: shown.includes('mini'),
-          layoutMode,
-        },
-        viewport,
-      );
-      expect(sizeOf(canvases.gameCanvas)).toEqual(map);
-      expect(sizeOf(canvases.cameraCanvas)).toEqual(camera);
-      expect(sizeOf(canvases.networkCanvas)).toEqual(network);
-      expect(sizeOf(canvases.miniMapCanvas)).toEqual(mini);
-      expect(canvases.miniMapCanvas.classList.contains('floating')).toBe(
-        floating,
-      );
-      expect(viewport.center).toMatchObject({ x: map![0] / 2, y: height / 2 });
-      expect(canvases.gameCanvas.style.order).toBe(
-        layoutMode === 'camera-big' ? '1' : '0',
-      );
-      expect(canvases.gameCanvas.style.position).toBe('');
-    },
-  );
-});
-
 describe('docked', () => {
   const W = 1280;
   const H = 720;
@@ -366,7 +74,6 @@ describe('docked', () => {
       ...STATE,
       viewportWidth: W,
       viewportHeight: H,
-      controlPanelWidth: 0,
       networkSlot: null,
       ...state,
     });
@@ -450,17 +157,6 @@ describe('docked', () => {
     ).toBeNull();
   });
 
-  it('a phone keeps the columns, with no network and no mini-map', () => {
-    const phone = { viewportWidth: 390, controlPanelWidth: 140 };
-    expect(layout({ ...phone, showNetwork: true })).toMatchObject({
-      arrangement: 'columns',
-      map: area(0, 0, 150, H),
-      camera: area(150, 0, 100, H),
-      network: null,
-      miniMap: null,
-    });
-  });
-
   it('hidden controls take the panel away, on a phone too', () => {
     const hidden = { controlsHidden: true, showNetwork: true };
     const networkSlot = { width: 320, height: 300 };
@@ -524,18 +220,6 @@ describe('docked', () => {
     expect([gameCanvas.width, gameCanvas.height]).toEqual([320, 180]);
     expect(el.classList.contains('panel-hidden')).toBe(true);
   });
-
-  it('goes back into the flow in a window as narrow as a phone', () => {
-    setWindow(W, H);
-    resizeSimulatorLayout(canvases, STATE, null);
-    setWindow(700, H);
-    resizeSimulatorLayout(canvases, STATE, null);
-    expect(canvases.gameCanvas.style.position).toBe('');
-    expect(canvases.gameCanvas.style.left).toBe('');
-    expect(
-      document.getElementById('simulatorLayout')!.classList.contains('docked'),
-    ).toBe(false);
-  });
 });
 
 describe('race', () => {
@@ -546,7 +230,6 @@ describe('race', () => {
       layoutMode: 'camera-big',
       viewportWidth: 1280,
       viewportHeight: 720,
-      controlPanelWidth: 0,
       networkSlot: null,
       ...state,
     });
@@ -609,7 +292,7 @@ describe('race', () => {
 });
 
 describe('a frame that changes nothing', () => {
-  it.each(['columns', 'docked', 'race'] as const)(
+  it.each(['docked', 'race'] as const)(
     'writes to no canvas (%s)',
     (arrangement) => {
       setWindow(1280, 720);
@@ -640,7 +323,6 @@ describe('phone', () => {
       layoutMode: 'topview-big',
       viewportWidth: 390,
       viewportHeight: 844,
-      controlPanelWidth: 0,
       networkSlot: null,
       showMiniMap: false,
       phoneBottom: 164,

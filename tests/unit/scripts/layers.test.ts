@@ -204,16 +204,12 @@ describe('UI tiers', () => {
     expect(importViolation(molecule, organism, true)).toMatch(/organism/);
   });
 
-  it('only the collapsible-toolbar helper may read storage', () => {
-    expect(
-      importViolation(
-        'ui/molecules/collapsibleToolbar.ts',
-        'storage/localStore.ts',
-      ),
-    ).toBeNull();
-    expect(
-      importViolation('ui/molecules/layoutToolbar.ts', 'storage/localStore.ts'),
-    ).toMatch(/is a molecule/);
+  it('no molecule may read storage', () => {
+    for (const from of ['toolRail', 'layoutToolbar']) {
+      expect(
+        importViolation(`ui/molecules/${from}.ts`, 'storage/localStore.ts'),
+      ).toMatch(/is a molecule/);
+    }
   });
 
   it('an organism imports anything the layer rule allows', () => {

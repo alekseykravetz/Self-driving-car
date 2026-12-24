@@ -45,7 +45,7 @@ A module imports only its own layer and lower ones. `scripts/layers.mjs` is the 
 | 6   | pages    | `simulator/`, `landing/`, `race/`, `traffic/`, `gallery/`, `world/page/`, every `entry.ts` |
 
 - **UI tiers** (a `ts/ui/` file's tier is its folder): atoms import atoms; molecules import atoms, molecules and VALUES from math / base / domain; organisms import anything the layer rule allows. A molecule that needs more moves to `organisms/`. `[lint]` `[test: tests/unit/scripts/layers.test.ts]`
-- Sanctioned exceptions, all of them: `ts/ui/molecules/collapsibleToolbar.ts` reads its collapsed flag from storage; `ts/world/page/` is page code inside the world directory.
+- The one sanctioned exception: `ts/world/page/` is page code inside the world directory.
 
 ## Rules
 

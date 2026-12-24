@@ -407,7 +407,6 @@ into three layers under `ts/ui/`:
 
 | Module                            | Tag                        | Responsibility                                                                                                                        |
 | --------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `collapsibleToolbar.ts`           | —                          | `makeToolbarCollapsible(host, name)` — collapse/expand behaviour for a toolbar; no toolbar uses it since the tool rail                |
 | `toolRail.ts`                     | —                          | `ToolRail` — the rail buttons of a host: one menu open at a time, `sync()` hides the button of an empty menu                          |
 | `resizableCard.ts`                | —                          | `ResizableCard` — a card fixed at its top-right corner: a drag handle and a Larger / Smaller button                                   |
 | `panelTabs.ts`                    | —                          | `PanelTabs` — the tabs of a side panel: one `[data-tab-panel]` section open at a time                                                 |
@@ -474,8 +473,8 @@ imports (the `local/layers` ESLint rule, source `scripts/layers.mjs`):
 | organism | anything the layer rule allows                                                                                                                         |
 
 A type-only import is erased, so a molecule may name a type from any lower
-layer (`BorderMode` from `ts/simulation/types.ts`). The one molecule that reads
-storage is `collapsibleToolbar.ts` (a toolbar's collapsed flag). A molecule
+layer (`BorderMode` from `ts/simulation/types.ts`). No molecule reads
+storage. A molecule
 that needs more is an organism: move the file. That is why `worldSetup.ts`,
 `assetSelectors.ts` (they read the store) and `poolTable.ts` (it compares cars
 with `CarLoader`, part of the training panel) are organisms and `previewSimulator.ts` (one canvas, no imports) is a molecule.
@@ -849,7 +848,7 @@ There is no bundler, so nothing else catches these. Fix the code; do not weaken 
 | 6   | pages    | `simulator/`, `landing/`, `race/`, `traffic/`, `gallery/`, `world/page/`, every `entry.ts`             |
 
 - A new top-level directory must be added to `CLASSIFY` in `scripts/layers.mjs` (unclassified files fail the repo check). `ALLOWED_UPWARD` there is empty and `check:repo` fails if it is not: there is no tolerated upward import. When a lower module needs something from above, add a port in the lower layer and inject the implementation from the page (`<preview-simulator>` exports `PreviewEngine`; `ts/landing/entry.ts` hands it a `PreviewSimulatorEngine` factory).
-- **UI tiers** (same rule, same source). A `ts/ui/` file's tier is its folder, checked by what it imports: an **atom** imports only atoms; a **molecule** imports atoms, molecules and VALUES from the math / base / domain layers — never browser storage, `store/`, `simulation/`, the view layer or an organism (a type-only import from a lower layer is fine; the single exception is `ts/ui/molecules/collapsibleToolbar.ts` reading a toolbar's collapsed flag); an **organism** imports anything the layer rule allows. A molecule that needs more is an organism — move the file, do not widen the rule.
+- **UI tiers** (same rule, same source). A `ts/ui/` file's tier is its folder, checked by what it imports: an **atom** imports only atoms; a **molecule** imports atoms, molecules and VALUES from the math / base / domain layers — never browser storage, `store/`, `simulation/`, the view layer or an organism (a type-only import from a lower layer is fine); an **organism** imports anything the layer rule allows. A molecule that needs more is an organism — move the file, do not widen the rule.
 - **Views do not load the training logic.** A `ts/ui/organisms/` file may name a TYPE from `ts/simulation/genetics/` but must not value-import it (a `valueOnly` entry of `RESTRICTIONS` in `scripts/layers.mjs`; atoms and molecules are already kept out by the tier rule). The panel shows what it is given and reports through listeners; the simulator drives the `TrainingSession`.
 - **Explicit type imports.** `import type` for anything used only as a type (`consistent-type-imports` + `verbatimModuleSyntax`). What is left in the import list is exactly what the browser loads. `import { type X }` alone is banned (it still emits a side-effect import).
 - **No bare specifiers** in `ts/` — nothing resolves them in the browser.
@@ -869,7 +868,7 @@ ts/
   ui/
     atoms/                ← smallest building blocks: appIcon.ts, iconRegistry.ts, tooltip.ts, html.ts,
     │                         dom.ts (checked page lookups), breakpoint.ts, slots.ts, bootPage.ts, pageError.ts
-    molecules/            ← compound components: collapsibleToolbar (collapse helper), toolRail, panelTabs, sidePanelParts, resizableCard, menuRow, shortcutsToolbar,
+    molecules/            ← compound components: toolRail, panelTabs, sidePanelParts, resizableCard, menuRow, shortcutsToolbar,
     │                         worldLayersToolbar, editorToolbar, toolOptions, phoneNav, layoutToolbar, animationLoopToolbar,
     │                         modeControls, numInputRow, carConfigForm, carConfigPanel,
     │                         generationProgress, previewSimulator

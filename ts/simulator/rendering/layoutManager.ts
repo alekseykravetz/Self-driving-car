@@ -10,15 +10,6 @@ import { PHONE_MAX_WIDTH } from '../../ui/atoms/breakpoint.js';
  * nothing (setting `canvas.width` clears the canvas).
  */
 
-export const LAYOUT_CONTROL_PANEL_WIDTH = 200;
-export const LAYOUT_NETWORK_PANEL_WIDTH = 300;
-export const LAYOUT_SMALL_VIEW_WIDTH = 300;
-
-// `columns` in a window as narrow as a phone: the side panel and the small view
-// shrink. The app pages have <phone-nav> and get `computePhone` instead.
-const LAYOUT_MOBILE_CONTROL_PANEL_WIDTH = 140;
-const LAYOUT_MOBILE_MIN_SMALL_VIEW_WIDTH = 90;
-
 // The docked arrangement. `--size-side-panel` and `--size-panel-view` in
 // styles/tokens.css are the same numbers.
 export const DOCKED_PANEL_WIDTH = 320;
@@ -53,12 +44,11 @@ export interface LayoutCanvases {
 }
 
 /**
- * `columns`: map, 3D view, network and panel side by side. `docked`: one large
- * view with the side panel beside it, the other view on top of the panel and
- * the mini-map floating over the large view. `race`: one view fills the
- * window and the other is an inset in its corner.
+ * `docked`: one large view with the side panel beside it, the other view on top
+ * of the panel and the mini-map floating over the large view. `race`: one view
+ * fills the window and the other is an inset in its corner.
  */
-export type LayoutArrangement = 'columns' | 'docked' | 'race';
+export type LayoutArrangement = 'docked' | 'race';
 
 export interface LayoutPanelState {
   arrangement: LayoutArrangement;
@@ -83,8 +73,6 @@ export interface LayoutPanelState {
 export interface LayoutInput extends LayoutPanelState {
   viewportWidth: number;
   viewportHeight: number;
-  /** Columns only: the measured side-panel width; 0 = not measurable. */
-  controlPanelWidth: number;
   /**
    * The height of what a phone has at the bottom of the page (<phone-nav>);
    * absent on a page without it. Only a window as narrow as a phone uses it.
@@ -124,16 +112,10 @@ function rect(x: number, y: number, width: number, height: number): Rect {
 }
 
 export function computeSimulatorLayout(input: LayoutInput): SimulatorLayout {
-  if (input.arrangement === 'columns') return computeColumns(input);
   if (isPhoneWidth(input) && input.phoneBottom !== undefined) {
     return computePhone(input, input.phoneBottom);
   }
   if (input.arrangement === 'race') return computeRace(input);
-  // Without <phone-nav> a narrow page falls back to columns; the network and
-  // the mini-map have no room there.
-  if (isPhoneWidth(input) && !input.controlsHidden) {
-    return computeColumns({ ...input, showNetwork: false, showMiniMap: false });
-  }
   return computeDocked(input);
 }
 
@@ -300,54 +282,6 @@ function computeRace(input: LayoutInput): SimulatorLayout {
   };
 }
 
-function computeColumns(input: LayoutInput): SimulatorLayout {
-  const { viewportWidth, viewportHeight: height } = input;
-  const { showCamera, showNetwork, showMiniMap } = input;
-  const isMobile = isPhoneWidth(input);
-
-  let usedWidth =
-    input.controlPanelWidth > 0
-      ? Math.ceil(input.controlPanelWidth)
-      : isMobile
-        ? LAYOUT_MOBILE_CONTROL_PANEL_WIDTH
-        : LAYOUT_CONTROL_PANEL_WIDTH;
-  if (showNetwork) usedWidth += LAYOUT_NETWORK_PANEL_WIDTH;
-  const availableWidth = Math.max(0, Math.floor(viewportWidth - usedWidth));
-
-  let map = rect(0, 0, availableWidth, height);
-  let camera: Rect | null = null;
-  if (showCamera) {
-    const smallWidth = isMobile
-      ? Math.max(
-          LAYOUT_MOBILE_MIN_SMALL_VIEW_WIDTH,
-          Math.round(availableWidth * 0.4),
-        )
-      : LAYOUT_SMALL_VIEW_WIDTH;
-    const mainWidth = availableWidth - smallWidth;
-    const large = rect(0, 0, mainWidth, height);
-    const small = rect(mainWidth, 0, smallWidth, height);
-    const mapIsLarge = input.layoutMode === 'topview-big';
-    map = mapIsLarge ? large : small;
-    camera = mapIsLarge ? small : large;
-  }
-
-  const size = LAYOUT_NETWORK_PANEL_WIDTH;
-  return {
-    arrangement: 'columns',
-    map,
-    camera,
-    network: showNetwork
-      ? rect(availableWidth, 0, size, showMiniMap ? height - size : height)
-      : null,
-    // Under the network, or (CSS `.floating`) over the map's corner.
-    miniMap: showMiniMap
-      ? rect(showNetwork ? availableWidth : 0, height - size, size, size)
-      : null,
-    smallView: 'none',
-    scaleLeft: undefined,
-  };
-}
-
 let _cachedKey = '';
 let _cachedLayout: SimulatorLayout | null = null;
 
@@ -374,18 +308,11 @@ export function resizeSimulatorLayout(
       layoutEl?.clientWidth ||
       window.innerWidth,
   );
-  const controlPanelEl =
-    document.getElementById('trainingManagerPanel') ??
-    document.getElementById('trafficStatsPanel');
   const phoneNav = document.querySelector('phone-nav');
   const input: LayoutInput = {
     ...panelState,
     viewportWidth,
     viewportHeight: window.innerHeight,
-    // With the controls hidden the panel is a card that takes no room.
-    controlPanelWidth: panelState.controlsHidden
-      ? 0
-      : (controlPanelEl?.getBoundingClientRect().width ?? 0),
     phoneBottom:
       phoneNav && viewportWidth <= PHONE_MAX_WIDTH
         ? phoneNav.getBoundingClientRect().height
@@ -405,9 +332,7 @@ export function resizeSimulatorLayout(
   _cachedLayout = layout;
 
   // ── Batch all DOM writes ──
-  if (layout.arrangement === 'columns')
-    applyColumns(canvases, layout, input.layoutMode);
-  else applyPlaced(canvases, layout);
+  applyPlaced(canvases, layout);
 
   // The race page has no element around its canvases but the body.
   const pageEl =
@@ -465,34 +390,4 @@ function applyPlaced(
     canvas.style.left = `${area.x}px`;
     canvas.style.top = `${area.y}px`;
   }
-  canvases.miniMapCanvas.classList.remove('floating');
-}
-
-function applyColumns(
-  canvases: LayoutCanvases,
-  { map, camera, network, miniMap }: SimulatorLayout,
-  layoutMode: LayoutMode,
-): void {
-  const { gameCanvas, networkCanvas, miniMapCanvas, cameraCanvas } = canvases;
-  // Back in the flow, after a docked page became as narrow as a phone.
-  for (const canvas of [
-    gameCanvas,
-    networkCanvas,
-    miniMapCanvas,
-    cameraCanvas,
-  ]) {
-    canvas.style.position = '';
-    canvas.style.left = '';
-    canvas.style.top = '';
-  }
-
-  applySize(gameCanvas, map);
-  applySize(cameraCanvas, camera);
-  applySize(networkCanvas, network);
-  applySize(miniMapCanvas, miniMap);
-  miniMapCanvas.classList.toggle('floating', !!miniMap && !network);
-
-  const mapFirst = !camera || layoutMode === 'topview-big';
-  gameCanvas.style.order = mapFirst ? '0' : '1';
-  if (camera) cameraCanvas.style.order = mapFirst ? '1' : '0';
 }

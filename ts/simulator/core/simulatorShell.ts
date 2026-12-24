@@ -98,8 +98,11 @@ export abstract class SimulatorShell {
   // `openWorldView()`, which disposes the previous world's first.
   #worldView: WorldView | null = null;
 
-  /** How this page arranges its canvases (see `layoutManager.ts`). */
-  protected arrangement: LayoutArrangement = 'columns';
+  /**
+   * How this page arranges its canvases (see `layoutManager.ts`); `null` = the
+   * page sizes them itself (the race with a phone or a webcam).
+   */
+  protected arrangement: LayoutArrangement | null = null;
   /** Docked pages: with 3D large, show the map as a strip (simple road). */
   mapStrip: boolean = false;
   #phoneNav: PhoneNavElement | null = null;
@@ -325,6 +328,8 @@ export abstract class SimulatorShell {
    * Called from the subclass draw pass (before the viewport reset).
    */
   resizeLayout(): void {
+    const { arrangement } = this;
+    if (!arrangement) return;
     this.#canvasLayout = resizeSimulatorLayout(
       {
         gameCanvas: this.gameCanvas,
@@ -333,7 +338,7 @@ export abstract class SimulatorShell {
         cameraCanvas: this.cameraCanvas,
       },
       {
-        arrangement: this.arrangement,
+        arrangement,
         mapStrip: this.mapStrip,
         showSidePanel: this.layoutToolbar.showSidePanel,
         controlsHidden: this.toolbarPanel.controlsHidden,
@@ -436,14 +441,10 @@ export abstract class SimulatorShell {
   }
 
   /**
-   * Whether the mini-map paints the map's green and grey: where it floats over
-   * the map (no network beside it). A docked mini-map is always black with
-   * white roads, whichever tab of the panel is open.
+   * Whether the mini-map paints the map's green and grey. It is always black
+   * with white roads, whichever tab of the panel is open.
    */
-  get miniMapGreenPalette(): boolean {
-    if (this.arrangement === 'docked') return false;
-    return this.layoutToolbar.showMiniMap && !this.layoutToolbar.showVisualizer;
-  }
+  readonly miniMapGreenPalette: boolean = false;
 
   /**
    * Record one frame of vehicle occupancy into the heatmap. No-op when the
