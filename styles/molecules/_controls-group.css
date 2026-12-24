@@ -32,46 +32,9 @@ editor-toolbar .controls-group {
   margin: 0 var(--space-1);
 }
 
-.border-mode-group {
-  display: flex;
-  gap: var(--space-0\.5);
-  flex: 0 0 auto;
-  height: var(--space-8);
-  align-items: center;
-}
-
 .tracking-car-picker .num-btn:disabled {
   cursor: not-allowed;
   opacity: 0.5;
-}
-
-.spawn-car-picker {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.spawn-car-select {
-  height: var(--space-8);
-  max-width: 140px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-bg-active);
-  color: var(--color-text-primary);
-  font-size: var(--text-md);
-  padding: 0 var(--space-1\.5);
-  cursor: pointer;
-}
-
-.spawn-car-select option {
-  color: var(--color-text-inverse);
-}
-
-.controls-divider {
-  width: 1px;
-  height: var(--space-7);
-  background-color: var(--color-border-default);
-  margin: 0 var(--space-1\.5);
 }
 
 /* ── Parts of the playback bar ────────────────────────────────────── */

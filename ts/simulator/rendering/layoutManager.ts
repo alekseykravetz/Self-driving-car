@@ -486,10 +486,6 @@ function applyColumns(
     canvas.style.top = '';
   }
 
-  const rightPanel = document.getElementById('rightPanel');
-  if (rightPanel)
-    rightPanel.style.display = network || miniMap ? 'flex' : 'none';
-
   applySize(gameCanvas, map);
   applySize(cameraCanvas, camera);
   applySize(networkCanvas, network);

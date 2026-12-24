@@ -24,16 +24,11 @@
 @import './atoms/_page-error.css' layer(atoms);
 
 /* ── Molecules ──────────────────────────────────────────────────── */
-@import './molecules/_stat-row.css' layer(molecules);
-@import './molecules/_toggle-row.css' layer(molecules);
 @import './molecules/_num-input-row.css' layer(molecules);
-@import './molecules/_btn-group.css' layer(molecules);
 @import './molecules/_param-grid.css' layer(molecules);
 @import './molecules/_controls-group.css' layer(molecules);
 @import './molecules/_asset-picker.css' layer(molecules);
 @import './molecules/_collapsible.css' layer(molecules);
-@import './molecules/_collapsible-toolbar.css' layer(molecules);
-@import './molecules/_view-toggles.css' layer(molecules);
 @import './molecules/_shortcuts-keys.css' layer(molecules);
 @import './molecules/_tool-rail.css' layer(molecules);
 @import './molecules/_tool-menu.css' layer(molecules);

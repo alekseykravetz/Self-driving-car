@@ -357,25 +357,20 @@ have been replaced by this single, coherent set.
 
 Compound groups — composed from atoms to form reusable UI patterns.
 
-| File                       | Components / Usage                                                                                                                                 |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `_stat-row.css`            | Label + value rows (training panel stats)                                                                                                          |
-| `_toggle-row.css`          | Label + toggle switch rows                                                                                                                         |
-| `_num-input-row.css`       | Label + number input rows (parameter editors)                                                                                                      |
-| `_btn-group.css`           | Button groups (radio-style toolbar groups, mode selectors)                                                                                         |
-| `_param-grid.css`          | Grid layout for parameter columns                                                                                                                  |
-| `_controls-group.css`      | Control group wrappers and the parts of the playback bar (time, FPS, best-car picker, `.bar-btn` text buttons)                                     |
-| `_asset-picker.css`        | World/car asset picker popovers                                                                                                                    |
-| `_collapsible.css`         | Collapsible section (`.collapsible-header`, `.collapsible-body`)                                                                                   |
-| `_collapsible-toolbar.css` | Collapse button / body wrapper / collapsed summary of `makeToolbarCollapsible()` (`ts/ui/molecules/collapsibleToolbar.ts`); no toolbar uses it now |
-| `_view-toggles.css`        | Viewport mode toggles (mouse vs touchpad)                                                                                                          |
-| `_shortcuts-keys.css`      | Shortcut key cap display (keyboard toolbar)                                                                                                        |
-| `_tool-rail.css`           | The tool rail: labelled icon buttons that open menus                                                                                               |
-| `_tool-menu.css`           | A tool menu and its rows (`.menu-row`)                                                                                                             |
-| `_tool-options.css`        | `<tool-options>` — the options of the editor's active tool, with their keys                                                                        |
-| `_phone-nav.css`           | `<phone-nav>` — the buttons at the bottom of a phone                                                                                               |
-| `_swap-views-btn.css`      | `#swapViewsBtn` — the button on a small view that makes it the large one                                                                           |
-| `_generation-progress.css` | `<generation-progress>` — full-screen progress overlay for OSM import / Regenerate items                                                           |
+| File                       | Components / Usage                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `_num-input-row.css`       | Label + number input rows (parameter editors)                                                                  |
+| `_param-grid.css`          | Grid layout for parameter columns                                                                              |
+| `_controls-group.css`      | Control group wrappers and the parts of the playback bar (time, FPS, best-car picker, `.bar-btn` text buttons) |
+| `_asset-picker.css`        | World/car asset picker popovers                                                                                |
+| `_collapsible.css`         | Collapsible section (`.collapsible-header`, `.collapsible-body`)                                               |
+| `_shortcuts-keys.css`      | Shortcut key cap display (keyboard toolbar)                                                                    |
+| `_tool-rail.css`           | The tool rail: labelled icon buttons that open menus                                                           |
+| `_tool-menu.css`           | A tool menu and its rows (`.menu-row`)                                                                         |
+| `_tool-options.css`        | `<tool-options>` — the options of the editor's active tool, with their keys                                    |
+| `_phone-nav.css`           | `<phone-nav>` — the buttons at the bottom of a phone                                                           |
+| `_swap-views-btn.css`      | `#swapViewsBtn` — the button on a small view that makes it the large one                                       |
+| `_generation-progress.css` | `<generation-progress>` — full-screen progress overlay for OSM import / Regenerate items                       |
 
 ### Controls over the map
 
@@ -577,9 +572,9 @@ styles/
   tokens.css              ← design tokens (CSS custom properties for colors, spacing, typography, radii, shadows)
   atoms/                  ← smallest reusable: _base.css (the `base` layer), _button.css, _label.css, _badge.css,
   │                          _key-indicator.css, _toolbar-btn.css, _icon.css, _tooltip.css, _page-error.css
-  molecules/              ← compound groups: _stat-row.css, _toggle-row.css, _num-input-row.css, _btn-group.css,
+  molecules/              ← compound groups: _num-input-row.css,
   │                          _param-grid.css, _controls-group.css, _asset-picker.css, _collapsible.css,
-  │                          _collapsible-toolbar.css, _view-toggles.css, _shortcuts-keys.css,
+  │                          _shortcuts-keys.css,
   │                          _tool-rail.css, _tool-menu.css, _tool-options.css, _phone-nav.css, _swap-views-btn.css,
   │                          _generation-progress.css, _preview-simulator.css
   organisms/              ← full feature panels: _toolbar-panel.css, _modals.css, _training-panel.css,
