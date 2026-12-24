@@ -11,6 +11,7 @@ import {
   type SignageLanguage,
 } from '../../world/signageLanguage.js';
 import type { BrushState, SegmentMetadata } from '../../world/types.js';
+import { PanelTabs } from '../molecules/panelTabs.js';
 
 // Canonical definitions live in the world domain; re-exported so UI-side
 // consumers can keep importing them from the panel.
@@ -77,6 +78,7 @@ export class WorldEditorPanelElement extends HTMLElement {
     this.#rendered = true;
     this.id = 'worldEditorPanel';
     this.innerHTML = WORLD_EDITOR_PANEL_TEMPLATE;
+    new PanelTabs(this);
     this.#cacheDom();
     this.#populateRoadTypeDropdown();
     this.#wireEvents();
@@ -132,12 +134,17 @@ export class WorldEditorPanelElement extends HTMLElement {
     });
 
     this.#oneWayCheck?.addEventListener('change', () => {
-      this.#brushState.oneWay = this.#oneWayCheck!.checked;
+      const on = this.#oneWayCheck!.checked;
+      this.#brushState.oneWay = on;
+      // For the next road the drawing tool goes by its O mode.
+      if (!this.#inspectMode) this.setToggleOActive(on);
       this.#notifyBrushChange();
     });
 
     this.#separatedCheck?.addEventListener('change', () => {
-      this.#brushState.separated = this.#separatedCheck!.checked;
+      const on = this.#separatedCheck!.checked;
+      this.#brushState.separated = on;
+      if (!this.#inspectMode) this.setToggleHActive(on);
       this.#notifyBrushChange();
     });
 

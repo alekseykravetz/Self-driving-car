@@ -53,6 +53,11 @@ export class LayoutToolbarElement extends HTMLElement {
   useDockedLayout(): void {
     const sidePanel = this.querySelector<HTMLElement>('#showSidePanel');
     if (sidePanel) sidePanel.style.display = '';
+    this.hideVisualizerSwitch();
+  }
+
+  /** For a page where this menu does not switch a network. */
+  hideVisualizerSwitch(): void {
     const visualizer = this.querySelector<HTMLElement>('#showVisualizer');
     if (visualizer) visualizer.style.display = 'none';
   }

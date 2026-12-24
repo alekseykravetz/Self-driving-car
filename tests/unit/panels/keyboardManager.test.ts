@@ -371,6 +371,36 @@ describe('KeyboardManager', () => {
     });
   });
 
+  describe('trigger', () => {
+    it('runs a momentary binding as its key does', () => {
+      const onKeyDown = vi.fn();
+      km.pushBindings([
+        createBinding({ id: 'm', kind: 'momentary', handler: { onKeyDown } }),
+      ]);
+      km.trigger('m');
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+      expect(toolbar.flash).toHaveBeenCalledWith('m');
+
+      km.popBindings();
+      km.trigger('m');
+      expect(onKeyDown, 'gone with its tool').toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing for a toggle', () => {
+      const onActivate = vi.fn();
+      km.setBindings([
+        createBinding({
+          id: 't',
+          kind: 'toggle',
+          toggle: { onActivate, onDeactivate: vi.fn() },
+        }),
+      ]);
+      km.trigger('t');
+      expect(onActivate).not.toHaveBeenCalled();
+      expect(toolbar.flash).not.toHaveBeenCalled();
+    });
+  });
+
   describe('dispose', () => {
     it('can be called without error', () => {
       expect(() => km.dispose()).not.toThrow();

@@ -1565,12 +1565,13 @@ the result and returns it. It runs in every drawn frame, so it compares all its
 inputs with the last call first and writes nothing when they are the same:
 setting `canvas.width` clears the canvas.
 
-A page has one of two arrangements (`SimulatorShell.arrangement`):
+A page has one of three arrangements (`SimulatorShell.arrangement`):
 
-| Arrangement | Pages                                      |
-| ----------- | ------------------------------------------ |
-| `docked`    | Training, live traffic and human training  |
-| `columns`   | Race (no panel), and every page on a phone |
+| Arrangement | Pages                                     |
+| ----------- | ----------------------------------------- |
+| `docked`    | Training, live traffic and human training |
+| `race`      | Race, in its default mode                 |
+| `columns`   | Every other page on a phone               |
 
 ### Docked
 
@@ -1604,6 +1605,14 @@ view. For a window `W × H`, with `M = W − P`:
   two panels are hidden.
 - A window of 768 px or less gets the columns, with no network and no mini-map,
   until the phone layout exists.
+
+### Race
+
+No panel. The large view is the whole window, the small one an inset of 320 × 200
+at the top right, 16 px from the edges. The mini-map is 250 × 250, 20 px from the
+bottom and right edges. `data-small-view="inset"` and `data-large` go on `<body>`,
+because this page has no `#simulatorLayout`. On a phone the map is the upper half
+and the 3D view the lower half, and both are always shown.
 
 ### Columns
 

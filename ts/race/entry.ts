@@ -7,6 +7,7 @@ import { bootPage } from '../ui/atoms/bootPage.js';
 import { requireById } from '../ui/atoms/dom.js';
 import { StoreManager } from '../store/storeManager.js';
 import { SimulatorPageHost } from '../simulator/views/simulatorPageHost.js';
+import { RACE_MINI_MAP_SIZE } from '../simulator/rendering/layoutManager.js';
 import { RaceSimulator } from '../simulator/racing/raceSimulator.js';
 import { CameraControls } from '../car/controls/cameraControls.js';
 import { PhoneControls } from '../car/controls/phoneControls.js';
@@ -22,24 +23,27 @@ void bootPage(async () => {
   const params = new URLSearchParams(window.location.search);
   const mode = params.get('mode') || 'default';
 
-  gameCanvas.width = window.innerWidth;
-  cameraCanvas.width = window.innerWidth;
-  document.body.style.flexDirection = 'column';
-
-  const rightPanelWidth = 250;
-  miniMapCanvas.width = rightPanelWidth;
-  miniMapCanvas.height = rightPanelWidth;
+  miniMapCanvas.width = RACE_MINI_MAP_SIZE;
+  miniMapCanvas.height = RACE_MINI_MAP_SIZE;
 
   let controls: ControlSource | null = null;
 
-  if (mode === 'camera') {
+  // Phone and camera mode: 3D over the whole window and no map, sized once.
+  // The default mode has a layout, which `RaceSimulator` applies.
+  if (mode === 'camera' || mode === 'phone') {
+    gameCanvas.width = window.innerWidth;
     gameCanvas.height = 0;
+    cameraCanvas.width = window.innerWidth;
     cameraCanvas.height = window.innerHeight;
+    document.body.style.flexDirection = 'column';
+    statistics.style.width = `${RACE_MINI_MAP_SIZE}px`;
+    statistics.style.height = `${window.innerHeight - 60 - RACE_MINI_MAP_SIZE}px`;
+  }
+
+  if (mode === 'camera') {
     ironManCanvas.style.display = '';
     controls = new CameraControls(ironManCanvas);
   } else if (mode === 'phone') {
-    gameCanvas.height = 0;
-    cameraCanvas.height = window.innerHeight;
     cameraCanvas.style.cssText =
       'top:50%;left:50%;position:absolute;transform:translate(-50%,-50%)';
     miniMapCanvas.style.display = 'none';
@@ -49,13 +53,7 @@ void bootPage(async () => {
     document.addEventListener('click', () => {
       document.body.requestFullscreen?.();
     });
-  } else {
-    gameCanvas.height = window.innerHeight / 2;
-    cameraCanvas.height = window.innerHeight / 2;
   }
-
-  statistics.style.width = `${rightPanelWidth}px`;
-  statistics.style.height = `${window.innerHeight - 60 - rightPanelWidth}px`;
 
   // Build the selected world in time slices first, so a city-sized world
   // shows a progress bar instead of freezing the page.

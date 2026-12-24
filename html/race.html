@@ -72,11 +72,20 @@
     <canvas id="ironManCanvas" style="display: none"></canvas>
     <canvas id="networkCanvas" style="display: none"></canvas>
     <canvas id="miniMapCanvas" class="miniMap"></canvas>
+    <button type="button" id="swapViewsBtn" class="swap-views-btn">
+      <span class="swap-to-camera">
+        <app-icon name="video"></app-icon> Make 3D large
+      </span>
+      <span class="swap-to-map">
+        <app-icon name="map"></app-icon> Make map large
+      </span>
+    </button>
     <div id="statistics"></div>
     <div id="counter"></div>
 
     <div id="simulatorToolbar">
       <world-setup>
+        <!-- The default mode shows it; phone and camera mode have one view. -->
         <layout-toolbar data-slot="view" style="display: none"></layout-toolbar>
       </world-setup>
     </div>

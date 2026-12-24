@@ -426,6 +426,7 @@ into three layers under `ts/ui/`:
 | `shortcutsToolbar.ts`             | `<shortcuts-toolbar>`      | Per-page keyboard-shortcut indicators (momentary flash + click-latch toggles)                                                         |
 | `shortcutsToolbarTemplate.ts`     | —                          | HTML template for the shortcuts toolbar                                                                                               |
 | `editorToolbar.ts`                | `<editor-toolbar>`         | Editor-mode buttons (Graph, Marking, Stop, Start, Light, etc.)                                                                        |
+| `toolOptions.ts`                  | `<tool-options>`           | The options of the editor's active tool, each with its key                                                                            |
 | `editorToolbarTemplate.ts`        | —                          | HTML template for the editor toolbar                                                                                                  |
 
 **Organism-level panels:**
@@ -866,7 +867,7 @@ ts/
     atoms/                ← smallest building blocks: appIcon.ts, iconRegistry.ts, tooltip.ts, html.ts,
     │                         dom.ts (checked page lookups), slots.ts, bootPage.ts, pageError.ts
     molecules/            ← compound components: collapsibleToolbar (collapse helper), toolRail, panelTabs, sidePanelParts, resizableCard, menuRow, shortcutsToolbar,
-    │                         worldLayersToolbar, editorToolbar, layoutToolbar, animationLoopToolbar,
+    │                         worldLayersToolbar, editorToolbar, toolOptions, layoutToolbar, animationLoopToolbar,
     │                         modeControls, numInputRow, carConfigForm, carConfigPanel,
     │                         generationProgress, previewSimulator
     organisms/            ← full feature panels: trainingPanel (+ poolTable), trainingInitModal,
@@ -880,7 +881,7 @@ ts/
 - **Molecules**: single-purpose compound UI (custom elements and their helpers) that needs no data access — see "UI tiers" under Enforced rules for what they may import.
 - **Organisms**: feature panels that read the store, stored data or simulation services.
 - **Styles of the two reusable tiers carry no `#id` selector.** `styles/atoms/` and `styles/molecules/` still hold 53 of them, frozen in `scripts/check-repo.baseline.json` (`css-id-selector`): a new one fails `check:repo`; style by tag name or class.
-- **Custom-element convention** (golden file `ts/ui/organisms/trafficPanel.ts`; checked for all 16 elements by `tests/unit/panels/customElements.test.ts`):
+- **Custom-element convention** (golden file `ts/ui/organisms/trafficPanel.ts`; checked for every element by `tests/unit/panels/customElements.test.ts`):
   - Render once, in `connectedCallback`, behind a private `#rendered` flag — connecting an element again keeps its DOM, state and listeners.
   - The constructor writes nothing to the element (no `this.id`, attribute, class or child): `document.createElement(tag)` throws in a browser otherwise. An element whose CSS is keyed on an id sets `this.id` first thing in `connectedCallback`.
   - Outward API is `setXListener(cb)`; inward API is plain methods taking data. No `set onX` property setters and no `setOnX`. (Still open: `configureSelectors({...})` and the modals' `open({ onStart, onCancel })` take callbacks in an options object.)

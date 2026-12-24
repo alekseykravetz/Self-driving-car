@@ -168,11 +168,6 @@
     height: 640px;
   }
 
-  .gallery-sidebar {
-    width: 260px;
-    max-width: 100%;
-  }
-
   /* A panel that fills the window's height on its page. */
   .gallery-panel {
     width: var(--size-side-panel);

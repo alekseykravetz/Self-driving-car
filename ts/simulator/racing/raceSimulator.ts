@@ -64,6 +64,8 @@ export class RaceSimulator extends SimulatorShell {
     this.controls = controls;
 
     this.racePanel = new RacePanel();
+    // The phone and the camera mode have canvas sizes of their own.
+    if (!controls) this.#useWindowLayout();
     this.racePanel.configureToolbar({
       carMode: 'multi',
       onWorldSelected: (entry) =>
@@ -88,6 +90,19 @@ export class RaceSimulator extends SimulatorShell {
     }
 
     this.animate(0);
+  }
+
+  /** 3D fills the window, the map is an inset; the View menu changes it. */
+  #useWindowLayout(): void {
+    const { layoutToolbar } = this;
+    this.arrangement = 'race';
+    layoutToolbar.style.display = '';
+    layoutToolbar.hideVisualizerSwitch();
+    layoutToolbar.setVisualizerShown(false);
+    layoutToolbar.setDefaultLayoutMode('camera-big');
+    this.connectSwapButton();
+    this.racePanel.showOrderList();
+    this.resizeLayout();
   }
 
   #generateCars(): Car[] {
@@ -326,6 +341,9 @@ export class RaceSimulator extends SimulatorShell {
     )
       return;
 
+    const windowLayout = this.arrangement === 'race';
+    if (windowLayout) this.resizeLayout();
+
     const trackTarget = this.#getTrackTarget();
     const worldBestCar = trackTarget ?? this.#myCar;
 
@@ -353,6 +371,7 @@ export class RaceSimulator extends SimulatorShell {
     const rotationTarget = trackTarget ?? this.#myCar;
     this.miniMapCanvas.style.transform = `rotate(${rotationTarget.angle}rad)`;
 
+    if (windowLayout && !this.cameraShown) return;
     const cameraTarget = trackTarget ?? this.#myCar;
     this.camera.render(this.cameraCtx, this.#world, {
       keyCar: this.#myCar,

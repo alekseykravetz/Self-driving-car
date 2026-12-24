@@ -74,6 +74,28 @@ describe('EditorToolbarElement', () => {
     expect(dataModes).toContain('inspect');
   });
 
+  it('says what the active tool does, or what it is told to say', () => {
+    const hint = (): string => el.querySelector('.editor-hint')!.textContent;
+    const forGraph = hint();
+    expect(forGraph).not.toBe('');
+    el.showHint('Click where the path starts');
+    expect(hint()).toBe('Click where the path starts');
+    el.showHint(null);
+    expect(hint()).toBe(forGraph);
+    el.highlightMode('inspect');
+    expect(hint()).not.toBe(forGraph);
+  });
+
+  it('names every tool and marks the active one', () => {
+    el.setMode('stop');
+    for (const btn of el.querySelectorAll('.editor-mode-btn')) {
+      expect(btn.querySelector('.tool-name')!.textContent).not.toBe('');
+      expect(btn.getAttribute('aria-pressed')).toBe(
+        String(btn.id === 'stopBtn'),
+      );
+    }
+  });
+
   it('inspect button fires mode change listener with inspect', () => {
     const listener = vi.fn();
     el.setModeChangeListener(listener);

@@ -98,6 +98,15 @@ Example — a toggle key:
 
 ---
 
+## Pressing a shortcut from a button
+
+`KeyboardManager.trigger(id)` runs a momentary binding as its key would and
+flashes its indicator; for a toggle or an unknown id it does nothing.
+`setToggleActive(id, on)` is the call for a toggle. The world editor's
+`<tool-options>` buttons use both.
+
+---
+
 ## LatchedToggle (`ts/input/latchedToggle.ts`)
 
 A reusable state machine that replaces four copies of identical held/latched

@@ -79,6 +79,50 @@ describe('WorldEditorPanelElement', () => {
     expect(oneWayCheck.checked).toBe(true);
   });
 
+  it('the switches of the next road set the modes of the drawing tool', () => {
+    const flip = (id: string, on: boolean): void => {
+      const box = el.querySelector<HTMLInputElement>(`#${id}`)!;
+      box.checked = on;
+      box.dispatchEvent(new Event('change'));
+    };
+    const onToggleO = vi.fn();
+    const onToggleH = vi.fn();
+    el.setToggleOListener(onToggleO);
+    el.setToggleHListener(onToggleH);
+    flip('wepOneWay', true);
+    flip('wepSeparated', true);
+    flip('wepOneWay', false);
+    expect(onToggleO.mock.calls).toEqual([[true], [false]]);
+    expect(onToggleH.mock.calls).toEqual([[true]]);
+    expect(el.getBrushState()).toMatchObject({
+      oneWay: false,
+      separated: true,
+    });
+  });
+
+  it('the switches of an inspected road leave the drawing tool alone', () => {
+    el.showSegmentMetadata({
+      highwayType: 'primary',
+      lanes: 2,
+      oneWay: false,
+      separated: false,
+      name: undefined,
+      maxSpeed: undefined,
+      ref: undefined,
+      bridge: undefined,
+      laneMarkings: undefined,
+    });
+    const onToggleO = vi.fn();
+    const onChange = vi.fn();
+    el.setToggleOListener(onToggleO);
+    el.setMetadataChangeListener(onChange);
+    const box = el.querySelector<HTMLInputElement>('#wepOneWay')!;
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    expect(onToggleO).not.toHaveBeenCalled();
+    expect(onChange.mock.calls[0][0]).toMatchObject({ oneWay: true });
+  });
+
   it('toggling O indicator fires the respective listener', () => {
     const listener = vi.fn();
     el.setToggleOListener(listener);

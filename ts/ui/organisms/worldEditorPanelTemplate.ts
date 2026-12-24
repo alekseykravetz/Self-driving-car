@@ -1,17 +1,125 @@
+import type { IconName } from '../atoms/iconRegistry.js';
+import { menuRowContent } from '../molecules/menuRow.js';
+import { panelTabHtml } from '../molecules/sidePanelParts.js';
+
+/** An on/off property of a road: a whole row that can be clicked. */
+function switchRow(
+  id: string,
+  icon: IconName,
+  name: string,
+  checked = false,
+): string {
+  return `
+        <label class="menu-row">
+          ${menuRowContent(icon, name)}
+          <input type="checkbox" class="menu-switch" id="${id}"${checked ? ' checked' : ''}>
+        </label>`;
+}
+
 export const WORLD_EDITOR_PANEL_TEMPLATE = `
-  <div class="wep-panel">
-    <div class="panel-section wep-section" id="wepRoadTypeSection">
-      <div class="section-title section-title-toggle" id="wepRoadTypeToggle">
-        <span class="section-title-text">Road Type</span>
-        <span class="collapse-caret">▶</span>
+  <div class="wep-panel side-panel">
+    <div class="panel-tabs">
+      ${panelTabHtml('road', 'road', 'Road')}
+      ${panelTabHtml('names', 'edit', 'Names')}
+    </div>
+
+    <div class="panel-tab-body" data-tab-panel="road">
+      <div class="wep-section" id="wepRoadTypeSection">
+        <div class="section-title section-title-toggle" id="wepRoadTypeToggle">
+          <span class="section-title-text">Road type</span>
+          <span class="collapse-caret">▶</span>
+        </div>
+        <div class="wep-section-content">
+          <select id="wepRoadType" class="wep-select" aria-label="Road type">
+            <option value="">Default (Residential)</option>
+          </select>
+          <span id="wepAutoSetHint" class="wep-auto-hint">Auto-set: —</span>
+        </div>
       </div>
-      <div class="wep-section-content">
-        <select id="wepRoadType" class="wep-select">
-          <option value="">Default (Residential)</option>
-        </select>
-        <span id="wepAutoSetHint" class="wep-auto-hint">Auto-set: —</span>
-        <div class="wep-field">
-          <label class="wep-field-label">Labels</label>
+
+      <div class="wep-section" id="wepPropertiesSection">
+        <div class="section-title section-title-toggle" id="wepPropertiesToggle">
+          <span class="section-title-text">Properties</span>
+          <span class="collapse-caret">▶</span>
+        </div>
+        <div class="wep-section-content">
+          <div class="ctrl">
+            <label class="ctrl-label" for="wepLanes">Lanes</label>
+            <div class="num-input-row">
+              <button type="button" class="num-btn" id="wepLanesDec" aria-label="Fewer lanes"><app-icon name="minus"></app-icon></button>
+              <input type="number" id="wepLanes" value="2" min="1" max="8" step="1">
+              <button type="button" class="num-btn" id="wepLanesInc" aria-label="More lanes"><app-icon name="plus"></app-icon></button>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label class="ctrl-label" for="wepMaxSpeed">Max speed</label>
+            <div class="num-input-row">
+              <button type="button" class="num-btn wep-clear-btn" id="wepMaxSpeedClear" title="Clear max speed (unset)" aria-label="Clear max speed"><app-icon name="close"></app-icon></button>
+              <button type="button" class="num-btn" id="wepMaxSpeedDec" aria-label="Slower"><app-icon name="minus"></app-icon></button>
+              <input type="number" id="wepMaxSpeed" min="0" step="any" placeholder="km/h">
+              <button type="button" class="num-btn" id="wepMaxSpeedInc" aria-label="Faster"><app-icon name="plus"></app-icon></button>
+            </div>
+          </div>
+          ${switchRow('wepOneWay', 'road', 'One-way')}
+          ${switchRow('wepSeparated', 'dash', 'Hard separation')}
+          ${switchRow('wepBridge', 'corridor', 'Bridge')}
+          ${switchRow('wepLaneMarkings', 'marking', 'Lane markings', true)}
+          ${switchRow('wepParkingLeft', 'parking', 'Parking on the left')}
+          ${switchRow('wepParkingRight', 'parking', 'Parking on the right')}
+        </div>
+      </div>
+
+      <!-- The same switches are in <tool-options>, above the tool bar. -->
+      <div class="wep-section" id="wepPathToolsSection" hidden>
+        <div class="section-title section-title-toggle" id="wepPathToolsToggle">
+          <span class="section-title-text">Path Tools</span>
+          <span class="collapse-caret">▶</span>
+        </div>
+        <div class="wep-section-content">
+          <div class="wep-key-indicators">
+            <span class="key-indicator clickable" id="wepKeyO" data-tooltip="O — One-way road mode">O</span>
+            <span class="key-indicator clickable" id="wepKeyH" data-tooltip="H — Hard-separation road mode">H</span>
+            <span class="key-indicator clickable" id="wepKeyT" data-tooltip="T — Tunnel (open-ended) corridor mode">T</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-tab-body" data-tab-panel="names">
+        <div class="ctrl">
+          <label class="ctrl-label" for="wepName">Name</label>
+          <input type="text" id="wepName" placeholder="Street name">
+        </div>
+        <div class="ctrl">
+          <label class="ctrl-label" for="wepRef">Road number</label>
+          <input type="text" id="wepRef" placeholder="Road ref (e.g. A1)">
+        </div>
+        <div class="wep-subsection" id="wepLocalizedNamesSection">
+          <div class="section-title section-title-toggle" id="wepLocalizedNamesToggle">
+            <span class="section-title-text">Localized names</span>
+            <span class="collapse-caret">▶</span>
+          </div>
+          <div class="wep-subsection-content">
+        <div class="ctrl">
+          <label class="ctrl-label" for="wepNameEn">English</label>
+          <input type="text" id="wepNameEn" placeholder="name:en">
+        </div>
+        <div class="ctrl">
+          <label class="ctrl-label" for="wepNameHe">Hebrew</label>
+          <input type="text" id="wepNameHe" placeholder="name:he">
+        </div>
+        <div class="ctrl">
+          <label class="ctrl-label" for="wepNameAr">Arabic</label>
+          <input type="text" id="wepNameAr" placeholder="name:ar">
+        </div>
+        <div class="ctrl">
+          <label class="ctrl-label" for="wepNameRu">Russian</label>
+          <input type="text" id="wepNameRu" placeholder="name:ru">
+        </div>
+          </div>
+        </div>
+        <div class="ctrl">
+          <label class="ctrl-label" for="wepSignageLang">Names on the map</label>
           <select id="wepSignageLang" class="wep-select">
             <option value="native">Native</option>
             <option value="en">English</option>
@@ -20,97 +128,6 @@ export const WORLD_EDITOR_PANEL_TEMPLATE = `
             <option value="ru">Russian</option>
           </select>
         </div>
-      </div>
-    </div>
-
-    <div class="panel-section wep-section" id="wepPropertiesSection">
-      <div class="section-title section-title-toggle" id="wepPropertiesToggle">
-        <span class="section-title-text">Properties</span>
-        <span class="collapse-caret">▶</span>
-      </div>
-      <div class="wep-section-content">
-        <div class="wep-field">
-          <label class="wep-field-label">Lanes</label>
-          <div class="num-input-row num-input-row-sm">
-            <button type="button" class="num-btn" id="wepLanesDec">−</button>
-            <input type="number" id="wepLanes" value="2" min="1" max="8" step="1">
-            <button type="button" class="num-btn" id="wepLanesInc">+</button>
-          </div>
-        </div>
-        <label class="checkbox-label">
-          <input type="checkbox" id="wepOneWay"> One-way
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="wepSeparated"> Hard separation
-        </label>
-        <div class="wep-field">
-          <label class="wep-field-label">Name</label>
-          <input type="text" id="wepName" class="wep-text-input" placeholder="Street name">
-        </div>
-        <div class="wep-subsection collapsed" id="wepLocalizedNamesSection">
-          <div class="section-title section-title-toggle wep-subsection-title" id="wepLocalizedNamesToggle">
-            <span class="section-title-text">Localized names</span>
-            <span class="collapse-caret">▶</span>
-          </div>
-          <div class="wep-subsection-content">
-            <div class="wep-field">
-              <label class="wep-field-label">EN</label>
-              <input type="text" id="wepNameEn" class="wep-text-input" placeholder="name:en">
-            </div>
-            <div class="wep-field">
-              <label class="wep-field-label">HE</label>
-              <input type="text" id="wepNameHe" class="wep-text-input" placeholder="name:he">
-            </div>
-            <div class="wep-field">
-              <label class="wep-field-label">AR</label>
-              <input type="text" id="wepNameAr" class="wep-text-input" placeholder="name:ar">
-            </div>
-            <div class="wep-field">
-              <label class="wep-field-label">RU</label>
-              <input type="text" id="wepNameRu" class="wep-text-input" placeholder="name:ru">
-            </div>
-          </div>
-        </div>
-        <div class="wep-field">
-          <label class="wep-field-label">Max Speed</label>
-          <div class="num-input-row num-input-row-sm">
-            <button type="button" class="num-btn" id="wepMaxSpeedDec">−</button>
-            <input type="number" id="wepMaxSpeed" min="0" step="any" placeholder="km/h">
-            <button type="button" class="num-btn" id="wepMaxSpeedInc">+</button>
-            <button type="button" class="num-btn wep-clear-btn" id="wepMaxSpeedClear" title="Clear max speed (unset)"><app-icon name="close"></app-icon></button>
-          </div>
-        </div>
-        <div class="wep-field">
-          <label class="wep-field-label">Ref</label>
-          <input type="text" id="wepRef" class="wep-text-input" placeholder="Road ref (e.g. A1)">
-        </div>
-        <label class="checkbox-label">
-          <input type="checkbox" id="wepBridge"> Bridge
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="wepLaneMarkings" checked> Lane markings
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="wepParkingLeft"> Parking (left)
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="wepParkingRight"> Parking (right)
-        </label>
-      </div>
-    </div>
-
-    <div class="panel-section wep-section" id="wepPathToolsSection">
-      <div class="section-title section-title-toggle" id="wepPathToolsToggle">
-        <span class="section-title-text">Path Tools</span>
-        <span class="collapse-caret">▶</span>
-      </div>
-      <div class="wep-section-content">
-        <div class="wep-key-indicators">
-          <span class="key-indicator clickable" id="wepKeyO" data-tooltip="O — One-way road mode">O</span>
-          <span class="key-indicator clickable" id="wepKeyH" data-tooltip="H — Hard-separation road mode">H</span>
-          <span class="key-indicator clickable" id="wepKeyT" data-tooltip="T — Tunnel (open-ended) corridor mode">T</span>
-        </div>
-      </div>
     </div>
   </div>
 `;
