@@ -1409,6 +1409,64 @@ test.describe('Human training', () => {
     await expect.poll(() => view(page)).toEqual(start);
   });
 
+  /** The brain as it is saved now: neurons per layer, and its weights. */
+  const savedBrain = async (
+    page: Page,
+  ): Promise<{ layers: number[]; hiddenLayers: number[]; levels: string }> => {
+    await press(page, 'htSave');
+    const car = JSON.parse((await savedCar(page))!) as {
+      hiddenLayers: number[];
+      brain: { levels: { inputs: number[]; outputs: number[] }[] };
+    };
+    const { levels } = car.brain;
+    return {
+      layers: levels.map((level) => level.outputs.length),
+      hiddenLayers: car.hiddenLayers,
+      levels: JSON.stringify(levels),
+    };
+  };
+
+  test('other hidden layers rebuild the brain, another width keeps it', async ({
+    page,
+  }) => {
+    const before = await savedBrain(page);
+    expect(before.layers).toEqual([6, 4]);
+
+    await setNumber(page, 'carWidth', 30);
+    await press(page, 'applyCarConfigBtn');
+    expect(await savedBrain(page)).toEqual(before);
+
+    const hidden = await openControl(page, 'carHiddenLayers');
+    await hidden.fill('8, 5');
+    await hidden.blur();
+    await press(page, 'applyCarConfigBtn');
+    await expect(hidden).toHaveValue('8, 5');
+    expect(await savedBrain(page)).toMatchObject({
+      layers: [8, 5, 4],
+      hiddenLayers: [8, 5],
+    });
+  });
+
+  test('the start dialog keeps a saved brain unless its layers change', async ({
+    page,
+  }) => {
+    const before = await savedBrain(page);
+    const restart = async (layers?: string): Promise<void> => {
+      await page.reload();
+      if (layers) await page.locator('#htcCarHiddenLayers').fill(layers);
+      await page.locator('#htcStartBtn').click();
+      await runFrames(page, 2);
+    };
+    await restart();
+    expect(await savedBrain(page)).toEqual(before);
+    await restart('7');
+    expect((await savedBrain(page)).layers).toEqual([7, 4]);
+    // That brain is the saved one now, and comes back whole.
+    const after = await savedBrain(page);
+    await restart();
+    expect(await savedBrain(page)).toEqual(after);
+  });
+
   test('the brain tab shows the network, and its numbers on demand', async ({
     page,
   }) => {

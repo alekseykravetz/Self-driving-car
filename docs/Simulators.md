@@ -1325,7 +1325,7 @@ class HumanBackpropSimulator extends SimulatorShell {
    `humanTrainedCar` (the fields are editable, not locked). Its car-config
    controls match the training-init modal's layout and input styles.
 2. `#applyConfigAndCreateCar` creates a single KEYS car with the chosen config,
-   reusing the saved brain when its topology matches (else a fresh random
+   reusing the saved brain when every layer has the same size (else a fresh random
    brain — status shows "config changed, brain reset"). The chosen config is
    mirrored into the panel's inline Car Config section.
 3. `Car.setLearningFromHuman(true)` enables training. Training runs only on
