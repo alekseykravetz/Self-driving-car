@@ -38,6 +38,7 @@ import {
   updateSimpleCars,
 } from '../training/modes/simpleModeBehavior.js';
 import { generateInitialTraffic } from '../training/modes/trafficFactory.js';
+import { brainsCompatible } from '../../simulation/genetics/poolManager.js';
 import { downloadCarFiles } from '../../simulation/genetics/storageManager.js';
 import { readJson, remove, writeString } from '../../storage/localStore.js';
 import { pxPerFrameToKmh } from '../../math/worldUnits.js';
@@ -278,7 +279,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
 
     this.#car = new CarClass(opts);
     if (savedInfo) {
-      const brainLoaded = this.#tryLoadBrain(savedInfo, carConfig);
+      const brainLoaded = this.#tryLoadBrain(savedInfo);
       this.#setStatus(
         brainLoaded
           ? 'Brain: loaded from save'
@@ -313,24 +314,18 @@ export class HumanBackpropSimulator extends SimulatorShell {
     }
   }
 
-  #tryLoadBrain(savedInfo: CarInfo, config: CarInfo): boolean {
-    if (!savedInfo.brain) return false;
+  /**
+   * Give the new car the saved brain, if that has the same layers. The car was
+   * built with a random brain of the shape its config asks for (rays, state
+   * aware, hidden layers), so the two brains are compared.
+   */
+  #tryLoadBrain(savedInfo: CarInfo): boolean {
+    const car = this.#car;
     const savedBrain = CarBrainAdapter.deserialize(savedInfo.brain);
-    if (
-      !savedBrain ||
-      !CarBrainAdapter.brainsCompatible(
-        savedBrain,
-        config.sensor.rayCount,
-        config.sensor.stateAware ?? false,
-      )
-    ) {
+    if (!car || !savedBrain || !brainsCompatible(savedBrain, car.brain)) {
       return false;
     }
-    this.#car!.brain = savedBrain;
-    const nn = savedBrain;
-    this.#car!.hiddenLayers = nn.levels
-      .slice(0, -1)
-      .map((l) => l.outputs.length);
+    car.brain = savedBrain;
     return true;
   }
 
