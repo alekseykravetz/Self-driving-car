@@ -995,14 +995,6 @@ describe('SimulatorShell', () => {
   });
 
   describe('mini-map colours', () => {
-    it('columns: green only where the mini-map floats over the map', () => {
-      const { shell, toolbars } = createShell();
-      const layoutToolbar: { showVisualizer: boolean } = toolbars.layoutToolbar;
-      expect(shell.miniMapGreenPalette).toBe(false);
-      layoutToolbar.showVisualizer = false;
-      expect(shell.miniMapGreenPalette).toBe(true);
-    });
-
     it('docked: the same whichever tab is open', () => {
       class DockedShell extends TestShell {
         protected override arrangement = 'docked' as const;

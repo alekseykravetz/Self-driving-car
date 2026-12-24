@@ -1550,20 +1550,20 @@ deletes the saved brain (the live brain keeps driving).
 
 ## Layout Management (`ts/simulator/rendering/layoutManager.ts`)
 
-`computeSimulatorLayout(input)` is the arithmetic: window size, panel width and
+`computeSimulatorLayout(input)` is the arithmetic: window size and
 what is shown go in, one rectangle or `null` (not shown) per canvas comes out.
 `resizeSimulatorLayout(canvases, state, viewport)` measures the page, applies
 the result and returns it. It runs in every drawn frame, so it compares all its
 inputs with the last call first and writes nothing when they are the same:
 setting `canvas.width` clears the canvas.
 
-A page has one of three arrangements (`SimulatorShell.arrangement`):
+A page has one of two arrangements (`SimulatorShell.arrangement`), or `null` when
+it sizes its canvases itself (the race with a phone or a webcam):
 
-| Arrangement | Pages                                       |
-| ----------- | ------------------------------------------- |
-| `docked`    | Training, live traffic and human training   |
-| `race`      | Race, in its default mode                   |
-| `columns`   | None today; the default of `SimulatorShell` |
+| Arrangement | Pages                                     |
+| ----------- | ----------------------------------------- |
+| `docked`    | Training, live traffic and human training |
+| `race`      | Race, in its default mode                 |
 
 In a window of 899 px or less `docked` and `race` become the [phone](#phone)
 layout.
@@ -1596,7 +1596,7 @@ view. For a window `W × H`, with `M = W − P`:
   `layoutToolbar.setLayoutMode(mode)`.
 - **Hide controls** (`LayoutPanelState.controlsHidden`, from
   `<world-setup>`) makes P 0 like a hidden panel. `<training-panel>` is then a
-  card over the map that takes no room, so its size is not measured; the other
+  card over the map that takes no room; the other
   two panels are hidden.
 
 ### Race
@@ -1635,16 +1635,7 @@ rows there are. With `H' = H − phoneBottom`:
 - `applyMobileDefaults()` starts a phone without network and mini-map. The
   mini-map switch is kept for each of the two layouts, so a rotation restores it.
 - **Hide controls** leaves the large view, the playback bar and the pool card.
-- A page without `<phone-nav>` falls back to columns, or in the race to two
-  halves. `?mode=phone` removes the element: phone tilt has a layout of its own.
-
-### Columns
-
-Map, 3D view, network and panel side by side. The small view is 300 px wide (on
-a phone 40% of the room, at least 90 px), the network column 300 px, the panel
-as wide as it measures. The mini-map sits under the network; with the network
-hidden it floats over the bottom-left corner of the map
-(`#miniMapCanvas.floating`) and takes no width.
+- `?mode=phone` removes the element: phone tilt has a layout of its own.
 
 ---
 

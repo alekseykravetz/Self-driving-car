@@ -544,7 +544,7 @@ Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each
 
 ### One `localStorage` module
 
-`ts/storage/localStore.ts` (base layer) holds the key registry `LS_KEYS` (+ `LEGACY_LS_KEYS`, `TOOLBAR_COLLAPSED_PREFIX`), from which the Store panel's tracked-key list derives, and `readString` / `readJson` / `writeString` / `writeJson` / `remove`. Reads never throw (blocked storage and corrupt JSON read as "nothing saved"); writes return `false` when the browser refuses them — callers decide how to tell the user. A loaded file that does not fit is returned with `persisted: false`, stays usable until reload, and is never written as the stored selection (`StoreManager` keeps that selection in memory).
+`ts/storage/localStore.ts` (base layer) holds the key registry `LS_KEYS` (+ `LEGACY_LS_KEYS`), from which the Store panel's tracked-key list derives, and `readString` / `readJson` / `writeString` / `writeJson` / `remove`. Reads never throw (blocked storage and corrupt JSON read as "nothing saved"); writes return `false` when the browser refuses them — callers decide how to tell the user. A loaded file that does not fit is returned with `persisted: false`, stays usable until reload, and is never written as the stored selection (`StoreManager` keeps that selection in memory).
 
 ### Explicit save format
 

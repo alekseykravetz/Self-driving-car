@@ -13,24 +13,15 @@
     display: block;
   }
 
-  /* The controls lie over the views, not over the side columns (network and
-     panel). A narrow window has no room to spare beside the panel. */
+  /* The controls lie over the views, not over the side panel. */
   #simulatorLayout ~ #simulatorToolbar {
-    right: 500px;
-  }
-  @media (max-width: 1100px) {
-    #simulatorLayout ~ #simulatorToolbar {
-      right: 200px;
-    }
+    right: var(--size-side-panel);
   }
 
   /* Docked: script places the views over #simulatorLayout; only the side
      panel stays in the flow. */
   #simulatorLayout.docked {
     position: relative;
-  }
-  #simulatorLayout.docked ~ #simulatorToolbar {
-    right: var(--size-side-panel);
   }
   #simulatorLayout.docked[data-small-view='strip'] ~ #simulatorToolbar {
     right: calc(var(--size-side-panel) + var(--size-map-strip));
@@ -118,14 +109,6 @@
   #miniMapCanvas {
     background: var(--color-bg-dark);
     display: block;
-  }
-
-  #miniMapCanvas.floating {
-    position: fixed;
-    left: var(--space-5);
-    bottom: var(--space-5);
-    z-index: 5;
-    outline: var(--space-0\.5) solid var(--color-bg-dark);
   }
 
   #cameraCanvas {
