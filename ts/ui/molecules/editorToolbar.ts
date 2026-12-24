@@ -1,7 +1,11 @@
 import type { EditorType } from '../../world/types.js';
-import { EDITOR_TOOLBAR_TEMPLATE } from './editorToolbarTemplate.js';
+import {
+  EDITOR_HINTS,
+  EDITOR_TOOLBAR_TEMPLATE,
+} from './editorToolbarTemplate.js';
 
 export class EditorToolbarElement extends HTMLElement {
+  #mode: EditorType = 'graph';
   #onModeChange: ((mode: EditorType) => void) | null = null;
 
   /** Rendered once: a reconnect keeps the DOM, state and listeners. */
@@ -19,14 +23,11 @@ export class EditorToolbarElement extends HTMLElement {
         });
       },
     );
+    this.highlightMode('graph');
   }
 
   #setActiveMode(mode: EditorType): void {
-    this.querySelectorAll<HTMLButtonElement>('.editor-mode-btn').forEach(
-      (btn) => {
-        btn.classList.toggle('active', btn.dataset.mode === mode);
-      },
-    );
+    this.highlightMode(mode);
     this.#onModeChange?.(mode);
   }
 
@@ -40,11 +41,22 @@ export class EditorToolbarElement extends HTMLElement {
    * so the toolbar reflects state without re-triggering the switch.
    */
   highlightMode(mode: EditorType): void {
+    this.#mode = mode;
     this.querySelectorAll<HTMLButtonElement>('.editor-mode-btn').forEach(
       (btn) => {
-        btn.classList.toggle('active', btn.dataset.mode === mode);
+        const active = btn.dataset.mode === mode;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+        btn.querySelector('app-icon')?.toggleAttribute('animate', active);
       },
     );
+    this.showHint(null);
+  }
+
+  /** Say something else above the bar; `null`: what the active tool does. */
+  showHint(text: string | null): void {
+    const hint = this.querySelector('.editor-hint');
+    if (hint) hint.textContent = text ?? EDITOR_HINTS[this.#mode];
   }
 
   setModeChangeListener(listener: (mode: EditorType) => void): void {

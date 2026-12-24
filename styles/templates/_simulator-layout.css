@@ -100,29 +100,6 @@
   }
 
   /* On the second view: make it the large one. */
-  .swap-views-btn {
-    position: absolute;
-    top: var(--space-2);
-    right: var(--space-2);
-    z-index: 3;
-    display: none;
-    height: var(--size-touch-target);
-    margin: 0;
-    padding: 0 var(--space-3);
-    border-radius: var(--radius-lg);
-    outline: 1px solid var(--color-border-default);
-    background: var(--color-bg-glass);
-    color: var(--color-text-primary);
-    font-size: var(--text-md);
-    font-weight: var(--weight-semibold);
-    text-shadow: none;
-  }
-  .swap-views-btn:hover {
-    background: var(--color-bg-glass-hover);
-  }
-  .swap-views-btn:focus-visible {
-    outline: 2px solid var(--color-accent-green);
-  }
   .docked:is([data-small-view='panel'], [data-small-view='strip'])
     .swap-views-btn {
     display: flex;
@@ -133,15 +110,6 @@
   }
   .docked.panel-hidden[data-small-view='strip'] .swap-views-btn {
     right: calc(var(--size-edge-gap) + var(--space-2));
-  }
-  .swap-views-btn > span {
-    align-items: center;
-    gap: var(--space-1\.5);
-    display: none;
-  }
-  [data-large='map'] > .swap-views-btn > .swap-to-camera,
-  [data-large='camera'] > .swap-views-btn > .swap-to-map {
-    display: flex;
   }
 
   #gameCanvas {

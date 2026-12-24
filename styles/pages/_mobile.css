@@ -134,7 +134,7 @@
 
     /* Leave the editor's side panel free. */
     body:has(world-editor-panel) #simulatorToolbar {
-      right: 170px;
+      right: 140px;
     }
 
     /* A menu takes the place of the rail; its ✕ brings the rail back. */
@@ -298,11 +298,50 @@
       height: 100dvh;
     }
 
-    editor-toolbar {
-      /* World editor bottom toolbar stays visible on mobile, but only the Graph
-       editor + Inspect tools — the markings group and its divider are hidden. */
-      display: flex;
+    /* The order of the race stays as narrow as the mini-map under it. */
+    [data-small-view] > #statistics {
+      top: var(--size-rail-top);
+      width: 250px;
     }
+
+    /* The panel lies over the map. */
+    #editorDock {
+      right: 140px;
+      left: 0;
+      grid-template-columns: 0 minmax(0, 1fr) 0;
+      gap: var(--space-2);
+    }
+    /* The hint speaks of a mouse. */
+    .editor-hint {
+      display: none;
+    }
+    body:has(world-editor-panel) #miniMapCanvas {
+      bottom: calc(3 * var(--size-bar-space));
+    }
+    .wep-panel .ctrl:has(> .wep-select) {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .ctrl > .wep-select {
+      width: 100%;
+    }
+    .wep-panel .menu-row {
+      gap: var(--space-1);
+    }
+    /* Three buttons and a field do not fit in one line. */
+    .wep-panel .num-input-row {
+      flex-wrap: wrap;
+    }
+    .wep-panel .wep-clear-btn {
+      flex: 1 0 100%;
+      order: 1;
+      max-width: none;
+    }
+    .tool-option > kbd {
+      display: none;
+    }
+    /* World editor bottom toolbar stays visible on mobile, but only the Graph
+       editor + Inspect tools — the markings group and its divider are hidden. */
     #editorToolbar #editorMarkingsGroup,
     #editorMarkingsDivider {
       display: none;

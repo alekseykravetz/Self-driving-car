@@ -1,0 +1,38 @@
+/* The button on the small view that makes it the large one. The page's layout
+   shows it and places it; `data-large` names the view that is large now. */
+.swap-views-btn {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 3;
+  display: none;
+  height: var(--size-touch-target);
+  margin: 0;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-lg);
+  outline: 1px solid var(--color-border-default);
+  background: var(--color-bg-glass);
+  color: var(--color-text-primary);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  text-shadow: none;
+}
+
+.swap-views-btn:hover {
+  background: var(--color-bg-glass-hover);
+}
+
+.swap-views-btn:focus-visible {
+  outline: 2px solid var(--color-accent-green);
+}
+
+.swap-views-btn > span {
+  align-items: center;
+  gap: var(--space-1\.5);
+  display: none;
+}
+
+[data-large='map'] > .swap-views-btn > .swap-to-camera,
+[data-large='camera'] > .swap-views-btn > .swap-to-map {
+  display: flex;
+}

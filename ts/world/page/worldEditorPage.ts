@@ -46,12 +46,66 @@ import { WorldSetupElement } from '../../ui/organisms/worldSetup.js';
 import { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
 import { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
 import { EditorToolbarElement } from '../../ui/molecules/editorToolbar.js';
+import { ToolOptionsElement } from '../../ui/molecules/toolOptions.js';
+import type { ToolOption } from '../../ui/molecules/toolOptions.js';
 import { GenerationProgressElement } from '../../ui/molecules/generationProgress.js';
 import { WorldEditorPanelElement } from '../../ui/organisms/worldEditorPanel.js';
 import { optionalElement, requireElement } from '../../ui/atoms/dom.js';
 import { StoreWorldEditorPersistence } from './storeWorldEditorPersistence.js';
 import { FrameLoop } from '../../rendering/frameLoop.js';
 import { showPageError } from '../../ui/atoms/pageError.js';
+
+/** Size of the square mini-map, in the bottom-left corner of the map. */
+export const EDITOR_MINI_MAP_SIZE = 180;
+const EDGE_GAP = 16;
+
+/** The options of the tools that have any; the ids are their key bindings. */
+const TOOL_OPTIONS: Partial<Record<EditorType, ToolOption[]>> = {
+  graph: [
+    {
+      id: 'keyO',
+      label: 'One-way',
+      key: 'O',
+      title: 'Draw one-way roads (or hold O)',
+      toggle: true,
+    },
+    {
+      id: 'keyH',
+      label: 'Hard separation',
+      key: 'H',
+      title: 'Draw roads with a solid line between the directions (or hold H)',
+      toggle: true,
+    },
+    {
+      id: 'keyS',
+      label: 'Path start',
+      key: 'S',
+      title: 'Then click where the shortest path starts',
+    },
+    {
+      id: 'keyE',
+      label: 'Path end',
+      key: 'E',
+      title: 'Then click where the shortest path ends',
+    },
+    { id: 'keyC', label: 'Clear path', key: 'C', title: 'Clear the path' },
+  ],
+  corridor: [
+    {
+      id: 'keyT',
+      label: 'Open tunnel',
+      key: 'T',
+      title: 'Leave both ends of the next corridor open (or hold T)',
+      toggle: true,
+    },
+  ],
+};
+
+/** Options that need a point of the map, and what to tell the user. */
+const POINT_HINTS: Record<string, string> = {
+  keyS: 'Click where the path starts',
+  keyE: 'Click where the path ends',
+};
 
 export interface Editor {
   enable(): void;
@@ -116,6 +170,9 @@ export class WorldEditor {
   #openOverpassBtn!: HTMLButtonElement;
   #copyFilterBtn!: HTMLButtonElement;
   #editorToolbar!: EditorToolbarElement;
+  #toolOptions!: ToolOptionsElement;
+  // The option whose point the next click on the map gives, if any.
+  #pointOption: string | null = null;
   #worldToolbar!: WorldSetupElement;
   #shortcutsToolbar!: ShortcutsToolbarElement;
   #keyboardManager!: KeyboardManager;
@@ -203,6 +260,7 @@ export class WorldEditor {
       'editor-toolbar',
       EditorToolbarElement,
     );
+    this.#toolOptions = requireElement('tool-options', ToolOptionsElement);
     this.#worldToolbar = requireElement('world-setup', WorldSetupElement);
     this.#shortcutsToolbar = requireElement(
       'shortcuts-toolbar',
@@ -327,14 +385,61 @@ export class WorldEditor {
 
     // ── World Editor Panel — toggle → km sync (stored, fires later) ──
     this.#worldEditorPanel.setToggleOListener((active) =>
-      this.#keyboardManager.setToggleActive('keyO', active),
+      this.#showToggle('keyO', active),
     );
     this.#worldEditorPanel.setToggleHListener((active) =>
-      this.#keyboardManager.setToggleActive('keyH', active),
+      this.#showToggle('keyH', active),
     );
     this.#worldEditorPanel.setToggleTListener((active) =>
-      this.#keyboardManager.setToggleActive('keyT', active),
+      this.#showToggle('keyT', active),
     );
+
+    this.#toolOptions.setPressListener((id, on, byMouse) =>
+      this.#pressOption(id, on, byMouse),
+    );
+    // Before the tools' own listeners: this click is not for them.
+    this.#canvas.addEventListener(
+      'mousedown',
+      (e) => {
+        const id = this.#pointOption;
+        if (!id || e.button === 1) return;
+        this.#waitForPoint(null);
+        e.stopImmediatePropagation();
+        if (e.button === 0) this.#keyboardManager.trigger(id);
+      },
+      { capture: true },
+    );
+  }
+
+  /* Brings the key binding and the option in line with a panel toggle. */
+  #showToggle(id: string, active: boolean): void {
+    this.#keyboardManager.setToggleActive(id, active);
+    this.#toolOptions.setActive(id, active);
+  }
+
+  /**
+   * An option was pressed. The S and E keys take the point under the pointer.
+   * A mouse had to leave that point to press the button, so its next click on
+   * the map gives the point; after a tap the tapped point still counts.
+   */
+  #pressOption(id: string, on: boolean, byMouse: boolean): void {
+    this.#waitForPoint(null);
+    if (id in POINT_HINTS && byMouse) {
+      if (on) this.#waitForPoint(id);
+    } else if (id in POINT_HINTS || id === 'keyC') {
+      this.#keyboardManager.trigger(id);
+    } else {
+      this.#keyboardManager.setToggleActive(id, on);
+    }
+  }
+
+  #waitForPoint(id: string | null): void {
+    if (this.#pointOption === id) return;
+    if (this.#pointOption)
+      this.#toolOptions.setActive(this.#pointOption, false);
+    this.#pointOption = id;
+    if (id) this.#toolOptions.setActive(id, true);
+    this.#editorToolbar.showHint(id ? POINT_HINTS[id] : null);
   }
 
   /* Initializes or re-initializes the world, viewport, minimap, and tools. */
@@ -433,11 +538,17 @@ export class WorldEditor {
   /* Sets the active editor mode. */
   setMode(mode: EditorType): void {
     this.#mode = mode;
+    this.#waitForPoint(null);
+    // A mode that is still latched would stay on in the tool, unseen.
+    for (const { id, toggle } of Object.values(TOOL_OPTIONS).flat()) {
+      if (toggle) this.#keyboardManager.setToggleActive(id, false);
+    }
     this.disableEditors();
     this.#editors?.[mode].enable();
     // Keep the editor-toolbar button highlight in sync (e.g. when the mode is
     // switched via the G / I keyboard shortcuts rather than a button click).
     this.#editorToolbar.highlightMode(mode);
+    this.#toolOptions.setOptions(TOOL_OPTIONS[mode] ?? []);
     if (mode === 'inspect') {
       this.#worldEditorPanel.showSegmentMetadata(null);
     } else {
@@ -641,7 +752,13 @@ export class WorldEditor {
     }
     this.#ctx.globalAlpha = 1.0; // Reset alpha
 
-    this.#viewport.drawScaleIndicator(this.#ctx);
+    // Above the mini-map, which covers the corner.
+    this.#viewport.drawScaleIndicator(
+      this.#ctx,
+      this.#canvas.width,
+      this.#canvas.height - EDITOR_MINI_MAP_SIZE - EDGE_GAP,
+      EDGE_GAP,
+    );
 
     // Draw the MiniMap, synced one-way to the main viewport's zoom.
     this.#miniMap.draw({

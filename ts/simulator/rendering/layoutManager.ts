@@ -32,6 +32,13 @@ const DOCKED_SCALE_LEFT = DOCKED_GAP + DOCKED_MINI_MAP_SIZE + DOCKED_GAP;
 /** The same in the strip, which is barely wider than the label. */
 const DOCKED_STRIP_SCALE_LEFT = 8;
 
+// The race page: no side panel, and the small view and the round mini-map in
+// the corners of the large view (`styles/templates/_race-layout.css`).
+const RACE_INSET_WIDTH = 320;
+const RACE_INSET_HEIGHT = 200;
+export const RACE_MINI_MAP_SIZE = 250;
+const RACE_MINI_MAP_GAP = 20;
+
 export interface LayoutCanvases {
   gameCanvas: HTMLCanvasElement;
   networkCanvas: HTMLCanvasElement;
@@ -42,9 +49,10 @@ export interface LayoutCanvases {
 /**
  * `columns`: map, 3D view, network and panel side by side. `docked`: one large
  * view with the side panel beside it, the other view on top of the panel and
- * the mini-map floating over the large view.
+ * the mini-map floating over the large view. `race`: one view fills the
+ * window and the other is an inset in its corner.
  */
-export type LayoutArrangement = 'columns' | 'docked';
+export type LayoutArrangement = 'columns' | 'docked' | 'race';
 
 export interface LayoutPanelState {
   arrangement: LayoutArrangement;
@@ -94,8 +102,8 @@ export interface SimulatorLayout {
   /** Docked: at 0,0 of its tab, not of the page. */
   network: Rect | null;
   miniMap: Rect | null;
-  /** Where the second view sits: on the panel, as a strip, or nowhere. */
-  smallView: 'panel' | 'strip' | 'none';
+  /** Where the second view sits: on the panel, as a strip or inset, or nowhere. */
+  smallView: 'panel' | 'strip' | 'inset' | 'none';
   /** Left edge of the map's scale label; `undefined` = its own default. */
   scaleLeft: number | undefined;
 }
@@ -106,6 +114,7 @@ function rect(x: number, y: number, width: number, height: number): Rect {
 
 export function computeSimulatorLayout(input: LayoutInput): SimulatorLayout {
   if (input.arrangement === 'columns') return computeColumns(input);
+  if (input.arrangement === 'race') return computeRace(input);
   // Phones keep the columns until they get a layout of their own; the network
   // and the mini-map have no room there.
   if (input.viewportWidth <= LAYOUT_MOBILE_MAX_WIDTH && !input.controlsHidden) {
@@ -169,6 +178,51 @@ function computeDocked(input: LayoutInput): SimulatorLayout {
       : null,
     smallView,
     scaleLeft,
+  };
+}
+
+function computeRace(input: LayoutInput): SimulatorLayout {
+  const { viewportWidth: width, viewportHeight: height } = input;
+  // A phone keeps the two halves until it gets a layout of its own. It has no
+  // View menu there, so what the menu would switch off is shown.
+  const isPhone = width <= LAYOUT_MOBILE_MAX_WIDTH;
+  const large = rect(0, 0, width, height);
+  const inset = rect(
+    width - DOCKED_GAP - RACE_INSET_WIDTH,
+    DOCKED_GAP,
+    RACE_INSET_WIDTH,
+    RACE_INSET_HEIGHT,
+  );
+
+  let map = large;
+  let camera: Rect | null = null;
+  if (isPhone) {
+    const half = Math.floor(height / 2);
+    map = rect(0, 0, width, half);
+    camera = rect(0, half, width, half);
+  } else if (input.showCamera) {
+    const mapIsLarge = input.layoutMode === 'topview-big';
+    map = mapIsLarge ? large : inset;
+    camera = mapIsLarge ? inset : large;
+  }
+
+  const size = RACE_MINI_MAP_SIZE;
+  return {
+    arrangement: 'race',
+    map,
+    camera,
+    network: null,
+    miniMap:
+      input.showMiniMap || isPhone
+        ? rect(
+            width - RACE_MINI_MAP_GAP - size,
+            height - RACE_MINI_MAP_GAP - size,
+            size,
+            size,
+          )
+        : null,
+    smallView: camera && !isPhone ? 'inset' : 'none',
+    scaleLeft: undefined,
   };
 }
 
@@ -272,17 +326,21 @@ export function resizeSimulatorLayout(
   _cachedLayout = layout;
 
   // ── Batch all DOM writes ──
-  if (layout.arrangement === 'docked') applyDocked(canvases, layout);
-  else applyColumns(canvases, layout, input.layoutMode);
+  if (layout.arrangement === 'columns')
+    applyColumns(canvases, layout, input.layoutMode);
+  else applyPlaced(canvases, layout);
 
-  if (layoutEl) {
+  // The race page has no element around its canvases but the body.
+  const pageEl =
+    layoutEl ?? (layout.arrangement === 'race' ? document.body : null);
+  if (pageEl) {
     // What the stylesheet needs to know of the result.
     const docked = layout.arrangement === 'docked';
-    layoutEl.classList.toggle('docked', docked);
-    layoutEl.classList.toggle('panel-hidden', docked && !panelIsShown(input));
-    layoutEl.classList.toggle('has-mini-map', docked && !!layout.miniMap);
-    layoutEl.dataset.smallView = layout.smallView;
-    layoutEl.dataset.large =
+    pageEl.classList.toggle('docked', docked);
+    pageEl.classList.toggle('panel-hidden', docked && !panelIsShown(input));
+    pageEl.classList.toggle('has-mini-map', docked && !!layout.miniMap);
+    pageEl.dataset.smallView = layout.smallView;
+    pageEl.dataset.large =
       layout.camera && input.layoutMode === 'camera-big' ? 'camera' : 'map';
   }
 
@@ -311,7 +369,7 @@ function applySize(canvas: HTMLCanvasElement, size: Size | null): void {
   canvas.height = size.height;
 }
 
-function applyDocked(
+function applyPlaced(
   canvases: LayoutCanvases,
   { map, camera, network, miniMap }: SimulatorLayout,
 ): void {

@@ -1,18 +1,7 @@
+/* <world-editor-panel>: a `.side-panel` with the tabs Road and Names. */
 .wep-panel {
-  display: flex;
-  flex-direction: column;
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
-  min-width: 150px;
-  max-width: 190px;
-  width: 160px;
-  flex-shrink: 0;
-  max-height: calc(100vh - var(--space-6));
-  overflow-y: auto;
-  text-align: left;
   color-scheme: dark;
+  text-align: left;
 }
 
 /* Override the global `label { justify-content: center }` base rule */
@@ -20,68 +9,71 @@
   justify-content: flex-start;
 }
 
-.wep-section {
-  padding: var(--space-2\.5);
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.wep-section:last-child {
-  border-bottom: none;
-}
-
-/* Section headers: title on the left, caret pinned to the far right */
-.wep-section .section-title {
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-1\.5);
-  margin-bottom: 0;
-  padding-bottom: 0;
-  border-bottom: none;
-}
-
-.wep-section:not(.collapsed) .section-title {
-  margin-bottom: var(--space-2);
-  padding-bottom: var(--space-1);
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.wep-section.collapsed .wep-section-content {
+.wep-section[hidden] {
   display: none;
 }
 
-/* Keep the caret glyph optically centered within the header row. */
-.wep-section .collapse-caret {
-  display: inline-flex;
+:is(.wep-section, .wep-subsection) .section-title {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+:is(.wep-section, .wep-subsection).collapsed
+  > :is(.wep-section-content, .wep-subsection-content) {
+  display: none;
+}
+
+:is(.wep-section, .wep-subsection).collapsed .collapse-caret {
+  transform: none;
+}
+
+:is(.wep-section-content, .wep-subsection-content),
+.wep-panel [data-tab-panel='names']:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.wep-panel .menu-row {
+  padding-inline: 0;
+}
+
+.wep-panel .menu-row:hover {
+  background: transparent;
+}
+
+/* `.side-panel` sizes a checkbox as a box; this one is a switch. */
+.wep-panel input.menu-switch {
+  width: var(--space-8);
+  height: var(--space-4\.5);
+}
+
+.wep-panel .ctrl:has(> .wep-select) {
+  flex-direction: row;
   align-items: center;
-  justify-content: center;
-  line-height: 1;
-}
-
-.wep-section.collapsed .collapse-caret {
-  transform: rotate(0deg);
-}
-
-.wep-section:not(.collapsed) .collapse-caret {
-  transform: rotate(90deg);
+  justify-content: space-between;
 }
 
 .wep-select {
   width: 100%;
-  padding: var(--space-1) var(--space-6) var(--space-1) var(--space-1\.5);
+  height: var(--size-touch-target);
+  padding: 0 var(--space-6) 0 var(--space-2);
   background-color: var(--color-bg-input);
   background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23aaa' stroke-width='1.5'%3e%3cpath d='M2 4l4 4 4-4'/%3e%3c/svg%3e");
   background-repeat: no-repeat;
   background-position: right var(--space-1\.5) center;
   background-size: var(--space-3);
   border: 1px solid var(--color-border-input);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
   color: var(--color-text-primary);
   font-family: var(--font-ui);
-  font-size: var(--text-sm);
+  font-size: var(--text-lg);
   appearance: none;
   cursor: pointer;
   transition: border-color var(--transition-fast);
-  color-scheme: dark;
+}
+
+.ctrl > .wep-select {
+  width: 50%;
 }
 
 /* Dark-themed native dropdown popover (options list) */
@@ -100,75 +92,13 @@
 }
 
 .wep-auto-hint {
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
-  margin-top: var(--space-1);
-  display: block;
-}
-
-.wep-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0\.5);
-  margin-bottom: var(--space-1\.5);
-}
-
-.wep-field-label {
-  font-size: var(--text-xs);
-  color: var(--color-text-dim);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide);
-}
-
-.wep-section-content .checkbox-label {
-  margin-bottom: var(--space-1\.5);
-}
-
-/* Collapsible sub-block (e.g. Localized names) nested inside a section. */
-.wep-subsection {
-  margin-bottom: var(--space-1\.5);
-  padding-left: var(--space-1\.5);
-  border-left: 1px solid var(--color-border-subtle);
-}
-
-.wep-subsection-title {
-  cursor: pointer;
-  font-size: var(--text-xs);
-  color: var(--color-text-dim);
-}
-
-.wep-subsection.collapsed .wep-subsection-content {
-  display: none;
-}
-
-.wep-subsection.collapsed .collapse-caret {
-  transform: rotate(0deg);
-}
-
-.wep-subsection:not(.collapsed) .collapse-caret {
-  transform: rotate(90deg);
-}
-
-.wep-text-input {
-  width: 100%;
-  padding: var(--space-0\.5) var(--space-1);
-  background: var(--color-bg-input);
-  border: 1px solid var(--color-border-input);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-primary);
-  font-family: var(--font-ui);
-  font-size: var(--text-sm);
-}
-
-.wep-text-input:focus {
-  outline: none;
-  border-color: var(--color-border-input-focus);
+  color: var(--color-text-secondary);
+  font-size: var(--text-base);
 }
 
 .wep-key-indicators {
   display: flex;
   gap: var(--space-1\.5);
-  position: relative;
 }
 
 .wep-clear-btn {

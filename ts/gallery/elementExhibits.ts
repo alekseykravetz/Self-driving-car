@@ -14,6 +14,7 @@ import {
 } from '../ui/molecules/numInputRow.js';
 import { PreviewSimulatorElement } from '../ui/molecules/previewSimulator.js';
 import { ShortcutsToolbarElement } from '../ui/molecules/shortcutsToolbar.js';
+import { ToolOptionsElement } from '../ui/molecules/toolOptions.js';
 import { WorldLayersToolbarElement } from '../ui/molecules/worldLayersToolbar.js';
 import { HumanTrainingConfigModalElement } from '../ui/organisms/humanTrainingConfigModal.js';
 import { HumanTrainingPanelElement } from '../ui/organisms/humanTrainingPanel.js';
@@ -121,9 +122,39 @@ const MOLECULES: Exhibit[] = [
     title: 'Editor toolbar',
     tag: 'editor-toolbar',
     backdrop: 'canvas',
-    note: 'The world editor’s tool switcher: graph, inspect and one tool per marking type.',
+    note: 'The world editor’s tools with their names, and a line that says what the pointer does with the active one.',
     mount(stage) {
       place(stage, new EditorToolbarElement(), 'gallery-float');
+    },
+  },
+  {
+    id: 'tool-options',
+    group: 'Molecules',
+    title: 'Tool options',
+    tag: 'tool-options',
+    backdrop: 'canvas',
+    note: 'The options of the world editor’s active tool, each with its key. One that stays on is green.',
+    mount(stage) {
+      const options = place(stage, new ToolOptionsElement(), 'gallery-float');
+      options.setOptions([
+        {
+          id: 'keyO',
+          label: 'One-way',
+          key: 'O',
+          title: 'Draw one-way roads',
+          toggle: true,
+        },
+        {
+          id: 'keyC',
+          label: 'Clear path',
+          key: 'C',
+          title: 'Clear the path',
+        },
+      ]);
+      options.setActive('keyO', true);
+      options.setPressListener((id, on) => {
+        if (id === 'keyO') options.setActive(id, on);
+      });
     },
   },
   {
@@ -373,9 +404,9 @@ const ORGANISMS: Exhibit[] = [
     group: 'Organisms',
     title: 'World editor panel',
     tag: 'world-editor-panel',
-    note: 'The road brush (type, lanes, one-way, name, speed, ref), the path tools and the segment inspector of the world editor.',
+    note: 'The world editor’s side panel: what the next road is like, or the road that was clicked with Inspect. Tabs Road and Names.',
     mount(stage) {
-      place(stage, new WorldEditorPanelElement(), 'gallery-sidebar');
+      place(stage, new WorldEditorPanelElement(), 'gallery-panel');
     },
   },
   {

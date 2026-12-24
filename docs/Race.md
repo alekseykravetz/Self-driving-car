@@ -193,7 +193,11 @@ updateCarProgress(car: Car): void {
 
 ### Statistics Display
 
-Each car gets a progress bar in the statistics panel, managed by `RacePanel.updateStatistics()`:
+The default mode shows the race order as a list under the inset view: rank, name
+and time, the player's row marked, a trophy for the leader and
+a skull for a damaged one. `RacePanel.showOrderList()` turns it on, and a row is
+rewritten only when its text changed. `?mode=camera` and `?mode=phone` keep the
+older plain list. Both are filled by `RacePanel.updateStatistics()`:
 
 ```typescript
 this.racePanel.createStatistics(this.cars); // setup (on init)
@@ -262,6 +266,8 @@ protected update(): void {
 }
 
 protected draw(_time: number): void {
+  // 0. Place the canvases (resizeLayout; default mode only)
+
   // 1. Reset viewport, render world (top-down with viewport)
   this.viewport.reset();
   this.#world.draw(this.gameCtx, { viewPoint, cars, bestCar, ... });
@@ -269,7 +275,7 @@ protected draw(_time: number): void {
   // 2. Render mini-map
   this.miniMap.draw({ viewPoint, cars });
 
-  // 3. Render 3D camera view
+  // 3. Render 3D camera view, unless it is switched off
   this.camera.render(this.cameraCtx, this.#world, { keyCar, cars, traffic });
 }
 ```
@@ -277,6 +283,17 @@ protected draw(_time: number): void {
 The loop is started by calling `this.animate(0)` at the end of the
 RaceSimulator constructor. The countdown timer (3-2-1-GO!) sets `#started =
 true`, after which `update()` begins stepping car physics each frame.
+
+---
+
+## Layout
+
+In the default mode the 3D view fills the window, and the map is an inset at the
+top right. `#swapViewsBtn` on the inset and the **View** menu swap them, or
+switch the 3D view or the mini-map off. This is the `race` arrangement of
+`computeSimulatorLayout` (see [Simulators.md](Simulators.md)). `?mode=camera` and
+`?mode=phone` have only the 3D view and the mini-map: `ts/race/entry.ts` sizes
+their canvases once, and they have no View menu.
 
 ---
 
@@ -291,6 +308,7 @@ class RacePanel {
   configureToolbar(config): void; // toolbar selector wiring
   createPanel(onRestart): void; // dynamic restart button
   createStatistics(cars): void; // per-car stat entries
+  showOrderList(): void; // rank, name and time rows
   updateStatistics(cars): void; // refresh values each frame
   startCounter(onStarted): void; // 3-2-1-GO! countdown
 }
