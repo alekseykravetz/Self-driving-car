@@ -70,6 +70,8 @@ export class WorldEditorPanelElement extends HTMLElement {
   #keyH: HTMLElement | null = null;
   #keyT: HTMLElement | null = null;
 
+  #tabs!: PanelTabs;
+
   /** Rendered once: a reconnect keeps the DOM, state and listeners. */
   #rendered = false;
 
@@ -78,12 +80,16 @@ export class WorldEditorPanelElement extends HTMLElement {
     this.#rendered = true;
     this.id = 'worldEditorPanel';
     this.innerHTML = WORLD_EDITOR_PANEL_TEMPLATE;
-    new PanelTabs(this);
+    this.#tabs = new PanelTabs(this);
     this.#cacheDom();
     this.#populateRoadTypeDropdown();
     this.#wireEvents();
     this.#initToggles();
     this.#syncBrushState();
+  }
+
+  selectTab(tab: string): void {
+    this.#tabs.select(tab);
   }
 
   #cacheDom(): void {

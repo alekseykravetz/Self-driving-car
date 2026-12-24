@@ -113,6 +113,21 @@ export class TrainingSimulator extends SimulatorShell {
     }
 
     this.useDockedPanel(this.#panel);
+    this.usePhoneNav(
+      [
+        { id: 'train', icon: 'graduation', label: 'Train', tab: 'train' },
+        { id: 'brain', icon: 'brain', label: 'Brain', tab: 'brain' },
+        {
+          id: 'next',
+          icon: 'dna',
+          label: 'Next gen',
+          primary: true,
+          run: () => this.#nextGeneration(),
+        },
+        { id: 'car', icon: 'car', label: 'Car', tab: 'car' },
+      ],
+      this.#panel,
+    );
     this.#initHideControls();
     this.#initPauseToggleClicks();
     this.#initKeyboardManager();
@@ -224,7 +239,7 @@ export class TrainingSimulator extends SimulatorShell {
     });
     panel.setSettingsChangeListener((settings) => {
       this.session.setSettings(settings);
-      // A phone has no Settings menu and edits the distance in the panel.
+      // The panel's own field holds the distance too.
       this.toolbarPanel.setFreeze({
         enabled: this.session.idleEnabled,
         range: settings.idleRange,

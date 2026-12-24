@@ -121,6 +121,21 @@ export class HumanBackpropSimulator extends SimulatorShell {
     );
 
     this.useDockedPanel(this.#panel);
+    this.usePhoneNav(
+      [
+        { id: 'learn', icon: 'graduation', label: 'Learn', tab: 'learn' },
+        { id: 'brain', icon: 'brain', label: 'Brain', tab: 'brain' },
+        {
+          id: 'restart',
+          icon: 'restart',
+          label: 'Restart',
+          primary: true,
+          run: () => this.#restartDrive(),
+        },
+        { id: 'car', icon: 'car', label: 'Car', tab: 'car' },
+      ],
+      this.#panel,
+    );
     this.toolbarPanel.setControlsHiddenListener(() => {});
     this.#panel.setMode(this.#mode);
     this.#initMode();
@@ -589,6 +604,19 @@ export class HumanBackpropSimulator extends SimulatorShell {
     this.#brainSaveFailed = true;
   }
 
+  /** Back to the start with the same brain. */
+  #restartDrive(): void {
+    this.#car?.respawn(this.getStartInfo());
+    if (this.#car && this.viewport) {
+      this.viewport.offset.x = -this.#car.x;
+      this.viewport.offset.y = -this.#car.y;
+    }
+    this.#snapCameraToStart();
+    this.#regenTraffic();
+    this.#accuracyTracker.resetWindow();
+    this.#trainingFrames = 0;
+  }
+
   #wirePanel(): void {
     const panel = this.#panel;
     panel.setLearningRateChangeListener((v) => {
@@ -623,17 +651,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
     panel.setNewBrainListener(() => {
       this.#openConfigModal('new-brain');
     });
-    panel.setRestartDriveListener(() => {
-      this.#car?.respawn(this.getStartInfo());
-      if (this.#car && this.viewport) {
-        this.viewport.offset.x = -this.#car.x;
-        this.viewport.offset.y = -this.#car.y;
-      }
-      this.#snapCameraToStart();
-      this.#regenTraffic();
-      this.#accuracyTracker.resetWindow();
-      this.#trainingFrames = 0;
-    });
+    panel.setRestartDriveListener(() => this.#restartDrive());
   }
 
   #setStatus(text: string, saysUnsaved = false): void {

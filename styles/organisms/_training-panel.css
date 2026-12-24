@@ -223,7 +223,7 @@
   color: var(--color-text-secondary);
 }
 
-/* The Settings menu shows this value (not on a phone: pages/_mobile.css). */
+/* The Settings menu shows this value. */
 #idleRangeWrap {
   display: none;
 }
@@ -233,6 +233,11 @@
   flex: none;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
+}
+
+/* Only where the panel is a sheet (a phone). */
+.sheet-close {
+  display: none;
 }
 
 .panel-tab {

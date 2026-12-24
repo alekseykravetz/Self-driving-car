@@ -631,3 +631,119 @@ describe('a frame that changes nothing', () => {
     },
   );
 });
+
+describe('phone', () => {
+  const phone = (state: Partial<LayoutInput> = {}) =>
+    computeSimulatorLayout({
+      ...STATE,
+      arrangement: 'docked',
+      layoutMode: 'topview-big',
+      viewportWidth: 390,
+      viewportHeight: 844,
+      controlPanelWidth: 0,
+      networkSlot: null,
+      showMiniMap: false,
+      phoneBottom: 164,
+      ...state,
+    });
+  const large = { x: 0, y: 0, width: 390, height: 680 };
+  const small = { x: 240, y: 62, width: 140, height: 88 };
+
+  it('one view down to the bottom block, the other small in its corner', () => {
+    expect(phone()).toMatchObject({
+      arrangement: 'phone',
+      map: large,
+      camera: small,
+      network: null,
+      miniMap: null,
+      smallView: 'inset',
+      scaleLeft: undefined,
+    });
+    expect(phone({ layoutMode: 'camera-big' })).toMatchObject({
+      map: small,
+      camera: large,
+    });
+    expect(phone({ showCamera: false })).toMatchObject({
+      map: large,
+      camera: null,
+      smallView: 'none',
+    });
+  });
+
+  it('is what the race gets too', () => {
+    const race = { arrangement: 'race', layoutMode: 'camera-big' } as const;
+    expect(phone({ ...race, phoneBottom: 64 })).toMatchObject({
+      arrangement: 'phone',
+      map: small,
+      camera: { x: 0, y: 0, width: 390, height: 780 },
+    });
+  });
+
+  it('the simple road is a strip, no higher than a phone on its side', () => {
+    const strip = { layoutMode: 'camera-big', mapStrip: true } as const;
+    expect(phone(strip)).toMatchObject({
+      map: { x: 288, y: 62, width: 92, height: 210 },
+      smallView: 'strip',
+    });
+    expect(
+      phone({ ...strip, viewportWidth: 844, viewportHeight: 390 }).map,
+    ).toEqual({ x: 742, y: 62, width: 92, height: 164 });
+  });
+
+  it('the mini-map, when switched on, moves the scale label', () => {
+    expect(phone({ showMiniMap: true })).toMatchObject({
+      miniMap: { x: 10, y: 490, width: 180, height: 180 },
+      scaleLeft: 200,
+    });
+  });
+
+  it('hidden controls leave one view', () => {
+    expect(phone({ controlsHidden: true, phoneBottom: 56 })).toMatchObject({
+      map: { x: 0, y: 0, width: 390, height: 788 },
+      camera: null,
+      smallView: 'none',
+    });
+  });
+
+  it('the network has the room of its sheet', () => {
+    const networkSlot = { width: 390, height: 352 };
+    expect(phone({ showNetwork: true, networkSlot }).network).toEqual({
+      x: 0,
+      y: 0,
+      ...networkSlot,
+    });
+    expect(phone({ showNetwork: true }).network).toBeNull();
+  });
+
+  it('ends at 899 px', () => {
+    expect(phone({ viewportWidth: 899 }).arrangement).toBe('phone');
+    expect(phone({ viewportWidth: 900 }).arrangement).toBe('docked');
+  });
+
+  it('never makes a view empty', () => {
+    const lying = phone({ viewportHeight: 100, layoutMode: 'camera-big' });
+    expect(lying.map!.height).toBeGreaterThan(0);
+    expect(lying.camera!.height).toBeGreaterThan(0);
+  });
+
+  it('measures <phone-nav>, and a resize goes there and back', () => {
+    const nav = document.createElement('phone-nav');
+    nav.getBoundingClientRect = () => new DOMRect(0, 0, 390, 164);
+    document.body.append(nav);
+    const state = { ...STATE, arrangement: 'docked' } as const;
+    const page = document.getElementById('simulatorLayout')!;
+    setWindow(1280, 720);
+    resizeSimulatorLayout(canvases, state, null);
+    const wide = sizeOf(canvases.gameCanvas);
+    setWindow(390, 844);
+    resizeSimulatorLayout(canvases, state, null);
+    expect(sizeOf(canvases.gameCanvas)).toEqual([390, 680]);
+    expect(page.classList.contains('docked')).toBe(false);
+    expect(page.dataset.smallView).toBe('inset');
+    setWindow(1280, 720);
+    resizeSimulatorLayout(canvases, state, null);
+    expect(sizeOf(canvases.gameCanvas)).toEqual(wide);
+    expect(page.classList.contains('docked')).toBe(true);
+    nav.remove();
+  });
+});

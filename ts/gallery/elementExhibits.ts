@@ -12,6 +12,7 @@ import {
   numInputRowHtml,
   wireNumInputRows,
 } from '../ui/molecules/numInputRow.js';
+import { PhoneNavElement } from '../ui/molecules/phoneNav.js';
 import { PreviewSimulatorElement } from '../ui/molecules/previewSimulator.js';
 import { ShortcutsToolbarElement } from '../ui/molecules/shortcutsToolbar.js';
 import { ToolOptionsElement } from '../ui/molecules/toolOptions.js';
@@ -155,6 +156,24 @@ const MOLECULES: Exhibit[] = [
       options.setPressListener((id, on) => {
         if (id === 'keyO') options.setActive(id, on);
       });
+    },
+  },
+  {
+    id: 'phone-nav',
+    group: 'Molecules',
+    title: 'Phone navigation',
+    tag: 'phone-nav',
+    backdrop: 'canvas',
+    note: 'The bottom of an app page on a phone. The green button acts at once; the others open a sheet and stay marked while it is open.',
+    mount(stage) {
+      const nav = place(stage, new PhoneNavElement(), 'gallery-float');
+      nav.setItems([
+        { id: 'train', icon: 'graduation', label: 'Train' },
+        { id: 'next', icon: 'dna', label: 'Next gen', primary: true },
+        { id: 'tools', icon: 'gear', label: 'Tools' },
+      ]);
+      nav.setSelected('train');
+      nav.setSelectListener((id) => nav.setSelected(id));
     },
   },
   {

@@ -1346,9 +1346,14 @@ The map fills the window beside the side panel; everything else floats over it:
   `WorldEditor`.
 
 `ts/world/entry.ts` sizes the canvases: the map is the window minus the panel (on
-a phone the whole window, with the panel over it), the mini-map 180 × 180
+a phone the window above `<phone-nav>`), the mini-map 180 × 180
 (`EDITOR_MINI_MAP_SIZE`) at the bottom left. A canvas has the same CSS size as
 its bitmap, or clicks would miss.
+
+On a phone (up to 899 px, see [Simulators.md](Simulators.md#phone)) the editor
+has two tools, Draw and Inspect, as buttons of the bottom navigation, with Save
+and Road, which opens the panel as a sheet. A window made as narrow as that with
+another tool active goes back to Draw. The mini-map is not shown.
 
 The OSM text-area panel (`#osmPanel`) stays in `world.html`; only its open button
 moved into the shared toolbar. The landing page can also open it directly via the

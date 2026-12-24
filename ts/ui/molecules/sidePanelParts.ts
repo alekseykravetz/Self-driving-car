@@ -43,6 +43,12 @@ export function panelTabHtml(
   </button>`;
 }
 
+/** Closes the panel where it is a sheet; not shown on a computer. */
+export const SHEET_CLOSE_HTML = `
+  <button type="button" class="sheet-close" aria-label="Close">
+    <app-icon name="close"></app-icon>
+  </button>`;
+
 /**
  * A row with an on/off switch. A button and not a checkbox: a focused
  * `<input>` keeps the page's keyboard shortcuts from working.

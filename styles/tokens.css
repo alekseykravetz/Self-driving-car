@@ -287,6 +287,19 @@
   --size-side-panel: 320px;
   --size-panel-view: 180px;
   --size-map-strip: 216px;
+  /* The phone layout. The numbers of the small view are the same as in
+     ts/simulator/rendering/layoutManager.ts. */
+  --size-phone-gap: 10px;
+  --size-phone-small-top: 62px;
+  --size-phone-small-width: 140px;
+  --size-phone-small-height: 88px;
+  --size-phone-strip-height: 210px;
+  --size-phone-picker-max: 178px;
+  --size-phone-nav: 64px;
+  --size-phone-bar: 56px;
+  --size-phone-stats: 44px;
+  --size-phone-hint: 28px;
+  --size-phone-sheet-max: 560px;
   /* The scale label drawn on the map, with the gap before it. */
   --size-scale-label: 92px;
 }

@@ -18,6 +18,11 @@
   display: none;
 }
 
+/* Only where the rail is a sheet (a phone). */
+.tool-rail-header {
+  display: none;
+}
+
 .rail-btn {
   display: flex;
   flex-direction: column;

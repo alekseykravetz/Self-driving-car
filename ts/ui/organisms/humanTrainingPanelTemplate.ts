@@ -1,5 +1,6 @@
 import { carConfigFieldsHtml } from '../molecules/carConfigForm.js';
 import {
+  SHEET_CLOSE_HTML,
   carPendingHtml,
   panelSwitchHtml,
   panelTabHtml,
@@ -26,6 +27,7 @@ export const HUMAN_TRAINING_PANEL_TEMPLATE = `
     ${panelTabHtml('brain', 'brain', 'Brain')}
     ${panelTabHtml('car', 'car', 'Car')}
   </div>
+${SHEET_CLOSE_HTML}
 
   <!-- ── Learn ──────────────────────────────────────── -->
   <section class="panel-tab-body" data-tab-panel="learn">

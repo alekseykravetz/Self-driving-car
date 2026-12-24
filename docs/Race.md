@@ -295,6 +295,9 @@ switch the 3D view or the mini-map off. This is the `race` arrangement of
 `?mode=phone` have only the 3D view and the mini-map: `ts/race/entry.ts` sizes
 their canvases once, and they have no View menu.
 
+On a phone (up to 899 px, see [Simulators.md](Simulators.md#phone)) the inset is
+140 × 88 with the order beside it, and Follow, Restart and Tools are at the bottom.
+
 ---
 
 ## Race Panel UI (`ts/simulator/racing/racePanel.ts`)

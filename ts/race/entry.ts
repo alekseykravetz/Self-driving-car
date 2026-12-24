@@ -16,12 +16,14 @@ import type { ControlSource } from '../car/controls/controlSource.js';
 void bootPage(async () => {
   // The manifest, the cars and the body of the selected world.
   await StoreManager.initWithActiveWorld();
+  const params = new URLSearchParams(window.location.search);
+  const mode = params.get('mode') || 'default';
+  // Phone tilt shows the 3D view alone, with nothing at the bottom.
+  if (mode === 'phone') document.querySelector('phone-nav')?.remove();
   const host = new SimulatorPageHost();
   const { gameCanvas, networkCanvas, miniMapCanvas, cameraCanvas } = host;
   const ironManCanvas = requireById('ironManCanvas', HTMLCanvasElement);
   const statistics = requireById('statistics', HTMLElement);
-  const params = new URLSearchParams(window.location.search);
-  const mode = params.get('mode') || 'default';
 
   miniMapCanvas.width = RACE_MINI_MAP_SIZE;
   miniMapCanvas.height = RACE_MINI_MAP_SIZE;

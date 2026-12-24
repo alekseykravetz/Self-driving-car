@@ -127,6 +127,12 @@ editor-toolbar .controls-group {
   cursor: pointer;
 }
 
+/* Two parts of one name: a space, not the gap of the button. */
+.bar-btn-more {
+  margin-left: calc(-1 * var(--space-1\.5));
+  white-space: pre;
+}
+
 .bar-btn[hidden] {
   display: none;
 }

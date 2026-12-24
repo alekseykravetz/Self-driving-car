@@ -1,5 +1,6 @@
 import { numInputRowHtml } from '../molecules/numInputRow.js';
 import {
+  SHEET_CLOSE_HTML,
   panelSwitchHtml,
   panelTabHtml,
   statCellHtml,
@@ -18,6 +19,7 @@ export const TRAFFIC_PANEL_TEMPLATE = `
   ${panelTabHtml('cars', 'car', 'Cars')}
   ${panelTabHtml('brain', 'brain', 'Brain')}
 </div>
+${SHEET_CLOSE_HTML}
 
 <!-- ── Spawn: how many, and how ────────────────────── -->
 <section class="panel-tab-body" data-tab-panel="spawn">

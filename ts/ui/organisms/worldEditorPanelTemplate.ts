@@ -1,6 +1,6 @@
 import type { IconName } from '../atoms/iconRegistry.js';
 import { menuRowContent } from '../molecules/menuRow.js';
-import { panelTabHtml } from '../molecules/sidePanelParts.js';
+import { panelTabHtml, SHEET_CLOSE_HTML } from '../molecules/sidePanelParts.js';
 
 /** An on/off property of a road: a whole row that can be clicked. */
 function switchRow(
@@ -22,6 +22,7 @@ export const WORLD_EDITOR_PANEL_TEMPLATE = `
       ${panelTabHtml('road', 'road', 'Road')}
       ${panelTabHtml('names', 'edit', 'Names')}
     </div>
+${SHEET_CLOSE_HTML}
 
     <div class="panel-tab-body" data-tab-panel="road">
       <div class="wep-section" id="wepRoadTypeSection">

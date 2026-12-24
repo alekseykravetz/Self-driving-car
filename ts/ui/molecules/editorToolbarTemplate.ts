@@ -19,6 +19,12 @@ export const EDITOR_HINTS: Record<EditorType, string> = {
     'Click the start, then the end, right-click a corridor to remove it',
 };
 
+/** The same on a phone, which has these two tools and no mouse. */
+export const EDITOR_PHONE_HINTS: Partial<Record<EditorType, string>> = {
+  graph: 'Tap the map to draw roads',
+  inspect: 'Tap a road to see and edit it',
+};
+
 function toolHtml(
   mode: EditorType,
   icon: IconName,

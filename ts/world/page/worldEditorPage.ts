@@ -51,6 +51,12 @@ import type { ToolOption } from '../../ui/molecules/toolOptions.js';
 import { GenerationProgressElement } from '../../ui/molecules/generationProgress.js';
 import { WorldEditorPanelElement } from '../../ui/organisms/worldEditorPanel.js';
 import { optionalElement, requireElement } from '../../ui/atoms/dom.js';
+import {
+  isPhoneLayout,
+  onPhoneLayoutChange,
+} from '../../ui/atoms/breakpoint.js';
+import { PhoneNavElement } from '../../ui/molecules/phoneNav.js';
+import { PhoneSheets } from '../../ui/organisms/phoneSheets.js';
 import { StoreWorldEditorPersistence } from './storeWorldEditorPersistence.js';
 import { FrameLoop } from '../../rendering/frameLoop.js';
 import { showPageError } from '../../ui/atoms/pageError.js';
@@ -180,6 +186,7 @@ export class WorldEditor {
   #worldEditorPanel!: WorldEditorPanelElement;
   #inspectEditor!: InspectEditor;
   #generationProgress: GenerationProgressElement | null = null;
+  #phoneSheets: PhoneSheets | null = null;
   #osmImporter!: WorldEditorOsmImporter;
 
   constructor(
@@ -394,6 +401,8 @@ export class WorldEditor {
       this.#showToggle('keyT', active),
     );
 
+    this.#initPhoneNav();
+
     this.#toolOptions.setPressListener((id, on, byMouse) =>
       this.#pressOption(id, on, byMouse),
     );
@@ -409,6 +418,52 @@ export class WorldEditor {
       },
       { capture: true },
     );
+  }
+
+  /** The bottom navigation of a phone, which has only these two tools. */
+  #initPhoneNav(): void {
+    const nav = optionalElement('phone-nav', PhoneNavElement);
+    const element =
+      this.#worldEditorPanel.querySelector<HTMLElement>('.side-panel');
+    if (!nav || !element) return;
+    this.#phoneSheets = new PhoneSheets(
+      nav,
+      this.#worldToolbar,
+      [
+        {
+          id: 'graph',
+          icon: 'graph',
+          label: 'Draw',
+          run: () => this.setMode('graph'),
+        },
+        {
+          id: 'inspect',
+          icon: 'inspect',
+          label: 'Inspect',
+          run: () => this.setMode('inspect'),
+        },
+        {
+          id: 'save',
+          icon: 'save',
+          label: 'Save',
+          primary: true,
+          run: () => this.save(),
+        },
+        { id: 'road', icon: 'road', label: 'Road', tab: 'road' },
+      ],
+      {
+        element,
+        selectTab: (tab) => this.#worldEditorPanel.selectTab(tab),
+      },
+    );
+    this.#phoneSheets.setResting(this.#mode);
+    onPhoneLayoutChange((phone) => {
+      const hasTool = this.#mode === 'graph' || this.#mode === 'inspect';
+      if (phone && !hasTool) this.setMode('graph');
+      this.#editorToolbar.showHint(
+        this.#pointOption ? POINT_HINTS[this.#pointOption] : null,
+      );
+    });
   }
 
   /* Brings the key binding and the option in line with a panel toggle. */
@@ -548,6 +603,8 @@ export class WorldEditor {
     // Keep the editor-toolbar button highlight in sync (e.g. when the mode is
     // switched via the G / I keyboard shortcuts rather than a button click).
     this.#editorToolbar.highlightMode(mode);
+    this.#phoneSheets?.close();
+    this.#phoneSheets?.setResting(mode);
     this.#toolOptions.setOptions(TOOL_OPTIONS[mode] ?? []);
     if (mode === 'inspect') {
       this.#worldEditorPanel.showSegmentMetadata(null);
@@ -756,7 +813,9 @@ export class WorldEditor {
     this.#viewport.drawScaleIndicator(
       this.#ctx,
       this.#canvas.width,
-      this.#canvas.height - EDITOR_MINI_MAP_SIZE - EDGE_GAP,
+      // Above the mini-map, which a phone does not show.
+      this.#canvas.height -
+        (isPhoneLayout() ? 0 : EDITOR_MINI_MAP_SIZE + EDGE_GAP),
       EDGE_GAP,
     );
 

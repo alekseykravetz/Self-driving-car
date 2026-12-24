@@ -111,6 +111,21 @@ export class TrafficSimulator extends SimulatorShell {
     this.#initToolbar();
     this.#initStatsPanel();
     this.useDockedPanel(this.#statsPanel);
+    this.usePhoneNav(
+      [
+        { id: 'spawn', icon: 'plus', label: 'Spawn', tab: 'spawn' },
+        { id: 'cars', icon: 'car', label: 'Cars', tab: 'cars' },
+        {
+          id: 'add',
+          icon: 'car',
+          label: 'Add cars',
+          primary: true,
+          run: () => this.#statsPanel.spawnChosenCount(),
+        },
+        { id: 'brain', icon: 'brain', label: 'Brain', tab: 'brain' },
+      ],
+      this.#statsPanel,
+    );
     this.#initHideControls();
 
     // Paint a car wherever the user left-clicks the road. Left-click is free:
@@ -145,12 +160,8 @@ export class TrafficSimulator extends SimulatorShell {
 
   #initToolbar(): void {
     // Tracking is driven by the stats-panel selection, not the training pool,
-    // so the toolbar's pool-tracking group is irrelevant here — except on
-    // mobile, where it doubles as the free-drag / follow viewport control.
-    const isMobile = window.matchMedia('(max-width: 768px)').matches;
-    if (!isMobile) {
-      this.toolbarPanel.hideGroups('tracking-sep', 'tracking');
-    }
+    // so the toolbar's pool-tracking group is irrelevant here.
+    this.toolbarPanel.hideGroups('tracking-sep', 'tracking');
 
     // Shortcuts toolbar: spawn-heading flip ('r'), green wave ('g'), and
     // viewport zoom modifier. All key routing is handled by KeyboardManager.
@@ -184,23 +195,14 @@ export class TrafficSimulator extends SimulatorShell {
         onActivate: () => this.#enableGreenWave(),
         onDeactivate: () => this.#disableGreenWave(),
       });
-      // On mobile only the spawn-heading flip is useful; the desktop toolbar
-      // also exposes green-wave, zoom modifiers and the visualizer density key.
-      // The green wave still has its switch in the panel there.
-      this.#keyboardManager.setBindings(
-        isMobile
-          ? [reverseHeadingBinding, { ...greenWave, hidden: true }]
-          : [
-              reverseHeadingBinding,
-              greenWave,
-              // Shared Ctrl / Shift zoom-modifier indicators (traffic is always
-              // a full world view, so include the Shift fine-zoom key).
-              ...zoomViewBindings(),
-              visualizerDensityBinding(() =>
-                this.networkVisualizer.toggleDensity(),
-              ),
-            ],
-      );
+      this.#keyboardManager.setBindings([
+        reverseHeadingBinding,
+        greenWave,
+        // Shared Ctrl / Shift zoom-modifier indicators (traffic is always
+        // a full world view, so include the Shift fine-zoom key).
+        ...zoomViewBindings(),
+        visualizerDensityBinding(() => this.networkVisualizer.toggleDensity()),
+      ]);
     }
 
     // Single-select car: the chosen car is painted on the next road click.

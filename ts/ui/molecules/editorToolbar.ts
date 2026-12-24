@@ -1,6 +1,8 @@
+import { isPhoneLayout } from '../atoms/breakpoint.js';
 import type { EditorType } from '../../world/types.js';
 import {
   EDITOR_HINTS,
+  EDITOR_PHONE_HINTS,
   EDITOR_TOOLBAR_TEMPLATE,
 } from './editorToolbarTemplate.js';
 
@@ -56,7 +58,9 @@ export class EditorToolbarElement extends HTMLElement {
   /** Say something else above the bar; `null`: what the active tool does. */
   showHint(text: string | null): void {
     const hint = this.querySelector('.editor-hint');
-    if (hint) hint.textContent = text ?? EDITOR_HINTS[this.#mode];
+    if (!hint) return;
+    const phoneHint = isPhoneLayout() ? EDITOR_PHONE_HINTS[this.#mode] : null;
+    hint.textContent = text ?? phoneHint ?? EDITOR_HINTS[this.#mode];
   }
 
   setModeChangeListener(listener: (mode: EditorType) => void): void {

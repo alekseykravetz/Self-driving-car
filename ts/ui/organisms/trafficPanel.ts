@@ -223,6 +223,10 @@ export class TrafficPanelElement extends HTMLElement {
     return this.#tabs.selected;
   }
 
+  selectTab(tab: string): void {
+    this.#tabs.select(tab);
+  }
+
   setTabChangeListener(listener: (tab: string) => void): void {
     this.#onTabChange = listener;
   }
