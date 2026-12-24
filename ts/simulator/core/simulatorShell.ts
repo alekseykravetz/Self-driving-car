@@ -332,7 +332,7 @@ export abstract class SimulatorShell {
 
   /**
    * Connect a docked page: the network is drawn only while the panel's Brain
-   * tab is open, and `#swapViewsBtn` on the small view makes it the large one.
+   * tab is open, and the swap button works.
    */
   protected useDockedPanel(panel: DockedPanel): void {
     const { layoutToolbar } = this;
@@ -341,7 +341,12 @@ export abstract class SimulatorShell {
       layoutToolbar.setVisualizerShown(tab === 'brain');
     panel.setTabChangeListener(showNetwork);
     showNetwork(panel.selectedTab);
+    this.connectSwapButton();
+  }
 
+  /** `#swapViewsBtn` on the small view makes it the large one. */
+  protected connectSwapButton(): void {
+    const { layoutToolbar } = this;
     requireById('swapViewsBtn', HTMLButtonElement).addEventListener(
       'click',
       () =>
@@ -370,9 +375,9 @@ export abstract class SimulatorShell {
 
   /** False while the 3D view is switched off or has no place. */
   get cameraShown(): boolean {
-    return (
-      this.layoutToolbar.showCameraView && this.#canvasLayout?.camera !== null
-    );
+    return this.#canvasLayout
+      ? this.#canvasLayout.camera !== null
+      : this.layoutToolbar.showCameraView;
   }
 
   /** Left edge of the map's scale label, clear of a docked mini-map. */

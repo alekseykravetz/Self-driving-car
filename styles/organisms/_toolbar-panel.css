@@ -229,24 +229,70 @@ shortcuts-toolbar {
   outline-offset: 2px;
 }
 
-/* ── <editor-toolbar>: still a floating group of icon buttons ─────── */
+/* ── <editor-toolbar>: a hint, and under it the labelled tools ────── */
 #editorToolbar {
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-1\.5);
-  background-color: var(--color-bg-toolbar);
-  padding: var(--space-1\.5) var(--space-2\.5);
-  border-radius: var(--radius-lg);
-  outline: 1px solid var(--color-border-default);
-}
-
-#editorToolbar .controls-group {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
+  gap: var(--space-2);
+}
+
+.editor-hint {
+  margin: 0;
+  padding: var(--space-0\.5) var(--space-2\.5);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-glass);
+  color: var(--color-text-primary);
+  font-size: var(--text-lg);
+}
+
+.editor-tools,
+.editor-tools-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-0\.5);
-  flex: 0 1 auto;
+}
+
+.editor-tools {
+  padding: var(--space-1\.5);
+  border-radius: var(--radius-xl);
+  outline: 1px solid var(--color-border-default);
+  background: var(--color-bg-glass);
+  box-shadow: var(--shadow-md);
+}
+
+.editor-mode-btn {
+  flex-direction: column;
+  gap: var(--space-1);
+  width: auto;
+  min-width: var(--space-12);
+  height: var(--size-control);
+  padding: 0 var(--space-1\.5);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text-secondary);
+  text-shadow: none;
+}
+
+.editor-mode-btn > app-icon {
+  font-size: var(--text-2\.5xl);
+}
+
+.editor-mode-btn.active {
+  background: var(--color-accent-green-bg);
+  box-shadow: none;
+  color: var(--color-accent-green);
+}
+
+.editor-mode-btn:focus-visible {
+  outline: 2px solid var(--color-accent-green);
+}
+
+.tool-name {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
 }
 
 /* A menu row for a number: `.ctrl` stacks its label in the side panels. */

@@ -14,6 +14,13 @@ const MOVED: Record<string, string> = {
   idleRange: 'settingIdleRange',
 };
 
+/** Toggles of the world editor, now options of the active tool. */
+const TOOL_OPTIONS: Record<string, string> = {
+  wepKeyO: 'keyO',
+  wepKeyH: 'keyH',
+  wepKeyT: 'keyT',
+};
+
 /**
  * Make the control with this id usable and return it. `host` is the element it
  * lives in, for an id that is on a page twice (`#saveBtn`).
@@ -74,6 +81,10 @@ async function toggleBrainTab(page: Page): Promise<boolean> {
 
 /** Open the control, click it and put its menu away. */
 export async function press(page: Page, id: string, host = ''): Promise<void> {
+  if (id in TOOL_OPTIONS) {
+    await page.locator(`[data-option="${TOOL_OPTIONS[id]}"]`).click();
+    return;
+  }
   if (id === 'showVisualizer' && (await toggleBrainTab(page))) return;
   await (await openControl(page, id, host)).click();
   await closeMenu(page);

@@ -14,6 +14,7 @@ import { GenerationProgressElement } from '../../../ts/ui/molecules/generationPr
 import { LayoutToolbarElement } from '../../../ts/ui/molecules/layoutToolbar.js';
 import { PreviewSimulatorElement } from '../../../ts/ui/molecules/previewSimulator.js';
 import { ShortcutsToolbarElement } from '../../../ts/ui/molecules/shortcutsToolbar.js';
+import { ToolOptionsElement } from '../../../ts/ui/molecules/toolOptions.js';
 import { WorldLayersToolbarElement } from '../../../ts/ui/molecules/worldLayersToolbar.js';
 import { HumanTrainingConfigModalElement } from '../../../ts/ui/organisms/humanTrainingConfigModal.js';
 import { HumanTrainingPanelElement } from '../../../ts/ui/organisms/humanTrainingPanel.js';
@@ -58,6 +59,7 @@ const ELEMENTS: [string, new () => HTMLElement, string | null][] = [
   ['layout-toolbar', LayoutToolbarElement, 'layoutToolbar'],
   ['preview-simulator', PreviewSimulatorElement, null],
   ['shortcuts-toolbar', ShortcutsToolbarElement, 'shortcutsToolbar'],
+  ['tool-options', ToolOptionsElement, null],
   ['world-layers-toolbar', WorldLayersToolbarElement, 'worldLayersToolbar'],
   ['world-setup', WorldSetupElement, 'topControls'],
   [

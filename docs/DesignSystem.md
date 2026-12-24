@@ -372,6 +372,8 @@ Compound groups — composed from atoms to form reusable UI patterns.
 | `_shortcuts-keys.css`      | Shortcut key cap display (keyboard toolbar)                                                                                                        |
 | `_tool-rail.css`           | The tool rail: labelled icon buttons that open menus                                                                                               |
 | `_tool-menu.css`           | A tool menu and its rows (`.menu-row`)                                                                                                             |
+| `_tool-options.css`        | `<tool-options>` — the options of the editor's active tool, with their keys                                                                        |
+| `_swap-views-btn.css`      | `#swapViewsBtn` — the button on a small view that makes it the large one                                                                           |
 | `_generation-progress.css` | `<generation-progress>` — full-screen progress overlay for OSM import / Regenerate items                                                           |
 
 ### Controls over the map
@@ -396,7 +398,7 @@ blur, which the browser would repaint with every frame of the canvas.
 ### Side panel
 
 `.side-panel` (`_training-panel.css`: `<training-panel>`, `<traffic-panel>` and
-the box in `<human-training-panel>`) is `--size-side-panel` (320 px) wide
+the boxes in `<human-training-panel>` and `<world-editor-panel>`) is `--size-side-panel` (320 px) wide
 and as high as the window. Only the open tab scrolls; the statistics
 (`.stat-grid` > `.stat-cell`), the tabs (`.panel-tabs` > `.panel-tab`, behaviour
 in `ts/ui/molecules/panelTabs.ts`) and the actions (`.panel-actions`) stay in
@@ -431,12 +433,12 @@ Full feature panel styles — complex compositions with their own layout and sta
 | ------------------------- | ----------------------------------------------------------------------------------- |
 | `_toolbar-panel.css`      | `<world-setup>` — the frame of the controls over the map: top row, rail, menus, bar |
 | `_modals.css`             | `<training-init-modal>`, `<human-training-config-modal>`                            |
-| `_training-panel.css`     | `.side-panel`, the frame of all three side panels, and `<training-panel>`           |
+| `_training-panel.css`     | `.side-panel`, the frame of the side panels, and `<training-panel>`                 |
 | `_traffic-panel.css`      | `<traffic-panel>` — the Spawn and Cars tabs of the traffic panel                    |
 | `_store-panel.css`        | `<store-panel>` — landing page asset viewer                                         |
 | `_human-training.css`     | `<human-training-panel>` — the Learn and Brain tabs of the human-training panel     |
 | `_world-layers.css`       | `<world-layers-toolbar>` — layer visibility controls                                |
-| `_world-editor-panel.css` | `<world-editor-panel>` — road-type / metadata brush panel                           |
+| `_world-editor-panel.css` | `<world-editor-panel>` — the Road and Names tabs of the editor's panel              |
 | `_preview-simulator.css`  | (in `molecules/`) `<preview-simulator>` and its splash                              |
 
 ---
@@ -563,7 +565,7 @@ styles/
   molecules/              ← compound groups: _stat-row.css, _toggle-row.css, _num-input-row.css, _btn-group.css,
   │                          _param-grid.css, _controls-group.css, _asset-picker.css, _collapsible.css,
   │                          _collapsible-toolbar.css, _view-toggles.css, _shortcuts-keys.css,
-  │                          _tool-rail.css, _tool-menu.css,
+  │                          _tool-rail.css, _tool-menu.css, _tool-options.css, _swap-views-btn.css,
   │                          _generation-progress.css, _preview-simulator.css
   organisms/              ← full feature panels: _toolbar-panel.css, _modals.css, _training-panel.css,
   │                          _traffic-panel.css, _store-panel.css, _human-training.css, _world-layers.css,

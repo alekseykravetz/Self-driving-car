@@ -1096,10 +1096,9 @@ The primary tool for designing the road network.
 The `G` / `I` editor-switch keys are always-active root bindings registered by
 `WorldEditor`; the rest are pushed by the active editor.
 
-These keys are mirrored in the shared `<shortcuts-toolbar>` (the **Keys** menu). `S` / `E`
-/ `C` flash when pressed; `O` and `H` light while held and can be **clicked to
-latch** their mode on permanently (effective state = latched OR key-held). `T`
-belongs to the Corridor group and latches the open-ended (tunnel) corridor mode.
+Each option of the active tool is also a button in `<tool-options>`, above the
+tools. `O`, `H` and `T` are on while their key is held, and a **click latches**
+them (effective state = latched OR key-held) until the next click or the next tool.
 
 **Touch interactions:**
 
@@ -1286,8 +1285,7 @@ The `WorldLoader` utility handles file parsing:
 
 ## World Editor HTML (`html/world.html`)
 
-The world editor page provides a complete UI for map creation, split across two
-panels:
+The map fills the window beside the side panel; everything else floats over it:
 
 - **Shared `<world-setup>`** (`ts/ui/organisms/worldSetup.ts`): the top row with
   the world picker, "Save world" and "Clear", and the tool rail with **Layers**,
@@ -1298,39 +1296,41 @@ panels:
 - **Shared `<shortcuts-toolbar>`** (the Keys menu of the rail, from `ts/ui/molecules/`): visualizes the
   editor-switch keys (`G` → Graph editor, `I` → Inspect tool), the
   graph-editor momentary keys (`S` / `E` / `C`) plus the `Ctrl` zoom modifier.
-  The `O` / `H` / `T` road-mode toggles were **moved out** of this toolbar into
-  the new `<world-editor-panel>` (see below). Replaces the old inline
-  `#keyIndicators` block that used to live in the bottom controls panel.
-- **`<world-editor-panel>`** (top-right corner, from `ts/ui/organisms/worldEditorPanel.ts`):
-  an organism panel with three collapsible sections — **Road Type** (native
-  `<select>` styled with tokens, plus a **Labels** display-language dropdown —
-  Native / English / Hebrew / Arabic / Russian — that sets the global signage
-  language via `setSignageLanguage()` and triggers a redraw), **Properties**
-  (lanes, one-way, hard-separation, name, a collapsible **Localized names**
-  sub-block with `name:en` / `name:he` / `name:ar` / `name:ru` inputs, max speed,
-  ref, bridge, lane markings, **Parking (left)** / **Parking (right)**), and
-  **Path Tools** (the `O` / `H` /
-  `T` toggle key indicators). **All three sections are expanded by default**;
-  clicking a section header collapses/expands it. The **Max Speed** field has a
-  clear (✕) button that unsets the value back to "no limit" (`undefined`).
-  Selecting a road type auto-sets sensible defaults
-  (e.g. Motorway → 4 lanes, one-way) that the user can override. The panel emits a
-  **brush state** (including the localized name fields) consumed by `GraphEditor`
-  (via `setBrushState`) so hand-drawn segments carry the chosen metadata; the
-  intent badge shows the road type. In inspect mode the localized-name inputs are
-  synced from and written back to the selected segment via the
-  `SegmentMetadata` flow. The **Labels** language dropdown is global (not
-  per-segment) — it is NOT routed through the brush/metadata flow. Panel
-  state resets to defaults each session (no persistence), except the signage
-  language, which persists to `localStorage` (`sim:signageLanguage`). The `O` /
-  `H` / `T` bindings still route through `KeyboardManager` but are marked
-  `hidden: true` so they no longer render in the shortcuts toolbar.
-- **`<editor-toolbar>`** (bottom-center, from `ts/ui/molecules/editorToolbar.ts`): custom element
-  wrapping the editor-mode buttons, each rendered with an `<app-icon>`. Order:
-  **Graph** (`graph`) and **Inspect** (`inspect`) (separator), then the marking
-  editors — **Marking** (`marking`), **Start** (`car`), **Target** (`target`),
-  **Stop** (`stop`), **Crossing** (`crossing`), **Yield** (`yield`), **Parking**
-  (`parking`), **Light** (`traffic-light`), **Corridor** (`corridor`). The
+  `O` / `H` / `T` are not in this menu: they are in `<tool-options>` (see below).
+- **`<world-editor-panel>`** (the 320 px side panel, from `ts/ui/organisms/worldEditorPanel.ts`),
+  with two tabs. **Road**: the road type, then the properties (lanes, max speed
+  with a clear button that means "no limit", one-way, hard separation, bridge,
+  lane markings, parking on the left / right). **Names**: name, road number
+  (`ref`), the localized names (`name:en` / `name:he` / `name:ar` / `name:ru`)
+  and "Names on the map", the signage language. Every section is open at first
+  and a click on its header closes it.
+  Selecting a road type sets sensible defaults (Motorway → 4 lanes, one-way)
+  that the user can override. The panel emits a **brush state** consumed by
+  `GraphEditor.setBrushState()`, so hand-drawn segments carry the chosen
+  metadata. With Inspect, the same fields show and edit the selected segment
+  through the `SegmentMetadata` flow. The signage language is global, not part
+  of a segment: it calls `setSignageLanguage()` and is stored in
+  `sim:signageLanguage`; nothing else in the panel is remembered.
+- **`<tool-options>`** (above the tools, from `ts/ui/molecules/toolOptions.ts`):
+  the options of the active tool, each with its key, from `TOOL_OPTIONS` in
+  `worldEditorPage.ts` — Draw has One-way, Hard separation, Path start, Path end
+  and Clear path; Corridor has Open tunnel; the other tools have none.
+  - The hidden `O` / `H` / `T` indicators of the panel (`#wepPathToolsSection`)
+    stay in the DOM; key, option and the panel's switch show one state. While
+    drawing, the panel's One-way and Hard separation switches set the mode of
+    the tool. While inspecting they edit the segment.
+  - `S` and `E` take the point under the pointer. To press an option the mouse
+    has to leave that point, so a **mouse click** on "Path start" or "Path end"
+    waits for the next click on the map: a capture listener takes that click, so
+    it adds no point. A second press or another tool cancels it. A tap or the
+    keyboard runs the binding at once (`KeyboardManager.trigger`).
+  - Changing the tool switches its latched options off.
+- **`<editor-toolbar>`** (at the bottom, from `ts/ui/molecules/editorToolbar.ts`): the
+  tools with their names — **Draw** (`graph`), **Inspect** (`inspect`), then
+  **Marking**, **Start**, **Target**, **Stop**, **Crossing**, **Yield**,
+  **Parking**, **Light** and **Corridor** — and on top a line that says what
+  the pointer does with the active tool (`EDITOR_HINTS`; `showHint(text)`
+  replaces it for a while). In a window of 1240 px or less the names are hidden. The
   **Graph** and **Inspect** modes also have
   keyboard shortcuts (`G` / `I`); switching via shortcut updates the active
   button through `EditorToolbarElement.highlightMode()` (which does not re-fire
@@ -1344,6 +1344,11 @@ panels:
   previews. Active
   state is driven by CSS `.active` class instead of inline style mutations in
   `WorldEditor`.
+
+`ts/world/entry.ts` sizes the canvases: the map is the window minus the panel (on
+a phone the whole window, with the panel over it), the mini-map 180 × 180
+(`EDITOR_MINI_MAP_SIZE`) at the bottom left. A canvas has the same CSS size as
+its bitmap, or clicks would miss.
 
 The OSM text-area panel (`#osmPanel`) stays in `world.html`; only its open button
 moved into the shared toolbar. The landing page can also open it directly via the
@@ -1365,7 +1370,7 @@ Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each
 
 ### World editor road panel & inspect mode
 
-`<world-editor-panel>` (`ts/ui/organisms/worldEditorPanel.ts`, top-right corner, CSS `styles/organisms/_world-editor-panel.css`) is the organism that owns road-drawing metadata. It exposes a **brush state** (`highwayType`, `lanes`, `oneWay`, `separated`, `name`, `nameEn`, `nameHe`, `nameAr`, `nameRu`, `maxSpeed`, `ref`, `bridge`, `laneMarkings`) that `GraphEditor.setBrushState()` consumes to stamp metadata onto hand-drawn `Segment`s (5th constructor arg). The Properties section has a collapsible **Localized names** sub-block with `name:en`/`name:he`/`name:ar`/`name:ru` text inputs (wired into `BrushState`/`SegmentMetadata` like the existing `name` field). The Road Type section also holds a global **Labels** display-language dropdown (Native / EN / HE / AR / RU) that calls `setSignageLanguage()` and fires `setSignageLanguageChangeListener()` (wired by `WorldEditor` to a redraw) — this is NOT routed through the brush/metadata flow. Road-type selection auto-sets defaults via `applyRoadTypeDefaults()` (extracted with `defaultLaneCount`/`getRoadFillColor`/`ROAD_TYPES` into the pure-data module `ts/math/roadTypes.ts`). The `O`/`H`/`T` toggles moved from `<shortcuts-toolbar>` into the panel's Path Tools section: their `ShortcutBinding`s carry `hidden: true` so `KeyboardManager` still routes/toggles them but `#rebuild()` filters them out of `setShortcuts()`. `EditorType 'inspect'` (`ts/world/editors/inspectEditor.ts`) lets the user click an existing segment to view/edit its metadata (including localized names) in the panel. In `editor-toolbar`, Inspect 🔍 sits next to Graph 🌐 (own group + separator); the generic Marking 🔲 editor lives with the other marking editors. Panel state is session-only (no persistence) except the signage language (persisted to `localStorage` under `sim:signageLanguage`). The panel wraps its content in `.wep-panel` (class-scoped CSS, `text-align: left`, overriding the global `label { justify-content: center }` base rule).
+`<world-editor-panel>` (`ts/ui/organisms/worldEditorPanel.ts`, the side panel, CSS `styles/organisms/_world-editor-panel.css`) is the organism that owns road-drawing metadata. It exposes a **brush state** (`highwayType`, `lanes`, `oneWay`, `separated`, `name`, `nameEn`, `nameHe`, `nameAr`, `nameRu`, `maxSpeed`, `ref`, `bridge`, `laneMarkings`) that `GraphEditor.setBrushState()` consumes to stamp metadata onto hand-drawn `Segment`s (5th constructor arg). The Properties section has a collapsible **Localized names** sub-block with `name:en`/`name:he`/`name:ar`/`name:ru` text inputs (wired into `BrushState`/`SegmentMetadata` like the existing `name` field). The Road Type section also holds a global **Labels** display-language dropdown (Native / EN / HE / AR / RU) that calls `setSignageLanguage()` and fires `setSignageLanguageChangeListener()` (wired by `WorldEditor` to a redraw) — this is NOT routed through the brush/metadata flow. Road-type selection auto-sets defaults via `applyRoadTypeDefaults()` (extracted with `defaultLaneCount`/`getRoadFillColor`/`ROAD_TYPES` into the pure-data module `ts/math/roadTypes.ts`). The `O`/`H`/`T` toggles moved from `<shortcuts-toolbar>` into the panel's Path Tools section: their `ShortcutBinding`s carry `hidden: true` so `KeyboardManager` still routes/toggles them but `#rebuild()` filters them out of `setShortcuts()`. `EditorType 'inspect'` (`ts/world/editors/inspectEditor.ts`) lets the user click an existing segment to view/edit its metadata (including localized names) in the panel. In `editor-toolbar`, Inspect 🔍 sits next to Graph 🌐 (own group + separator); the generic Marking 🔲 editor lives with the other marking editors. Panel state is session-only (no persistence) except the signage language (persisted to `localStorage` under `sim:signageLanguage`). The panel wraps its content in `.wep-panel` (class-scoped CSS, `text-align: left`, overriding the global `label { justify-content: center }` base rule).
 
 ### Auto-regen items toggle
 

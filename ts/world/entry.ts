@@ -4,24 +4,29 @@
 import '../ui/atoms/appIcon.js';
 import '../ui/atoms/tooltip.js';
 import { bootPage } from '../ui/atoms/bootPage.js';
-import { requireById } from '../ui/atoms/dom.js';
+import { requireById, requireElement } from '../ui/atoms/dom.js';
+import { WorldEditorPanelElement } from '../ui/organisms/worldEditorPanel.js';
 import { StoreManager } from '../store/storeManager.js';
-import { WorldEditor } from './page/worldEditorPage.js';
+import { EDITOR_MINI_MAP_SIZE, WorldEditor } from './page/worldEditorPage.js';
 
 void bootPage(async () => {
   // The manifest, the cars and the body of the selected world.
   await StoreManager.initWithActiveWorld();
   const myCanvas = requireById('myCanvas', HTMLCanvasElement);
   const miniMapCanvas = requireById('miniMapCanvas', HTMLCanvasElement);
-  function resizeCanvas() {
-    myCanvas.width = window.innerWidth;
+  const panel = requireElement('world-editor-panel', WorldEditorPanelElement);
+  // The map has the room beside the panel; on a phone the panel lies over it.
+  const phone = window.matchMedia('(max-width: 768px)');
+  function resizeCanvas(): void {
+    const panelWidth = phone.matches ? 0 : panel.getBoundingClientRect().width;
+    myCanvas.width = Math.max(0, Math.floor(window.innerWidth - panelWidth));
     myCanvas.height = window.innerHeight;
   }
 
   resizeCanvas();
 
-  miniMapCanvas.width = 220;
-  miniMapCanvas.height = 220;
+  miniMapCanvas.width = EDITOR_MINI_MAP_SIZE;
+  miniMapCanvas.height = EDITOR_MINI_MAP_SIZE;
 
   const worldEditor = new WorldEditor(myCanvas, miniMapCanvas);
 

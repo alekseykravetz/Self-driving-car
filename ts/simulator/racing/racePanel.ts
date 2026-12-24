@@ -11,6 +11,8 @@ export class RacePanel {
   statistics: HTMLElement;
   counter: HTMLElement;
   element!: HTMLElement;
+  // The compact list under the map; else the large rows of the other modes.
+  #orderList = false;
 
   constructor() {
     this.toolbarPanel = requireElement('world-setup', WorldSetupElement);
@@ -69,14 +71,59 @@ export class RacePanel {
     for (let i = 0; i < cars.length; i++) {
       const div = document.createElement('div');
       div.id = 'stat_' + i;
-      div.innerText = String(i);
-      div.style.color = cars[i].color;
+      if (!this.#orderList) {
+        div.innerText = String(i);
+        div.style.color = cars[i].color;
+      }
       div.classList.add('stat');
       this.statistics.appendChild(div);
     }
   }
 
+  /** Show the statistics as a list in race order. Call before the race. */
+  showOrderList(): void {
+    this.#orderList = true;
+  }
+
+  #updateOrderList(cars: Car[]): void {
+    for (const [i, car] of cars.entries()) {
+      const row = document.getElementById('stat_' + i);
+      if (!row) continue;
+      const time = car.finishTime
+        ? `${(car.finishTime / 60).toFixed(1)} s`
+        : '';
+      // This runs every step; the rows change now and then.
+      const shown = `${car.type}|${car.name}|${car.damaged}|${time}`;
+      if (row.dataset.shown === shown) continue;
+      row.dataset.shown = shown;
+      row.classList.toggle('stat--player', car.type === 'KEYS');
+      const part = (className: string, text: string): HTMLElement => {
+        const span = document.createElement('span');
+        span.className = className;
+        span.textContent = text;
+        return span;
+      };
+      const icon = (name: string): HTMLElement => {
+        const el = document.createElement('app-icon');
+        el.setAttribute('name', name);
+        return el;
+      };
+      const parts = [
+        part('stat-rank', String(i + 1)),
+        part('stat-name', car.name ?? ''),
+      ];
+      if (car.damaged) parts.push(icon('skull'));
+      if (time) parts.push(part('stat-time', time));
+      if (i === 0) parts.unshift(icon('trophy'));
+      row.replaceChildren(...parts);
+    }
+  }
+
   updateStatistics(cars: Car[]): void {
+    if (this.#orderList) {
+      this.#updateOrderList(cars);
+      return;
+    }
     for (let i = 0; i < cars.length; i++) {
       const stat = document.getElementById('stat_' + i) as HTMLElement;
       if (!stat) continue;

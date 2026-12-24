@@ -538,8 +538,78 @@ describe('docked', () => {
   });
 });
 
+describe('race', () => {
+  const race = (state: Partial<LayoutInput> = {}) =>
+    computeSimulatorLayout({
+      ...STATE,
+      arrangement: 'race',
+      layoutMode: 'camera-big',
+      viewportWidth: 1280,
+      viewportHeight: 720,
+      controlPanelWidth: 0,
+      networkSlot: null,
+      ...state,
+    });
+  const full = { x: 0, y: 0, width: 1280, height: 720 };
+  const inset = { x: 1280 - 336, y: 16, width: 320, height: 200 };
+  const miniMap = { x: 1280 - 270, y: 720 - 270, width: 250, height: 250 };
+
+  it('one view fills the window, the other is an inset', () => {
+    expect(race()).toMatchObject({
+      map: inset,
+      camera: full,
+      network: null,
+      miniMap,
+      smallView: 'inset',
+    });
+    expect(race({ layoutMode: 'topview-big' })).toMatchObject({
+      map: full,
+      camera: inset,
+    });
+  });
+
+  it('what is switched off leaves the rest of the picture alone', () => {
+    expect(race({ showCamera: false, showMiniMap: false })).toMatchObject({
+      map: full,
+      camera: null,
+      miniMap: null,
+      smallView: 'none',
+    });
+  });
+
+  it('a phone keeps the two halves, whatever its hidden menu says', () => {
+    const phone = { viewportWidth: 390, viewportHeight: 845 };
+    expect(
+      race({ ...phone, showCamera: false, showMiniMap: false }),
+    ).toMatchObject({
+      map: { x: 0, y: 0, width: 390, height: 422 },
+      camera: { x: 0, y: 422, width: 390, height: 422 },
+      miniMap: { x: 120, y: 575, width: 250, height: 250 },
+      smallView: 'none',
+    });
+  });
+
+  it('tells the stylesheet through the body', () => {
+    const page = document.getElementById('simulatorLayout')!;
+    page.removeAttribute('id');
+    setWindow(1280, 720);
+    resizeSimulatorLayout(
+      canvases,
+      { ...STATE, arrangement: 'race', layoutMode: 'camera-big' },
+      null,
+    );
+    expect(document.body.dataset).toMatchObject({
+      smallView: 'inset',
+      large: 'camera',
+    });
+    expect(canvases.gameCanvas.style.left).toBe('944px');
+    delete document.body.dataset.smallView;
+    delete document.body.dataset.large;
+  });
+});
+
 describe('a frame that changes nothing', () => {
-  it.each(['columns', 'docked'] as const)(
+  it.each(['columns', 'docked', 'race'] as const)(
     'writes to no canvas (%s)',
     (arrangement) => {
       setWindow(1280, 720);

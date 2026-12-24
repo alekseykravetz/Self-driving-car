@@ -71,8 +71,8 @@ export interface ShortcutBinding extends ShortcutDef {
   latchOnly?: boolean;
   /**
    * When true, the binding is active (key events routed, toggle state managed)
-   * but NOT rendered in the shortcuts toolbar. Used by the world editor panel
-   * to move O/H/T toggles out of the shortcuts toolbar into the panel.
+   * but NOT rendered in the shortcuts toolbar. Used by the world
+   * editor for O/H/T: they are buttons in <tool-options>.
    */
   hidden?: boolean;
 }

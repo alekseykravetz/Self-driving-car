@@ -32,33 +32,77 @@
   #myCanvas {
     background-color: var(--color-bg-canvas);
     display: block;
-    width: 100vw;
-    height: 100vh;
+    /* Sized by ts/world/entry.ts; a CSS size would make clicks miss. */
+    position: absolute;
+    top: 0;
+    left: 0;
   }
 
   world-editor-panel {
     position: absolute;
-    right: var(--space-3);
-    top: var(--space-3);
+    inset: 0 0 0 auto;
     z-index: 10;
-    max-height: calc(100vh - var(--space-6));
+  }
+
+  /* The controls lie over the map, not over the panel. */
+  canvas ~ #simulatorToolbar {
+    right: var(--size-side-panel);
   }
 
   #miniMapCanvas {
     position: absolute;
-    right: var(--space-5);
-    bottom: var(--space-5);
+    left: var(--size-edge-gap);
+    bottom: var(--size-edge-gap);
     background-color: var(--color-bg-canvas);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-xl);
     outline: 1px solid var(--color-border-default);
   }
 
-  editor-toolbar {
+  /* The tools: in the middle of the map, or right of the mini-map where the
+     map is too narrow for that. Only the buttons take the pointer. */
+  #editorDock {
     position: absolute;
-    bottom: var(--space-5);
-    left: 50%;
-    transform: translateX(-50%);
+    right: var(--size-side-panel);
+    bottom: var(--size-edge-gap);
+    left: 0;
     z-index: 10;
+    display: grid;
+    grid-template-columns:
+      minmax(calc(var(--size-panel-view) + var(--size-edge-gap)), 1fr)
+      minmax(0, auto)
+      minmax(0, 1fr);
+    gap: var(--size-edge-gap);
+    pointer-events: none;
+  }
+
+  .editor-dock {
+    grid-column: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  /* Tools, options, and on top the hint, which lets clicks through to the map. */
+  #editorDock editor-toolbar {
+    display: contents;
+  }
+  #editorDock .editor-hint {
+    order: -1;
+  }
+
+  :is(.tool-option, .editor-tools) {
+    pointer-events: auto;
+  }
+
+  /* No room for the names; the tooltips have them. */
+  @media (max-width: 1240px) {
+    #editorDock .editor-mode-btn {
+      min-width: var(--size-touch-target);
+    }
+    #editorDock .tool-name {
+      display: none;
+    }
   }
 
   #osmPanel {

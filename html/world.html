@@ -78,7 +78,13 @@
     <world-editor-panel></world-editor-panel>
     <canvas id="miniMapCanvas"></canvas>
 
-    <editor-toolbar></editor-toolbar>
+    <!-- Under the map: the options of the active tool, and the tools. -->
+    <div id="editorDock">
+      <div class="editor-dock">
+        <tool-options></tool-options>
+        <editor-toolbar></editor-toolbar>
+      </div>
+    </div>
 
     <div id="osmPanel" style="display: none">
       <div class="ti-overlay">
