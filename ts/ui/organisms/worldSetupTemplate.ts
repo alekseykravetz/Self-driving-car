@@ -36,7 +36,7 @@ const MENUS: { menu: string; icon: IconName; label: string; body: string }[] = [
           ${menuRowContent('shield', 'Collision', 'A car bounces back and drives on')}
         </button>
         <button type="button" id="borderModeNone" class="menu-row" data-mark="radio">
-          ${menuRowContent('no-entry', 'No borders', 'Cars drive through borders')}
+          ${menuRowContent('shield-off', 'No borders', 'Cars drive through borders')}
         </button>
       </div>`,
   },

@@ -152,6 +152,8 @@ export class HumanBackpropSimulator extends SimulatorShell {
   }
 
   #initMode(): void {
+    // Only the training page draws that overlay.
+    this.toolbarPanel.hideCameraDebug();
     if (this.#mode === 'world') {
       this.toolbarPanel.configureSelectors({
         carMode: 'single',
@@ -173,7 +175,6 @@ export class HumanBackpropSimulator extends SimulatorShell {
         'performance-sep',
         'performance',
       );
-      this.toolbarPanel.hideCameraDebug();
       this.layoutToolbar.setDefaultLayoutMode('camera-big');
       this.mapStrip = true;
 

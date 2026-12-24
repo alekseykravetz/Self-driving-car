@@ -313,6 +313,12 @@ export const ICON_META: Partial<Record<IconName, IconMeta>> = {
     idle: null,
     hover: 'Check pulse',
   },
+  'shield-off': {
+    category: STATUS,
+    desc: 'Shield crossed out / no borders',
+    idle: null,
+    hover: 'Slash is drawn',
+  },
   trophy: { category: STATUS, desc: 'Trophy', idle: null, hover: null },
   heatmap: {
     category: STATUS,

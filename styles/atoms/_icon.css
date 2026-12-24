@@ -261,6 +261,15 @@ app-icon:hover .app-icon-svg {
   }
 }
 
+@keyframes ic-shield-slash {
+  from {
+    stroke-dashoffset: 23;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 @keyframes ic-write {
   0%,
   100% {
@@ -574,6 +583,14 @@ app-icon:hover .app-icon-svg {
   .app-icon-svg
   .ic-shield-check {
   animation: ic-pulse 0.7s ease-in-out infinite;
+}
+
+/* Shield off: the slash is drawn once */
+:is(button, .toolbar-btn, .card, app-icon):hover
+  .app-icon-svg
+  .ic-shield-slash {
+  stroke-dasharray: 23;
+  animation: ic-shield-slash 0.35s ease-out;
 }
 
 /* Close / plus / minus / check / cross pop */
