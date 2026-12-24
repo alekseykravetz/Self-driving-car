@@ -1,6 +1,6 @@
 import { html, setHtml } from '../atoms/html.js';
 
-/** One option of the active tool. */
+/** One option of the active tool; it stays on until pressed again. */
 export interface ToolOption {
   /** Id of the keyboard binding that does the same. */
   id: string;
@@ -8,19 +8,17 @@ export interface ToolOption {
   /** The key, as printed on it. */
   key: string;
   title: string;
-  /** Stays on until pressed again, and says so to a screen reader. */
-  toggle?: boolean;
 }
 
 /**
  * The options of the active tool, as a row of buttons above the tool bar.
  *
  * A press only asks: the owner decides, and shows the result with `setActive`.
- * The buttons carry `data-option`, not `id`: the same shortcuts are in the
- * Keys menu, which uses their ids.
+ * The buttons carry `data-option`, not `id`: the Keys menu uses the binding
+ * ids as element ids.
  */
 export class ToolOptionsElement extends HTMLElement {
-  #onPress: ((id: string, on: boolean, byMouse: boolean) => void) | null = null;
+  #onPress: ((id: string, on: boolean) => void) | null = null;
 
   /** Rendered once: a reconnect keeps the DOM, state and listeners. */
   #rendered = false;
@@ -44,7 +42,6 @@ export class ToolOptionsElement extends HTMLElement {
       this.#onPress?.(
         button.dataset.option ?? '',
         !button.classList.contains('active'),
-        (e as PointerEvent).pointerType === 'mouse',
       );
     });
   }
@@ -62,32 +59,23 @@ export class ToolOptionsElement extends HTMLElement {
             type="button"
             class="tool-option"
             data-option="${option.id}"
+            aria-pressed="false"
             data-tooltip="${option.title}"
           >
             ${option.label} <kbd>${option.key}</kbd>
           </button>`,
       )}`,
     );
-    for (const { id, toggle } of options) {
-      if (toggle) this.#button(id)?.setAttribute('aria-pressed', 'false');
-    }
   }
 
   setActive(id: string, on: boolean): void {
     const button = this.#button(id);
     button?.classList.toggle('active', on);
-    if (button?.hasAttribute('aria-pressed')) {
-      button.setAttribute('aria-pressed', String(on));
-    }
+    button?.setAttribute('aria-pressed', String(on));
   }
 
-  /**
-   * `on` is the state the press asks for. `byMouse` tells a mouse click from
-   * a tap or a key: the mouse had to leave the map to get here.
-   */
-  setPressListener(
-    listener: (id: string, on: boolean, byMouse: boolean) => void,
-  ): void {
+  /** `on` is the state the press asks for. */
+  setPressListener(listener: (id: string, on: boolean) => void): void {
     this.#onPress = listener;
   }
 

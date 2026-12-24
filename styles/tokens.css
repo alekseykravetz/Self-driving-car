@@ -286,6 +286,8 @@
      ts/simulator/rendering/layoutManager.ts. */
   --size-side-panel: 320px;
   --size-panel-view: 180px;
+  /* Room for the map's scale label, right of the mini-map. */
+  --size-scale-label: 104px;
   --size-map-strip: 216px;
   /* The phone layout. The numbers of the small view are the same as in
      ts/simulator/rendering/layoutManager.ts. */

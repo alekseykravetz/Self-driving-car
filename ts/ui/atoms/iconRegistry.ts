@@ -305,7 +305,9 @@ export const ICON_REGISTRY: Record<IconName, string> = {
   save: `
     <g class="ic-save" ${S}>
       <path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
-      <path d="M8 3v5h6V3M8 21v-6h8v6" />
+      <path class="ic-save-shutter" d="M8 3v5h6V3" />
+      <path d="M8 21v-6h8v6" />
+      <path class="ic-save-line" d="M10 18h4" />
     </g>`,
 
   trash: `

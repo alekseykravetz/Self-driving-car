@@ -72,7 +72,7 @@ export interface ShortcutBinding extends ShortcutDef {
   /**
    * When true, the binding is active (key events routed, toggle state managed)
    * but NOT rendered in the shortcuts toolbar. Used by the world
-   * editor for O/H/T: they are buttons in <tool-options>.
+   * editor for O and H, switches of its panel, and T, a <tool-options> button.
    */
   hidden?: boolean;
 }

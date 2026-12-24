@@ -202,7 +202,12 @@ export const ICON_META: Partial<Record<IconName, IconMeta>> = {
   cube: { category: MEDIA, desc: '3D cube / mesh', idle: null, hover: null },
 
   // ── Actions ──────────────────────────────────────────────────────
-  save: { category: ACTION, desc: 'Floppy / save', idle: null, hover: null },
+  save: {
+    category: ACTION,
+    desc: 'Floppy / save',
+    idle: null,
+    hover: 'Shutter opens, a line is written',
+  },
   trash: {
     category: ACTION,
     desc: 'Trash can',

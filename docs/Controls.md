@@ -31,8 +31,8 @@ The project supports multiple input methods for controlling cars. All control sy
 | ---------- | ------------------------------------------------------------------------ |
 | `G`        | Switch to the **Graph** editor (draw roads)                              |
 | `I`        | Switch to the **Inspect** tool (view/edit segment metadata)              |
-| `S`        | Mark hovered point as path **start**                                     |
-| `E`        | Mark hovered point as path **end**                                       |
+| `S`        | Start the path at the road point nearest to the pointer                  |
+| `E`        | End the path at the road point nearest to the pointer                    |
 | `C`        | Clear computed shortest path (also clears start/end)                     |
 | `O` (hold) | Enable **one-way** mode while held; next segment created will be one-way |
 

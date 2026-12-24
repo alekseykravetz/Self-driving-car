@@ -12,12 +12,12 @@ import type { Locator, Page } from '@playwright/test';
 const MOVED: Record<string, string> = {
   renderInterval: 'settingRenderInterval',
   idleRange: 'settingIdleRange',
+  wepKeyO: 'wepOneWay',
+  wepKeyH: 'wepSeparated',
 };
 
-/** Toggles of the world editor, now options of the active tool. */
+/** Toggle of the world editor, now an option of the active tool. */
 const TOOL_OPTIONS: Record<string, string> = {
-  wepKeyO: 'keyO',
-  wepKeyH: 'keyH',
   wepKeyT: 'keyT',
 };
 

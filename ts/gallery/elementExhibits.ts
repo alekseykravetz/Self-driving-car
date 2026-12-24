@@ -134,28 +134,19 @@ const MOLECULES: Exhibit[] = [
     title: 'Tool options',
     tag: 'tool-options',
     backdrop: 'canvas',
-    note: 'The options of the world editor’s active tool, each with its key. One that stays on is green.',
+    note: 'The options of the world editor’s active tool, each with its key. One that is on is green.',
     mount(stage) {
       const options = place(stage, new ToolOptionsElement(), 'gallery-float');
       options.setOptions([
         {
-          id: 'keyO',
-          label: 'One-way',
-          key: 'O',
-          title: 'Draw one-way roads',
-          toggle: true,
-        },
-        {
-          id: 'keyC',
-          label: 'Clear path',
-          key: 'C',
-          title: 'Clear the path',
+          id: 'keyT',
+          label: 'Open tunnel',
+          key: 'T',
+          title: 'Leave both ends of the next corridor open',
         },
       ]);
-      options.setActive('keyO', true);
-      options.setPressListener((id, on) => {
-        if (id === 'keyO') options.setActive(id, on);
-      });
+      options.setActive('keyT', true);
+      options.setPressListener((id, on) => options.setActive(id, on));
     },
   },
   {

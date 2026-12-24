@@ -65,53 +65,27 @@ import { showPageError } from '../../ui/atoms/pageError.js';
 export const EDITOR_MINI_MAP_SIZE = 180;
 const EDGE_GAP = 16;
 
-/** The options of the tools that have any; the ids are their key bindings. */
+/** The scale label stands right of the mini-map, as on the other pages. */
+const SCALE_LEFT = EDGE_GAP + EDITOR_MINI_MAP_SIZE + EDGE_GAP;
+
+/**
+ * The options of the tools that have any; the ids are their key bindings.
+ * Draw has none here: its modes are switches in the panel, and the keys of the
+ * shortest path are in the Keys menu.
+ */
 const TOOL_OPTIONS: Partial<Record<EditorType, ToolOption[]>> = {
-  graph: [
-    {
-      id: 'keyO',
-      label: 'One-way',
-      key: 'O',
-      title: 'Draw one-way roads (or hold O)',
-      toggle: true,
-    },
-    {
-      id: 'keyH',
-      label: 'Hard separation',
-      key: 'H',
-      title: 'Draw roads with a solid line between the directions (or hold H)',
-      toggle: true,
-    },
-    {
-      id: 'keyS',
-      label: 'Path start',
-      key: 'S',
-      title: 'Then click where the shortest path starts',
-    },
-    {
-      id: 'keyE',
-      label: 'Path end',
-      key: 'E',
-      title: 'Then click where the shortest path ends',
-    },
-    { id: 'keyC', label: 'Clear path', key: 'C', title: 'Clear the path' },
-  ],
   corridor: [
     {
       id: 'keyT',
       label: 'Open tunnel',
       key: 'T',
       title: 'Leave both ends of the next corridor open (or hold T)',
-      toggle: true,
     },
   ],
 };
 
-/** Options that need a point of the map, and what to tell the user. */
-const POINT_HINTS: Record<string, string> = {
-  keyS: 'Click where the path starts',
-  keyE: 'Click where the path ends',
-};
+/** The modes that a key latches on, whatever shows them. */
+const MODE_KEYS = ['keyO', 'keyH', 'keyT'];
 
 export interface Editor {
   enable(): void;
@@ -177,8 +151,6 @@ export class WorldEditor {
   #copyFilterBtn!: HTMLButtonElement;
   #editorToolbar!: EditorToolbarElement;
   #toolOptions!: ToolOptionsElement;
-  // The option whose point the next click on the map gives, if any.
-  #pointOption: string | null = null;
   #worldToolbar!: WorldSetupElement;
   #shortcutsToolbar!: ShortcutsToolbarElement;
   #keyboardManager!: KeyboardManager;
@@ -403,20 +375,8 @@ export class WorldEditor {
 
     this.#initPhoneNav();
 
-    this.#toolOptions.setPressListener((id, on, byMouse) =>
-      this.#pressOption(id, on, byMouse),
-    );
-    // Before the tools' own listeners: this click is not for them.
-    this.#canvas.addEventListener(
-      'mousedown',
-      (e) => {
-        const id = this.#pointOption;
-        if (!id || e.button === 1) return;
-        this.#waitForPoint(null);
-        e.stopImmediatePropagation();
-        if (e.button === 0) this.#keyboardManager.trigger(id);
-      },
-      { capture: true },
+    this.#toolOptions.setPressListener((id, on) =>
+      this.#keyboardManager.setToggleActive(id, on),
     );
   }
 
@@ -460,9 +420,7 @@ export class WorldEditor {
     onPhoneLayoutChange((phone) => {
       const hasTool = this.#mode === 'graph' || this.#mode === 'inspect';
       if (phone && !hasTool) this.setMode('graph');
-      this.#editorToolbar.showHint(
-        this.#pointOption ? POINT_HINTS[this.#pointOption] : null,
-      );
+      this.#editorToolbar.showHint(null);
     });
   }
 
@@ -470,31 +428,6 @@ export class WorldEditor {
   #showToggle(id: string, active: boolean): void {
     this.#keyboardManager.setToggleActive(id, active);
     this.#toolOptions.setActive(id, active);
-  }
-
-  /**
-   * An option was pressed. The S and E keys take the point under the pointer.
-   * A mouse had to leave that point to press the button, so its next click on
-   * the map gives the point; after a tap the tapped point still counts.
-   */
-  #pressOption(id: string, on: boolean, byMouse: boolean): void {
-    this.#waitForPoint(null);
-    if (id in POINT_HINTS && byMouse) {
-      if (on) this.#waitForPoint(id);
-    } else if (id in POINT_HINTS || id === 'keyC') {
-      this.#keyboardManager.trigger(id);
-    } else {
-      this.#keyboardManager.setToggleActive(id, on);
-    }
-  }
-
-  #waitForPoint(id: string | null): void {
-    if (this.#pointOption === id) return;
-    if (this.#pointOption)
-      this.#toolOptions.setActive(this.#pointOption, false);
-    this.#pointOption = id;
-    if (id) this.#toolOptions.setActive(id, true);
-    this.#editorToolbar.showHint(id ? POINT_HINTS[id] : null);
   }
 
   /* Initializes or re-initializes the world, viewport, minimap, and tools. */
@@ -593,10 +526,9 @@ export class WorldEditor {
   /* Sets the active editor mode. */
   setMode(mode: EditorType): void {
     this.#mode = mode;
-    this.#waitForPoint(null);
     // A mode that is still latched would stay on in the tool, unseen.
-    for (const { id, toggle } of Object.values(TOOL_OPTIONS).flat()) {
-      if (toggle) this.#keyboardManager.setToggleActive(id, false);
+    for (const id of MODE_KEYS) {
+      this.#keyboardManager.setToggleActive(id, false);
     }
     this.disableEditors();
     this.#editors?.[mode].enable();
@@ -809,14 +741,12 @@ export class WorldEditor {
     }
     this.#ctx.globalAlpha = 1.0; // Reset alpha
 
-    // Above the mini-map, which covers the corner.
+    // Right of the mini-map, which a phone does not show.
     this.#viewport.drawScaleIndicator(
       this.#ctx,
       this.#canvas.width,
-      // Above the mini-map, which a phone does not show.
-      this.#canvas.height -
-        (isPhoneLayout() ? 0 : EDITOR_MINI_MAP_SIZE + EDGE_GAP),
-      EDGE_GAP,
+      this.#canvas.height,
+      isPhoneLayout() ? EDGE_GAP : SCALE_LEFT,
     );
 
     // Draw the MiniMap, synced one-way to the main viewport's zoom.

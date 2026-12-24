@@ -100,10 +100,8 @@ Example — a toggle key:
 
 ## Pressing a shortcut from a button
 
-`KeyboardManager.trigger(id)` runs a momentary binding as its key would and
-flashes its indicator; for a toggle or an unknown id it does nothing.
-`setToggleActive(id, on)` is the call for a toggle. The world editor's
-`<tool-options>` buttons use both.
+`setToggleActive(id, on)` latches a toggle on or off, for a button or switch that
+offers the same mode. The world editor's `<tool-options>` and its panel use it.
 
 ---
 

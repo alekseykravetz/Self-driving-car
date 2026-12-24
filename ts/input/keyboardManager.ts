@@ -81,17 +81,6 @@ export class KeyboardManager implements KeyboardBindingManager {
   }
 
   /**
-   * Run a momentary binding as its key does, e.g. for a button that offers
-   * the same action. No-op for another kind or an unknown id.
-   */
-  trigger(id: string): void {
-    const binding = this.#allBindings.find((b) => b.id === id);
-    if (binding?.kind !== 'momentary') return;
-    binding.handler?.onKeyDown();
-    this.#toolbar.flash(id);
-  }
-
-  /**
    * Tear down: remove all window listeners and clear state.
    */
   dispose(): void {
@@ -183,11 +172,15 @@ export class KeyboardManager implements KeyboardBindingManager {
     }
   }
 
-  /** Skip events when the user is typing into an input / textarea. */
+  /**
+   * Skip events when the user is typing into an input / textarea. A switch
+   * takes no text and keeps the focus after a click: the keys go on working.
+   */
   #shouldIgnore(e: KeyboardEvent): boolean {
     const target = e.target as HTMLElement | null;
     return !!(
-      target?.tagName === 'INPUT' ||
+      (target?.tagName === 'INPUT' &&
+        (target as HTMLInputElement).type !== 'checkbox') ||
       target?.tagName === 'TEXTAREA' ||
       target?.isContentEditable
     );

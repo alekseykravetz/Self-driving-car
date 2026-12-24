@@ -153,7 +153,7 @@ export class GraphEditor {
         id: 'keyS',
         key: 's',
         label: 'S',
-        title: 'S — Set path start point (hover a point)',
+        title: 'S — Start the path at the road point nearest to the pointer',
         group: 'Graph',
         kind: 'momentary',
         handler: {
@@ -167,7 +167,7 @@ export class GraphEditor {
         id: 'keyE',
         key: 'e',
         label: 'E',
-        title: 'E — Set path end point (hover a point)',
+        title: 'E — End the path at the road point nearest to the pointer',
         group: 'Graph',
         kind: 'momentary',
         handler: {
@@ -181,7 +181,7 @@ export class GraphEditor {
         id: 'keyC',
         key: 'c',
         label: 'C',
-        title: 'C — Clear computed path and start/end points',
+        title: 'C — Clear the path with its start and end',
         group: 'Graph',
         kind: 'momentary',
         handler: {

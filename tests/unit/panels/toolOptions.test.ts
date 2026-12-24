@@ -7,9 +7,8 @@ const ONE_WAY = {
   label: 'One-way',
   key: 'O',
   title: 'One-way roads',
-  toggle: true,
 };
-const START = { id: 'keyS', label: 'Path start', key: 'S', title: 'Start' };
+const TUNNEL = { id: 'keyT', label: 'Open tunnel', key: 'T', title: 'Tunnel' };
 
 describe('<tool-options>', () => {
   let el: ToolOptionsElement;
@@ -19,14 +18,14 @@ describe('<tool-options>', () => {
   beforeEach(() => {
     el = new ToolOptionsElement();
     document.body.append(el);
-    el.setOptions([ONE_WAY, START]);
+    el.setOptions([ONE_WAY, TUNNEL]);
   });
 
   afterEach(() => el.remove());
 
   it('shows each option with its key, and takes no id', () => {
     expect(button('keyO').textContent).toMatch(/One-way\s+O/);
-    expect(button('keyS').textContent).toMatch(/Path start\s+S/);
+    expect(button('keyT').textContent).toMatch(/Open tunnel\s+T/);
     expect(el.querySelectorAll('[id]')).toHaveLength(0);
   });
 
@@ -43,37 +42,19 @@ describe('<tool-options>', () => {
     const listener = vi.fn();
     el.setPressListener(listener);
     button('keyO').click();
-    expect(listener).toHaveBeenLastCalledWith('keyO', true, false);
+    expect(listener).toHaveBeenLastCalledWith('keyO', true);
     expect(button('keyO').classList.contains('active')).toBe(false);
 
     el.setActive('keyO', true);
     button('keyO').querySelector('kbd')!.click();
-    expect(listener).toHaveBeenLastCalledWith('keyO', false, false);
+    expect(listener).toHaveBeenLastCalledWith('keyO', false);
   });
 
-  it('tells a mouse click from a tap and from the keyboard', () => {
-    const listener = vi.fn();
-    el.setPressListener(listener);
-    for (const pointerType of ['mouse', 'touch', '']) {
-      const click = new MouseEvent('click', { bubbles: true });
-      Object.defineProperty(click, 'pointerType', { value: pointerType });
-      button('keyS').dispatchEvent(click);
-    }
-    expect(listener.mock.calls.map((call) => call[2])).toEqual([
-      true,
-      false,
-      false,
-    ]);
-  });
-
-  it('only an option that stays on has a pressed state', () => {
+  it('says to a screen reader whether an option is on', () => {
     expect(button('keyO').getAttribute('aria-pressed')).toBe('false');
-    expect(button('keyS').hasAttribute('aria-pressed')).toBe(false);
     el.setActive('keyO', true);
-    el.setActive('keyS', true);
     expect(button('keyO').getAttribute('aria-pressed')).toBe('true');
-    expect(button('keyS').hasAttribute('aria-pressed')).toBe(false);
-    expect(button('keyS').classList.contains('active')).toBe(true);
+    expect(button('keyT').getAttribute('aria-pressed')).toBe('false');
     expect(() => el.setActive('other', true)).not.toThrow();
   });
 });

@@ -1086,8 +1086,8 @@ The primary tool for designing the road network.
 | ---------- | --------------------------------------------------------- |
 | `G`        | Switch to the **Graph** editor (draw roads)               |
 | `I`        | Switch to the **Inspect** tool (view/edit metadata)       |
-| `S`        | Mark hovered point as path **start** (for pathfinding)    |
-| `E`        | Mark hovered point as path **end** (for pathfinding)      |
+| `S`        | Start the path at the road point nearest to the pointer   |
+| `E`        | End the path at the road point nearest to the pointer     |
 | `C`        | Clear computed shortest path (also clears start/end)      |
 | `O` (hold) | Enable **one-way** mode; next segment is directed         |
 | `H` (hold) | Enable **hard-separation** mode; next segment is split    |
@@ -1096,9 +1096,10 @@ The primary tool for designing the road network.
 The `G` / `I` editor-switch keys are always-active root bindings registered by
 `WorldEditor`; the rest are pushed by the active editor.
 
-Each option of the active tool is also a button in `<tool-options>`, above the
-tools. `O`, `H` and `T` are on while their key is held, and a **click latches**
-them (effective state = latched OR key-held) until the next click or the next tool.
+`O` and `H` are also the switches **One-way** and **Hard separation** of the
+panel, and `T` is the button **Open tunnel** above the tools (`<tool-options>`).
+They are on while the key is held; the switch or button **latches** them
+(effective state = latched OR key-held) until it is pressed again or the next tool.
 
 **Touch interactions:**
 
@@ -1296,7 +1297,8 @@ The map fills the window beside the side panel; everything else floats over it:
 - **Shared `<shortcuts-toolbar>`** (the Keys menu of the rail, from `ts/ui/molecules/`): visualizes the
   editor-switch keys (`G` → Graph editor, `I` → Inspect tool), the
   graph-editor momentary keys (`S` / `E` / `C`) plus the `Ctrl` zoom modifier.
-  `O` / `H` / `T` are not in this menu: they are in `<tool-options>` (see below).
+  `O` / `H` / `T` are not in this menu: `O` and `H` are switches of the panel, `T`
+  is in `<tool-options>` (see below).
 - **`<world-editor-panel>`** (the 320 px side panel, from `ts/ui/organisms/worldEditorPanel.ts`),
   with two tabs. **Road**: the road type, then the properties (lanes, max speed
   with a clear button that means "no limit", one-way, hard separation, bridge,
@@ -1313,24 +1315,19 @@ The map fills the window beside the side panel; everything else floats over it:
   `sim:signageLanguage`; nothing else in the panel is remembered.
 - **`<tool-options>`** (above the tools, from `ts/ui/molecules/toolOptions.ts`):
   the options of the active tool, each with its key, from `TOOL_OPTIONS` in
-  `worldEditorPage.ts` — Draw has One-way, Hard separation, Path start, Path end
-  and Clear path; Corridor has Open tunnel; the other tools have none.
+  `worldEditorPage.ts`. Only Corridor has one, Open tunnel; for the other tools
+  the row is hidden.
   - The hidden `O` / `H` / `T` indicators of the panel (`#wepPathToolsSection`)
     stay in the DOM; key, option and the panel's switch show one state. While
     drawing, the panel's One-way and Hard separation switches set the mode of
     the tool. While inspecting they edit the segment.
-  - `S` and `E` take the point under the pointer. To press an option the mouse
-    has to leave that point, so a **mouse click** on "Path start" or "Path end"
-    waits for the next click on the map: a capture listener takes that click, so
-    it adds no point. A second press or another tool cancels it. A tap or the
-    keyboard runs the binding at once (`KeyboardManager.trigger`).
   - Changing the tool switches its latched options off.
 - **`<editor-toolbar>`** (at the bottom, from `ts/ui/molecules/editorToolbar.ts`): the
   tools with their names — **Draw** (`graph`), **Inspect** (`inspect`), then
   **Marking**, **Start**, **Target**, **Stop**, **Crossing**, **Yield**,
   **Parking**, **Light** and **Corridor** — and on top a line that says what
   the pointer does with the active tool (`EDITOR_HINTS`; `showHint(text)`
-  replaces it for a while). In a window of 1240 px or less the names are hidden. The
+  replaces it for a while). In a window of 1270 px or less the names are hidden. The
   **Graph** and **Inspect** modes also have
   keyboard shortcuts (`G` / `I`); switching via shortcut updates the active
   button through `EditorToolbarElement.highlightMode()` (which does not re-fire

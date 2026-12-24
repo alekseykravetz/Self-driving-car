@@ -70,7 +70,7 @@ ${SHEET_CLOSE_HTML}
         </div>
       </div>
 
-      <!-- The same switches are in <tool-options>, above the tool bar. -->
+      <!-- O and H are the switches above; T is in <tool-options>. -->
       <div class="wep-section" id="wepPathToolsSection" hidden>
         <div class="section-title section-title-toggle" id="wepPathToolsToggle">
           <span class="section-title-text">Path Tools</span>
