@@ -25,6 +25,7 @@ import { HeatmapGrid } from '../../math/heatmapGrid.js';
 import { HeatmapRenderer } from '../../rendering/heatmapRenderer.js';
 import { FrameLoop, LoopState } from '../../rendering/frameLoop.js';
 import { SIMULATION_FPS } from '../../math/worldUnits.js';
+import { requireById } from '../../ui/atoms/dom.js';
 import { showPageError } from '../../ui/atoms/pageError.js';
 import type { Car } from '../../car/car.js';
 import type { VisibleWorldRect } from '../../math/primitives/rect.js';
@@ -55,6 +56,12 @@ import type { VisibleWorldRect } from '../../math/primitives/rect.js';
  * very large populations keep stepping even when rendering dominates the frame
  * budget. A throw from either stops the loop and shows a page error.
  */
+
+/** What the shell needs from the side panel of a docked page. */
+export interface DockedPanel {
+  readonly selectedTab: string;
+  setTabChangeListener(listener: (tab: string) => void): void;
+}
 
 /** Load the persisted simulator layer visibility, merged over the defaults. */
 function loadSimLayerVisibility(): WorldLayerVisibility {
@@ -320,6 +327,39 @@ export abstract class SimulatorShell {
         layoutMode: this.layoutToolbar.layoutMode,
       },
       this.viewport,
+    );
+  }
+
+  /**
+   * Connect a docked page: the network is drawn only while the panel's Brain
+   * tab is open, and `#swapViewsBtn` on the small view makes it the large one.
+   */
+  protected useDockedPanel(panel: DockedPanel): void {
+    const { layoutToolbar } = this;
+    layoutToolbar.useDockedLayout();
+    const showNetwork = (tab: string): void =>
+      layoutToolbar.setVisualizerShown(tab === 'brain');
+    panel.setTabChangeListener(showNetwork);
+    showNetwork(panel.selectedTab);
+
+    requireById('swapViewsBtn', HTMLButtonElement).addEventListener(
+      'click',
+      () =>
+        layoutToolbar.setLayoutMode(
+          layoutToolbar.layoutMode === 'camera-big'
+            ? 'topview-big'
+            : 'camera-big',
+        ),
+    );
+  }
+
+  /** The map's scale label, beside the mini-map when that is in its corner. */
+  drawScale(): void {
+    this.viewport?.drawScaleIndicator(
+      this.gameCtx,
+      undefined,
+      undefined,
+      this.scaleLeft,
     );
   }
 

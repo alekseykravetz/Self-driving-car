@@ -289,9 +289,9 @@ The brain is auto-saved to localStorage key `humanTrainedCar` (a single
 `CarInfo` JSON) every ~60 frames, on crash, and on page unload — the cadence
 and the key live in `BrainAutoSave`
 (`ts/simulator/humanTraining/brainAutoSave.ts`). Reloading the
-page restores the trained brain and resumes training. The panel's **Storage**
-section makes this visible with a saved (green) / unsaved (orange) status dot and
-explicit **Save** / **Download .car** / **Clear** buttons; **New brain** starts
+page restores the trained brain and resumes training. The panel's actions make
+this visible with a dot and a text, "Saved" (green) or "Not saved yet" (orange),
+and explicit **Save** / **.car** (download) / **Clear** buttons; **New brain** starts
 fresh (via the config modal).
 
 ### Car configuration
@@ -300,8 +300,8 @@ A config modal (`<human-training-config-modal>`) shown on entry (and reopened by
 the **New brain** button) lets the user set all car/sensor parameters (height,
 width, hidden layers, max speed, accel, friction, physics model, ray
 count/length/spread/offset, state-aware checkbox); it is pre-filled from the
-saved brain's `CarInfo` when one exists. Day-to-day tweaks use the panel's inline
-**Car Config** section instead, which rebuilds the car live and keeps the trained
+saved brain's `CarInfo` when one exists. Day-to-day tweaks use the panel's **Car**
+tab instead: **Rebuild the car** puts them into effect and keeps the trained
 brain when the network topology is unchanged.
 
 ### Crash behavior

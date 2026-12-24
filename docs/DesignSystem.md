@@ -73,7 +73,7 @@ What this means when you write CSS:
 - **One owner per selector.** A selector defined in two stylesheets is refused
   (`css-duplicate-selector`). When a higher tier needs a different look it
   uses its own selector, or the rule moves to the tier that owns it — a
-  rule that names a panel (`#trainingManagerPanel input`) lives in that
+  rule that names a panel (`.side-panel input`) lives in that
   panel's organism file, not in an atom.
 
 The layer of each file and the page links are described once, in
@@ -395,11 +395,12 @@ blur, which the browser would repaint with every frame of the canvas.
 
 ### Side panel
 
-`<training-panel>` (`_training-panel.css`) is `--size-side-panel` (320 px) wide
+`.side-panel` (`_training-panel.css`: `<training-panel>`, `<traffic-panel>` and
+the box in `<human-training-panel>`) is `--size-side-panel` (320 px) wide
 and as high as the window. Only the open tab scrolls; the statistics
 (`.stat-grid` > `.stat-cell`), the tabs (`.panel-tabs` > `.panel-tab`, behaviour
 in `ts/ui/molecules/panelTabs.ts`) and the actions (`.panel-actions`) stay in
-place. The small view covers its top `--size-panel-view` (180 px). A
+place. The shared pieces are built by `ts/ui/molecules/sidePanelParts.ts`. The small view covers its top `--size-panel-view` (180 px). A
 `.status-dot` never stands alone: a `.status-text` beside it says the same in
 words. `--size-side-panel` and `--size-panel-view` repeat constants of
 `ts/simulator/rendering/layoutManager.ts`; change both.
@@ -430,10 +431,10 @@ Full feature panel styles — complex compositions with their own layout and sta
 | ------------------------- | ----------------------------------------------------------------------------------- |
 | `_toolbar-panel.css`      | `<world-setup>` — the frame of the controls over the map: top row, rail, menus, bar |
 | `_modals.css`             | `<training-init-modal>`, `<human-training-config-modal>`                            |
-| `_training-panel.css`     | `<training-panel>` — full training UI                                               |
-| `_traffic-panel.css`      | `<traffic-panel>` — Live Traffic Jam stats panel                                    |
+| `_training-panel.css`     | `.side-panel`, the frame of all three side panels, and `<training-panel>`           |
+| `_traffic-panel.css`      | `<traffic-panel>` — the Spawn and Cars tabs of the traffic panel                    |
 | `_store-panel.css`        | `<store-panel>` — landing page asset viewer                                         |
-| `_human-training.css`     | `<human-training-panel>` — human backprop panel                                     |
+| `_human-training.css`     | `<human-training-panel>` — the Learn and Brain tabs of the human-training panel     |
 | `_world-layers.css`       | `<world-layers-toolbar>` — layer visibility controls                                |
 | `_world-editor-panel.css` | `<world-editor-panel>` — road-type / metadata brush panel                           |
 | `_preview-simulator.css`  | (in `molecules/`) `<preview-simulator>` and its splash                              |

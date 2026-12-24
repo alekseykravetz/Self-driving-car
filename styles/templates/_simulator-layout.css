@@ -53,7 +53,7 @@
     ~ #simulatorToolbar {
     right: var(--size-map-strip);
   }
-  #simulatorLayout.docked.panel-hidden training-panel:not(.pool-card) {
+  #simulatorLayout.docked.panel-hidden .side-panel:not(.pool-card) {
     display: none;
   }
   /* Beside the map strip, not on it. */
@@ -61,7 +61,7 @@
     right: calc(var(--size-map-strip) + var(--size-edge-gap));
   }
   /* The second view covers the top of the panel. */
-  #simulatorLayout.docked[data-small-view='panel'] training-panel {
+  #simulatorLayout.docked[data-small-view='panel'] .side-panel {
     padding-top: var(--size-panel-view);
   }
 

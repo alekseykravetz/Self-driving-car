@@ -12,6 +12,7 @@ import { CarConfigPanel } from '../molecules/carConfigPanel.js';
 import { fillSlots, takeChildren } from '../atoms/slots.js';
 import { readNumInput } from '../molecules/numInputRow.js';
 import { PanelTabs } from '../molecules/panelTabs.js';
+import { CarPendingNotice } from '../molecules/sidePanelParts.js';
 import { ResizableCard, type CardSizes } from '../molecules/resizableCard.js';
 import { PoolTable } from './poolTable.js';
 
@@ -54,6 +55,7 @@ export interface TrainingPoolView {
  */
 export class TrainingPanelElement extends HTMLElement {
   #carConfigPanel!: CarConfigPanel;
+  #carPending!: CarPendingNotice;
   #poolTable!: PoolTable;
   #tabs!: PanelTabs;
   #poolCard: ResizableCard | null = null;
@@ -101,6 +103,7 @@ export class TrainingPanelElement extends HTMLElement {
     if (this.#rendered) return;
     this.#rendered = true;
     this.id = 'trainingManagerPanel';
+    this.classList.add('side-panel');
     const children = takeChildren(this);
     this.innerHTML = TrainingPanelElement.template;
     fillSlots(this, children);
@@ -180,6 +183,12 @@ export class TrainingPanelElement extends HTMLElement {
     this.#carConfigPanel = new CarConfigPanel(this, () =>
       this.#carConfigChangeListener(this.getCarSettings()),
     );
+    this.#carPending = new CarPendingNotice(
+      this,
+      'A change here needs a restart to run.',
+      () => this.#carConfigApplyListener(),
+      () => this.#carConfigUndoListener(),
+    );
     this.#poolTable = new PoolTable(this);
     this.#tabs = new PanelTabs(this);
     this.#tabs.setChangeListener((tab) => this.#tabChangeListener(tab));
@@ -196,7 +205,6 @@ export class TrainingPanelElement extends HTMLElement {
 
     // Idle is off until told otherwise: dim the row + hide the range.
     this.setIdleEnabled(false);
-    this.setCarConfigPending(false);
   }
 
   #addEventListeners(): void {
@@ -211,13 +219,6 @@ export class TrainingPanelElement extends HTMLElement {
     );
     this.querySelector('#discardBtn')?.addEventListener('click', () =>
       this.#discardListener(),
-    );
-
-    this.querySelector('#applyCarConfigBtn')?.addEventListener('click', () =>
-      this.#carConfigApplyListener(),
-    );
-    this.querySelector('#undoCarConfigBtn')?.addEventListener('click', () =>
-      this.#carConfigUndoListener(),
     );
 
     // Toggle idle (freeze far cars) by clicking the idle stats row
@@ -301,21 +302,7 @@ export class TrainingPanelElement extends HTMLElement {
 
   /** Whether the form shows another car than the one that is running. */
   setCarConfigPending(pending: boolean): void {
-    const text = this.querySelector('#carPendingText');
-    if (text) {
-      text.textContent = pending
-        ? 'Your changes are not running yet.'
-        : 'A change here needs a restart to run.';
-    }
-    this.querySelectorAll<HTMLButtonElement>(
-      '.car-pending-actions button',
-    ).forEach((button) => (button.disabled = !pending));
-    const tab = this.querySelector('[data-tab="car"]');
-    tab?.classList.toggle('pending', pending);
-    tab?.setAttribute(
-      'aria-label',
-      pending ? 'Car, changes not running yet' : 'Car',
-    );
+    this.#carPending.set(pending);
   }
 
   // ── Rendering (data in) ──────────────────────────────

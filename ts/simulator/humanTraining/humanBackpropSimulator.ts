@@ -1,4 +1,5 @@
 import { SimulatorShell } from '../core/simulatorShell.js';
+import type { LayoutArrangement } from '../rendering/layoutManager.js';
 import type { SimulatorPageHost } from '../views/simulatorPageHost.js';
 import { KeyboardManager } from '../../input/keyboardManager.js';
 import { zoomViewBindings } from '../../input/viewShortcuts.js';
@@ -49,6 +50,7 @@ import { BrainAutoSave, HUMAN_TRAINED_CAR_KEY } from './brainAutoSave.js';
 import { drawCar } from '../../car/rendering/carRenderer.js';
 
 export class HumanBackpropSimulator extends SimulatorShell {
+  protected override arrangement: LayoutArrangement = 'docked';
   #mode: 'simple' | 'world';
   #panel: HumanTrainingPanelElement;
   #configModal: HumanTrainingConfigModalElement;
@@ -78,10 +80,15 @@ export class HumanBackpropSimulator extends SimulatorShell {
     onSaved: () => {
       this.#brainSaveFailed = false;
       this.#panel.setSaveState(true);
+      if (this.#statusSaysUnsaved) this.#setStatus('Brain: saved');
     },
     onSaveFailed: (error) => this.#onBrainSaveFailed(error),
   });
   #brainSaveFailed = false;
+  /** The status line says that nothing is saved: the next save corrects it. */
+  #statusSaysUnsaved = false;
+  /** The form as it was when the driving car was built from it. */
+  #runningCarConfig: CarInfo | null = null;
 
   #brainInspectorCounter = 0;
   #BRAIN_INSPECTOR_INTERVAL = 10;
@@ -113,6 +120,8 @@ export class HumanBackpropSimulator extends SimulatorShell {
       HumanTrainingConfigModalElement,
     );
 
+    this.useDockedPanel(this.#panel);
+    this.toolbarPanel.setControlsHiddenListener(() => {});
     this.#panel.setMode(this.#mode);
     this.#initMode();
     this.#wirePanel();
@@ -150,6 +159,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
       );
       this.toolbarPanel.hideCameraDebug();
       this.layoutToolbar.setDefaultLayoutMode('camera-big');
+      this.mapStrip = true;
 
       const simpleWorld = new SimpleWorld(
         this.gameCanvas.width / 2,
@@ -254,13 +264,13 @@ export class HumanBackpropSimulator extends SimulatorShell {
     this.#car = new CarClass(opts);
     if (savedInfo) {
       const brainLoaded = this.#tryLoadBrain(savedInfo, carConfig);
-      this.#panel.setStatus(
+      this.#setStatus(
         brainLoaded
           ? 'Brain: loaded from save'
           : 'Brain: fresh (config changed, brain reset)',
       );
     } else {
-      this.#panel.setStatus('Brain: fresh');
+      this.#setStatus('Brain: fresh');
     }
 
     this.#car.setLearningFromHuman(true);
@@ -268,10 +278,14 @@ export class HumanBackpropSimulator extends SimulatorShell {
     this.#car.setCallbacks({ onDamaged: () => this.#onCrash() });
     this.#panel.setLearningState(true);
     this.#keyboardManager?.setToggleActive('keyLearn', true);
+    // A new car starts in the driver's hands: do not go on saying otherwise.
+    this.#keyboardManager?.setToggleActive('keyAutopilot', false);
 
     // Mirror the applied config into the inline Car Config section and mark the
     // brain as not-yet-saved (the periodic auto-save flips the dot to green).
     this.#panel.setCarSettings(carConfig);
+    this.#runningCarConfig = this.#panel.getCarSettings();
+    this.#panel.setCarConfigPending(false);
     this.#panel.setSaveState(false);
 
     this.#snapCameraToStart();
@@ -470,6 +484,39 @@ export class HumanBackpropSimulator extends SimulatorShell {
 
     this.viewport.reset();
 
+    if (this.mapShown) this.#drawMap();
+
+    this.drawNetworkVisualizer(
+      time,
+      this.#car.brain,
+      this.#car.sensor?.stateAware,
+      this.#accuracyTracker.currentMatch,
+    );
+
+    if (this.miniMap) {
+      this.miniMap.draw({
+        viewPoint: scale(this.viewport.getOffset(), -1),
+        cars: [this.#car],
+        mainViewportZoom: this.viewport.zoom,
+      });
+    }
+
+    if (this.cameraShown && this.camera) {
+      this.camera.render(this.cameraCtx, this.world, {
+        keyCar: this.#car,
+        bestCar: this.#car,
+        cars: [this.#car],
+        showTrees: this.worldLayers.trees,
+        showBuildings: this.worldLayers.buildings,
+        traffic:
+          this.#mode === 'simple' ? this.#simpleState.traffic : undefined,
+      });
+    }
+  }
+
+  /** The world or the simple road, its traffic and the car on the map. */
+  #drawMap(): void {
+    if (!this.#car || !this.world || !this.viewport) return;
     if (this.#mode === 'world') {
       const viewPoint = scale(this.viewport.getOffset(), -1);
       this.world.draw(this.gameCtx, {
@@ -479,11 +526,11 @@ export class HumanBackpropSimulator extends SimulatorShell {
         screenBounds: this.viewport.getVisibleBounds(),
         renderRadius: this.viewport.getRenderRadius(),
       });
-      this.viewport.drawScaleIndicator(this.gameCtx);
+      this.drawScale();
     } else {
       const simpleWorld = this.world as SimpleWorld;
       simpleWorld.draw(this.gameCtx, { viewPoint: new Point(0, 0) });
-      this.viewport.drawScaleIndicator(this.gameCtx);
+      this.drawScale();
 
       const viewportTop =
         -this.viewport.offset.y -
@@ -503,45 +550,6 @@ export class HumanBackpropSimulator extends SimulatorShell {
       showSensor: true,
       showMask: true,
     });
-
-    this.drawNetworkVisualizer(
-      time,
-      this.#car.brain,
-      this.#car.sensor?.stateAware,
-      this.#accuracyTracker.currentMatch,
-    );
-
-    if (this.miniMap) {
-      const viewPoint = scale(this.viewport.getOffset(), -1);
-      this.miniMap.draw(
-        this.miniMapGreenPalette
-          ? {
-              viewPoint,
-              cars: [this.#car],
-              roadColor: '#BBB',
-              carColor: 'red',
-              backgroundColor: '#2a5',
-              mainViewportZoom: this.viewport.zoom,
-            }
-          : {
-              viewPoint,
-              cars: [this.#car],
-              mainViewportZoom: this.viewport.zoom,
-            },
-      );
-    }
-
-    if (this.layoutToolbar.showCameraView && this.camera) {
-      this.camera.render(this.cameraCtx, this.world, {
-        keyCar: this.#car,
-        bestCar: this.#car,
-        cars: [this.#car],
-        showTrees: this.worldLayers.trees,
-        showBuildings: this.worldLayers.buildings,
-        traffic:
-          this.#mode === 'simple' ? this.#simpleState.traffic : undefined,
-      });
-    }
   }
 
   protected override onPausedRender(): void {
@@ -574,7 +582,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
   /** Storage refused the brain write: show it, and log once per failure run. */
   #onBrainSaveFailed(error: unknown): void {
     this.#panel.setSaveState(false);
-    this.#panel.setStatus('Brain: NOT saved — browser storage is full');
+    this.#setStatus('Brain: NOT saved — browser storage is full', true);
     if (!this.#brainSaveFailed) {
       console.warn('Could not save the trained brain to localStorage:', error);
     }
@@ -587,14 +595,26 @@ export class HumanBackpropSimulator extends SimulatorShell {
       this.#car?.setLearningRate(v);
     });
     panel.setCarParamsChangedListener(() => {
-      this.#applyInlineConfig();
+      this.#syncCarPending();
     });
+    panel.setCarConfigApplyListener(() => this.#applyInlineConfig());
+    panel.setCarConfigUndoListener(() => {
+      if (this.#runningCarConfig) panel.setCarSettings(this.#runningCarConfig);
+      this.#syncCarPending();
+    });
+    // The keyboard manager owns both states, because L and P change them too.
+    panel.setLearningListener((on) =>
+      this.#keyboardManager?.setToggleActive('keyLearn', on),
+    );
+    panel.setAutopilotListener((on) =>
+      this.#keyboardManager?.setToggleActive('keyAutopilot', on),
+    );
     panel.setSaveListener(() => {
-      if (this.#brainAutoSave.saveNow()) this.#panel.setStatus('Brain: saved');
+      if (this.#brainAutoSave.saveNow()) this.#setStatus('Brain: saved');
     });
     panel.setClearListener(() => {
       remove(HUMAN_TRAINED_CAR_KEY);
-      this.#panel.setStatus('Brain: not saved (cleared)');
+      this.#setStatus('Brain: not saved (cleared)', true);
       this.#panel.setSaveState(false);
     });
     panel.setDownloadListener(() => {
@@ -614,6 +634,19 @@ export class HumanBackpropSimulator extends SimulatorShell {
       this.#accuracyTracker.resetWindow();
       this.#trainingFrames = 0;
     });
+  }
+
+  #setStatus(text: string, saysUnsaved = false): void {
+    this.#statusSaysUnsaved = saysUnsaved;
+    this.#panel.setStatus(text);
+  }
+
+  /** An edited car waits in the form until the user rebuilds the car. */
+  #syncCarPending(): void {
+    this.#panel.setCarConfigPending(
+      JSON.stringify(this.#panel.getCarSettings()) !==
+        JSON.stringify(this.#runningCarConfig),
+    );
   }
 
   // Rebuild the car from the inline Car Config edits, preserving the live brain

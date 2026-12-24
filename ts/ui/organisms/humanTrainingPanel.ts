@@ -1,6 +1,9 @@
 import { HUMAN_TRAINING_PANEL_TEMPLATE } from './humanTrainingPanelTemplate.js';
 import type { CarInfo } from '../../car/car.js';
 import { CarConfigPanel } from '../molecules/carConfigPanel.js';
+import { PanelTabs } from '../molecules/panelTabs.js';
+import { CarPendingNotice, PanelSwitch } from '../molecules/sidePanelParts.js';
+import { fillSlots, takeChildren } from '../atoms/slots.js';
 import type { SafeHtml } from '../atoms/html.js';
 import { html, setHtml } from '../atoms/html.js';
 
@@ -12,6 +15,12 @@ export interface BrainLayerInfo {
   weights: number[][];
 }
 
+/**
+ * <human-training-panel> — the side panel of the human-training page:
+ * statistics, the tabs Learn, Brain and Car, and fixed actions. A view: the
+ * simulator feeds it and hears of clicks and edits through listeners. The page
+ * may give it a canvas with `data-slot="brain"`, shown in the Brain tab.
+ */
 export class HumanTrainingPanelElement extends HTMLElement {
   #htMode: HTMLElement | null = null;
   #htAutopilotBanner: HTMLElement | null = null;
@@ -21,6 +30,8 @@ export class HumanTrainingPanelElement extends HTMLElement {
   #htLearningRateVal: HTMLElement | null = null;
   #htStatus: HTMLElement | null = null;
   #htStorageDot: HTMLElement | null = null;
+  #htStorageText: HTMLElement | null = null;
+  #htStorageTabDot: HTMLElement | null = null;
   #htSpeed: HTMLElement | null = null;
   #htLearningState: HTMLElement | null = null;
   #htWeightIndicator: HTMLElement | null = null;
@@ -31,6 +42,10 @@ export class HumanTrainingPanelElement extends HTMLElement {
   #htKeyRightPct: HTMLElement | null = null;
   #htKeyReversePct: HTMLElement | null = null;
   #carConfigPanel: CarConfigPanel | null = null;
+  #tabs!: PanelTabs;
+  #learnSwitch!: PanelSwitch;
+  #autopilotSwitch!: PanelSwitch;
+  #carPending!: CarPendingNotice;
 
   #onLearningRateChange: ((v: number) => void) | null = null;
   #onSave: (() => void) | null = null;
@@ -39,6 +54,14 @@ export class HumanTrainingPanelElement extends HTMLElement {
   #onNewBrain: (() => void) | null = null;
   #onRestartDrive: (() => void) | null = null;
   #onCarParamsChanged: (() => void) | null = null;
+  #onCarConfigApply: (() => void) | null = null;
+  #onCarConfigUndo: (() => void) | null = null;
+  #onLearning: ((on: boolean) => void) | null = null;
+  #onAutopilot: ((on: boolean) => void) | null = null;
+  #onTabChange: ((tab: string) => void) | null = null;
+
+  /** Called every frame: a state that did not change is not written. */
+  #shownSaved: boolean | null = null;
 
   /** Rendered once: a reconnect keeps the DOM, state and listeners. */
   #rendered = false;
@@ -46,9 +69,29 @@ export class HumanTrainingPanelElement extends HTMLElement {
   connectedCallback(): void {
     if (this.#rendered) return;
     this.#rendered = true;
+    const children = takeChildren(this);
     this.innerHTML = HUMAN_TRAINING_PANEL_TEMPLATE;
+    fillSlots(this, children);
+    this.#tabs = new PanelTabs(this);
+    this.#tabs.setChangeListener((tab) => this.#onTabChange?.(tab));
+    this.#learnSwitch = new PanelSwitch(this, 'htLearnSwitch', (on) =>
+      this.#onLearning?.(on),
+    );
+    this.#learnSwitch.set(true);
+    this.#autopilotSwitch = new PanelSwitch(this, 'htAutopilotSwitch', (on) =>
+      this.#onAutopilot?.(on),
+    );
+    this.#carPending = new CarPendingNotice(
+      this,
+      'A change here runs when you rebuild the car.',
+      () => this.#onCarConfigApply?.(),
+      () => this.#onCarConfigUndo?.(),
+    );
+    this.setCarConfigPending(false);
     this.#htMode = this.querySelector('#htMode');
     this.#htStorageDot = this.querySelector('#htStorageDot');
+    this.#htStorageText = this.querySelector('#htStorageText');
+    this.#htStorageTabDot = this.querySelector('[data-dot-copy="storage"]');
     this.#carConfigPanel = new CarConfigPanel(this, () =>
       this.#onCarParamsChanged?.(),
     );
@@ -105,9 +148,15 @@ export class HumanTrainingPanelElement extends HTMLElement {
 
   /** Green dot = brain matches localStorage; orange = unsaved changes. */
   setSaveState(saved: boolean): void {
-    if (!this.#htStorageDot) return;
-    this.#htStorageDot.classList.toggle('green', saved);
-    this.#htStorageDot.classList.toggle('orange', !saved);
+    if (saved === this.#shownSaved) return;
+    this.#shownSaved = saved;
+    for (const dot of [this.#htStorageDot, this.#htStorageTabDot]) {
+      dot?.classList.toggle('green', saved);
+      dot?.classList.toggle('orange', !saved);
+    }
+    if (this.#htStorageText) {
+      this.#htStorageText.textContent = saved ? 'Saved' : 'Not saved yet';
+    }
   }
 
   setMode(mode: 'simple' | 'world'): void {
@@ -121,8 +170,7 @@ export class HumanTrainingPanelElement extends HTMLElement {
 
   setAccuracy(match: (boolean | null)[], pct: number | null): void {
     if (this.#htAccuracyPct) {
-      this.#htAccuracyPct.textContent =
-        pct !== null ? `Network accuracy: ${pct}%` : 'Network accuracy: —';
+      this.#htAccuracyPct.textContent = pct !== null ? `${pct}%` : '—';
     }
     for (let i = 0; i < this.#htKeyEls.length && i < match.length; i++) {
       const el = this.#htKeyEls[i];
@@ -164,6 +212,42 @@ export class HumanTrainingPanelElement extends HTMLElement {
     this.#onCarParamsChanged = cb;
   }
 
+  /** The user wants to drive the edited car. */
+  setCarConfigApplyListener(cb: () => void): void {
+    this.#onCarConfigApply = cb;
+  }
+  /** The user drops the edits: put the running car back into the form. */
+  setCarConfigUndoListener(cb: () => void): void {
+    this.#onCarConfigUndo = cb;
+  }
+  /** The user asks to switch learning; `setLearningState` shows the result. */
+  setLearningListener(cb: (on: boolean) => void): void {
+    this.#onLearning = cb;
+  }
+  /** The same for the autopilot; `setAutopilotActive` shows the result. */
+  setAutopilotListener(cb: (on: boolean) => void): void {
+    this.#onAutopilot = cb;
+  }
+  /** The user opened another tab: `learn`, `brain` or `car`. */
+  setTabChangeListener(cb: (tab: string) => void): void {
+    this.#onTabChange = cb;
+  }
+
+  /** The open tab: `learn`, `brain` or `car`. */
+  get selectedTab(): string {
+    return this.#tabs.selected;
+  }
+
+  /** Whether the form shows another car than the one that is driving. */
+  setCarConfigPending(pending: boolean): void {
+    this.#carPending.set(pending);
+    const dot = this.querySelector('#dot-car-config');
+    dot?.classList.toggle('green', !pending);
+    dot?.classList.toggle('orange', pending);
+    const text = this.querySelector('#text-car-config');
+    if (text) text.textContent = pending ? 'Not running yet' : 'Running now';
+  }
+
   setSpeed(kmh: number): void {
     if (this.#htSpeed) {
       this.#htSpeed.textContent = `${kmh.toFixed(1)} km/h`;
@@ -171,6 +255,7 @@ export class HumanTrainingPanelElement extends HTMLElement {
   }
 
   setLearningState(active: boolean): void {
+    this.#learnSwitch.set(active);
     if (this.#htLearningState) {
       this.#htLearningState.textContent = active ? 'LEARNING' : 'PAUSED';
       this.#htLearningState.className =
@@ -179,6 +264,7 @@ export class HumanTrainingPanelElement extends HTMLElement {
   }
 
   setAutopilotActive(active: boolean): void {
+    this.#autopilotSwitch.set(active);
     if (this.#htAutopilotBanner) {
       this.#htAutopilotBanner.style.display = active ? 'block' : 'none';
     }

@@ -204,9 +204,6 @@ const MOLECULES: Exhibit[] = [
         ),
         'gallery-column',
       );
-      // The input styles are scoped to the training panel, which is not on
-      // the stage while this exhibit is.
-      box.id = 'trainingManagerPanel';
       wireNumInputRows(box);
     },
   },
@@ -323,9 +320,9 @@ const ORGANISMS: Exhibit[] = [
     group: 'Organisms',
     title: 'Traffic panel',
     tag: 'traffic-panel',
-    note: 'Lists every car on the road with its status, speed and distance. Shown empty: no car has been placed.',
+    note: 'The Live Traffic side panel: statistics, the Spawn, Cars and Brain tabs, and the actions. Shown empty: no car has been placed.',
     mount(stage) {
-      place(stage, new TrafficPanelElement(), 'gallery-sidebar');
+      place(stage, new TrafficPanelElement(), 'gallery-panel');
     },
   },
   {
@@ -333,12 +330,12 @@ const ORGANISMS: Exhibit[] = [
     group: 'Organisms',
     title: 'Human training panel',
     tag: 'human-training-panel',
-    note: 'The human-backpropagation panel: storage, session, live accuracy with per-key match marks, the learning rate and the brain inspector. Shown with sample readings.',
+    note: 'The human-backpropagation panel: statistics, the Learn, Brain and Car tabs, and the actions. Shown with sample readings; the network canvas belongs to the page.',
     mount(stage) {
       const panel = place(
         stage,
         new HumanTrainingPanelElement(),
-        'gallery-sidebar',
+        'gallery-panel',
       );
       panel.setSaveState(true);
       panel.setStatus('Learning from your driving');

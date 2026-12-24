@@ -411,6 +411,7 @@ into three layers under `ts/ui/`:
 | `resizableCard.ts`                | —                          | `ResizableCard` — a card fixed at its top-right corner: a drag handle and a Larger / Smaller button                                   |
 | `panelTabs.ts`                    | —                          | `PanelTabs` — the tabs of a side panel: one `[data-tab-panel]` section open at a time                                                 |
 | `menuRow.ts`                      | —                          | `menuRowContent(icon, name, hint)` — the inside of a menu row                                                                         |
+| `sidePanelParts.ts`               | —                          | What the side panels share: `statCellHtml`, `panelTabHtml`, `panelSwitchHtml` + `PanelSwitch`, `carPendingHtml` + `CarPendingNotice`  |
 | `modeControls.ts`                 | —                          | `ToolbarModeControls` — border/tracking/viewport modes + best-pool track-car index                                                    |
 | `numInputRow.ts`                  | —                          | `numInputRowHtml`, `wireNumInputRows`, `readNumInput` — the labelled number input with +/- buttons and its one reader                 |
 | `carConfigForm.ts`                | —                          | The car-configuration form: field table, `carConfigFieldsHtml`, `CarConfigForm` (`read` / `write` / `setLocked`), `parseHiddenLayers` |
@@ -439,7 +440,7 @@ into three layers under `ts/ui/`:
 | `humanTrainingPanelTemplate.ts`       | —                               | HTML template for the human-training panel                                                                     |
 | `humanTrainingConfigModal.ts`         | `<human-training-config-modal>` | Car config modal for human backprop mode                                                                       |
 | `humanTrainingConfigModalTemplate.ts` | —                               | HTML template for the config modal                                                                             |
-| `trafficPanel.ts`                     | `<traffic-panel>`               | Live Traffic Jam: per-car list, select/remove/clear/pause                                                      |
+| `trafficPanel.ts`                     | `<traffic-panel>`               | Live Traffic side panel: spawn, per-car list, brain                                                            |
 | `trafficPanelTemplate.ts`             | —                               | HTML template for the traffic panel                                                                            |
 | `storePanel.ts`                       | `<store-panel>`                 | Landing-page read-only viewer/manager                                                                          |
 | `storePanelTemplate.ts`               | —                               | HTML template for the store panel                                                                              |
@@ -864,7 +865,7 @@ ts/
   ui/
     atoms/                ← smallest building blocks: appIcon.ts, iconRegistry.ts, tooltip.ts, html.ts,
     │                         dom.ts (checked page lookups), slots.ts, bootPage.ts, pageError.ts
-    molecules/            ← compound components: collapsibleToolbar (collapse helper), toolRail, panelTabs, resizableCard, menuRow, shortcutsToolbar,
+    molecules/            ← compound components: collapsibleToolbar (collapse helper), toolRail, panelTabs, sidePanelParts, resizableCard, menuRow, shortcutsToolbar,
     │                         worldLayersToolbar, editorToolbar, layoutToolbar, animationLoopToolbar,
     │                         modeControls, numInputRow, carConfigForm, carConfigPanel,
     │                         generationProgress, previewSimulator

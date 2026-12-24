@@ -5,11 +5,7 @@ import { SimpleTrainingStrategy } from './modes/simpleModeBehavior.js';
 import { WorldTrainingStrategy } from './modes/worldModeBehavior.js';
 import { wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
 import { TrainingPanelElement } from '../../ui/organisms/trainingPanel.js';
-import {
-  optionalElement,
-  requireById,
-  requireElement,
-} from '../../ui/atoms/dom.js';
+import { optionalElement, requireElement } from '../../ui/atoms/dom.js';
 import type { FreezeState } from '../../ui/organisms/worldSetup.js';
 import { TrainingInitModalElement } from '../../ui/organisms/trainingInitModal.js';
 import type { TrainingInitResult } from '../../ui/organisms/trainingInitModal.js';
@@ -116,32 +112,12 @@ export class TrainingSimulator extends SimulatorShell {
       this.#strategy.init(null);
     }
 
-    this.#initDockedLayout();
+    this.useDockedPanel(this.#panel);
     this.#initHideControls();
     this.#initPauseToggleClicks();
     this.#initKeyboardManager();
     this.initModal?.setKeyboardManager(this.#keyboardManager);
     this.animate(0);
-  }
-
-  /** The network is drawn only while the panel's Brain tab is open. */
-  #initDockedLayout(): void {
-    const { layoutToolbar } = this;
-    layoutToolbar.useDockedLayout();
-    const showNetwork = (tab: string): void =>
-      layoutToolbar.setVisualizerShown(tab === 'brain');
-    this.#panel.setTabChangeListener(showNetwork);
-    showNetwork(this.#panel.selectedTab);
-
-    requireById('swapViewsBtn', HTMLButtonElement).addEventListener(
-      'click',
-      () =>
-        layoutToolbar.setLayoutMode(
-          layoutToolbar.layoutMode === 'camera-big'
-            ? 'topview-big'
-            : 'camera-big',
-        ),
-    );
   }
 
   /** Hidden controls leave the map, the bar with Next gen, and the pool. */
@@ -340,16 +316,6 @@ export class TrainingSimulator extends SimulatorShell {
     // Reflect the new storage state immediately (the per-frame refresh is
     // throttled and is paused while training is paused).
     this.#renderPoolNow();
-  }
-
-  /** The map's scale label, beside the mini-map when that is in its corner. */
-  drawScale(): void {
-    this.viewport?.drawScaleIndicator(
-      this.gameCtx,
-      undefined,
-      undefined,
-      this.scaleLeft,
-    );
   }
 
   /** Re-render the pool table and status dots now (bypasses the throttle). */
