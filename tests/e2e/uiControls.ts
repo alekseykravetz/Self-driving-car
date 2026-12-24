@@ -166,10 +166,10 @@ export async function nextDraw(page: Page): Promise<void> {
 /** Start a repeatable training run through the start dialog. */
 export async function startTraining(
   page: Page,
-  options: { simple?: boolean } = {},
+  options: { simple?: boolean; seed?: number } = {},
 ): Promise<void> {
   await page.goto(
-    `/html/simulator.html?seed=1${options.simple ? '&mode=simple' : ''}`,
+    `/html/simulator.html?seed=${options.seed ?? 1}${options.simple ? '&mode=simple' : ''}`,
   );
   await page.locator('#tiCarCount').fill('60');
   await page.locator('#tiPoolCount').fill('3');
