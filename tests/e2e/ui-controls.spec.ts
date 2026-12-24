@@ -197,8 +197,15 @@ test.describe('Training', () => {
   test('the view follows the best car, the user car or nothing', async ({
     page,
   }) => {
-    // Let the best cars drive away from the start, where the user car stays.
-    await runFrames(page, 200);
+    // Different brains often press the same keys, and then their cars are at
+    // exactly the same place. With this seed the three best cars are apart from
+    // step 460 on, and the second one keeps driving. By then they are also far
+    // from the start, where the user car stays.
+    await startTraining(page, { seed: 2053 });
+    // Most of the way is not drawn, which takes a fraction of the time.
+    await setNumber(page, 'renderInterval', 50);
+    await runFrames(page, 500);
+    await setNumber(page, 'renderInterval', 1);
     /** Which of the candidates the middle of the map is on. */
     const followed = (): Promise<string[]> =>
       readSim(page, (sim) => {
