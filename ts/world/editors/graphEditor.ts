@@ -119,6 +119,7 @@ export class GraphEditor {
    */
   public bindKeyboard(km: KeyboardBindingManager): void {
     this.#keyboardManager = km;
+    km.offerBindings(this.#bindings);
   }
 
   setBrushState(state: BrushState): void {

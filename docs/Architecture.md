@@ -426,7 +426,6 @@ into three layers under `ts/ui/`:
 | `shortcutsToolbar.ts`             | `<shortcuts-toolbar>`      | Per-page keyboard-shortcut indicators (momentary flash + click-latch toggles)                                                         |
 | `shortcutsToolbarTemplate.ts`     | —                          | HTML template for the shortcuts toolbar                                                                                               |
 | `editorToolbar.ts`                | `<editor-toolbar>`         | Editor-mode buttons (Graph, Marking, Stop, Start, Light, etc.)                                                                        |
-| `toolOptions.ts`                  | `<tool-options>`           | The options of the editor's active tool, each with its key                                                                            |
 | `phoneNav.ts`                     | `<phone-nav>`              | The bottom navigation of a phone; its height is what the map leaves free                                                              |
 | `editorToolbarTemplate.ts`        | —                          | HTML template for the editor toolbar                                                                                                  |
 
@@ -869,7 +868,7 @@ ts/
     atoms/                ← smallest building blocks: appIcon.ts, iconRegistry.ts, tooltip.ts, html.ts,
     │                         dom.ts (checked page lookups), breakpoint.ts, slots.ts, bootPage.ts, pageError.ts
     molecules/            ← compound components: toolRail, panelTabs, sidePanelParts, resizableCard, menuRow, shortcutsToolbar,
-    │                         worldLayersToolbar, editorToolbar, toolOptions, phoneNav, layoutToolbar, animationLoopToolbar,
+    │                         worldLayersToolbar, editorToolbar, phoneNav, layoutToolbar, animationLoopToolbar,
     │                         modeControls, numInputRow, carConfigForm, carConfigPanel,
     │                         generationProgress, previewSimulator
     organisms/            ← full feature panels: trainingPanel (+ poolTable), trainingInitModal,

@@ -1097,8 +1097,8 @@ The `G` / `I` editor-switch keys are always-active root bindings registered by
 `WorldEditor`; the rest are pushed by the active editor.
 
 `O` and `H` are also the switches **One-way** and **Hard separation** of the
-panel, which show the key beside the name while Draw is active (not on phones), and `T` is the button **Open tunnel** above the tools (`<tool-options>`).
-They are on while the key is held; the switch or button **latches** them
+panel, which show the key beside the name while Draw is active (not on phones), and `T` (open tunnel) has only its row in the Keys menu.
+They are on while the key is held; the switch or the row in the Keys menu **latches** them
 (effective state = latched OR key-held) until it is pressed again or the next tool.
 
 **Touch interactions:**
@@ -1296,8 +1296,9 @@ The map fills the window beside the side panel; everything else floats over it:
   (car, borders, tracking, debug), which also removes their rail buttons.
 - **Shared `<shortcuts-toolbar>`** (the Keys menu of the rail, from `ts/ui/molecules/`): visualizes the
   editor-switch keys (`G` → Graph editor, `I` → Inspect tool), the
-  keys of the active tool plus the `Ctrl` zoom modifier: `S` / `E` / `C` / `O` / `H`
-  while drawing, `T` with Corridor. A click on the row of `O`, `H` or `T` latches it.
+  `Ctrl` zoom modifier and the keys of every tool: `S` / `E` / `C` / `O` / `H` of Draw,
+  `T` of Corridor, `Esc` of Inspect. Those of a tool that is not active are greyed out
+  and do nothing. A click on the row of `O`, `H` or `T` latches it.
 - **`<world-editor-panel>`** (the 320 px side panel, from `ts/ui/organisms/worldEditorPanel.ts`),
   with two tabs. **Road**: the road type, then the properties (lanes, max speed
   with a clear button that means "no limit", one-way, hard separation, bridge,
@@ -1312,15 +1313,11 @@ The map fills the window beside the side panel; everything else floats over it:
   through the `SegmentMetadata` flow. The signage language is global, not part
   of a segment: it calls `setSignageLanguage()` and is stored in
   `sim:signageLanguage`; nothing else in the panel is remembered.
-- **`<tool-options>`** (above the tools, from `ts/ui/molecules/toolOptions.ts`):
-  the options of the active tool, each with its key, from `TOOL_OPTIONS` in
-  `worldEditorPage.ts`. Only Corridor has one, Open tunnel; for the other tools
-  the row is hidden.
-  - The hidden `O` / `H` / `T` indicators of the panel (`#wepPathToolsSection`)
-    stay in the DOM; key, option and the panel's switch show one state. While
-    drawing, the panel's One-way and Hard separation switches set the mode of
-    the tool. While inspecting they edit the segment.
-  - Changing the tool switches its latched options off.
+- **Modes of a tool** (`O` / `H` / `T`): the hidden indicators of the panel
+  (`#wepPathToolsSection`) stay in the DOM; key, Keys menu and the panel's switch
+  show one state. While drawing, the panel's One-way and Hard separation switches
+  set the mode of the tool. While inspecting they edit the segment. Changing the
+  tool switches its latched modes off.
 - **`<editor-toolbar>`** (at the bottom, from `ts/ui/molecules/editorToolbar.ts`): the
   tools with their names — **Draw** (`graph`), **Inspect** (`inspect`), then
   **Marking**, **Start**, **Target**, **Stop**, **Crossing**, **Yield**,

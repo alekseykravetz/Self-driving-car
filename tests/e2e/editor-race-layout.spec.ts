@@ -21,8 +21,6 @@ async function boxOf(
 
 test.describe('World editor', () => {
   const MIDDLE = 360;
-  const option = (page: Page, id: string) =>
-    page.locator(`[data-option="${id}"]`);
   const hint = (page: Page) => page.locator('.editor-hint');
 
   test.beforeEach(async ({ page }) => {
@@ -75,13 +73,11 @@ test.describe('World editor', () => {
       await page.setViewportSize({ width, height: 800 });
       const mini = (await page.locator('#miniMapCanvas').boundingBox())!;
       await press(page, 'corridorBtn');
-      for (const part of ['.editor-tools', '.tool-options']) {
-        const box = (await page.locator(part).boundingBox())!;
-        // The scale label is about 80 px wide, 16 px from the mini-map.
-        expect(box.x, part).toBeGreaterThanOrEqual(mini.x + mini.width + 96);
-        expect(box.x + box.width, part).toBeLessThanOrEqual(width - 320);
-        expect(box.y + box.height, part).toBeLessThanOrEqual(800);
-      }
+      const box = (await page.locator('.editor-tools').boundingBox())!;
+      // The scale label is about 80 px wide, 16 px from the mini-map.
+      expect(box.x).toBeGreaterThanOrEqual(mini.x + mini.width + 96);
+      expect(box.x + box.width).toBeLessThanOrEqual(width - 320);
+      expect(box.y + box.height).toBeLessThanOrEqual(800);
     });
   }
 
@@ -132,11 +128,9 @@ test.describe('World editor', () => {
     expect((await savedGraph(page)).points).toHaveLength(2);
   });
 
-  test('Draw has no buttons above the tools; the Keys menu explains the path', async ({
+  test('the Keys menu lists the keys of every tool; the active tool answers its own', async ({
     page,
   }) => {
-    await expect(page.locator('.tool-option')).toHaveCount(0);
-    await expect(page.locator('tool-options')).toBeHidden();
     await expect(hint(page)).toBeVisible();
     await page.locator('.rail-btn[data-menu="keys"]').click();
     for (const [key, text] of [
@@ -145,6 +139,7 @@ test.describe('World editor', () => {
       ['keyC', 'Clear the path'],
       ['keyO', 'One-way roads'],
       ['keyH', 'hard separation'],
+      ['keyT', 'open ends'],
     ]) {
       await expect(
         page.locator('.menu-row', { has: page.locator(`#${key}`) }),
@@ -160,12 +155,14 @@ test.describe('World editor', () => {
     await expect(page.locator('#keyO')).not.toHaveClass(/active/);
 
     await page.locator('#corridorBtn').click();
-    await expect(option(page, 'keyT')).toBeVisible();
-    await expect(page.locator('#keyO')).toHaveCount(0);
     // The click on the tool closed the menu.
     await page.locator('.rail-btn[data-menu="keys"]').click();
+    await expect(page.locator('.editor-dock button:visible')).toHaveCount(11);
+    await expect(row('keyO')).toHaveClass(/inactive/);
+    await row('keyO').click();
+    await expect(page.locator('#wepOneWay')).not.toBeChecked();
     await row('keyT').click();
-    await expect(option(page, 'keyT')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#keyT')).toHaveClass(/active/);
   });
 
   test('the panel shows the keys O and H while Draw answers them', async ({

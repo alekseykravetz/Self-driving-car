@@ -33,7 +33,6 @@
 @import './molecules/_tool-rail.css' layer(molecules);
 @import './molecules/_tool-menu.css' layer(molecules);
 @import './molecules/_generation-progress.css' layer(molecules);
-@import './molecules/_tool-options.css' layer(molecules);
 @import './molecules/_phone-nav.css' layer(molecules);
 @import './molecules/_swap-views-btn.css' layer(molecules);
 @import './molecules/_preview-simulator.css' layer(molecules);

@@ -89,7 +89,7 @@
     gap: var(--space-2);
   }
 
-  /* Tools, options, and on top the hint, which lets clicks through to the map. */
+  /* The tools, and on top the hint, which lets clicks through to the map. */
   #editorDock editor-toolbar {
     display: contents;
   }
@@ -97,7 +97,7 @@
     order: -1;
   }
 
-  :is(.tool-option, .editor-tools) {
+  .editor-dock .editor-tools {
     pointer-events: auto;
   }
 

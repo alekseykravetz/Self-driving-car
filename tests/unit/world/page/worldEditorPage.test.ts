@@ -128,11 +128,6 @@ const toolbarMocks = {
     highlightMode: vi.fn(),
     showHint: vi.fn(),
   }),
-  toolOptions: makeMockElement({
-    setOptions: vi.fn(),
-    setActive: vi.fn(),
-    setPressListener: vi.fn(),
-  }),
   worldToolbar: makeMockElement({
     showWorldEditorActions: vi.fn(),
     hideGroups: vi.fn(),
@@ -173,7 +168,6 @@ const toolbarMocks = {
 };
 
 querySelectors.set('editor-toolbar', toolbarMocks.editorToolbar);
-querySelectors.set('tool-options', toolbarMocks.toolOptions);
 querySelectors.set('world-setup', toolbarMocks.worldToolbar);
 querySelectors.set('shortcuts-toolbar', toolbarMocks.shortcutsToolbar);
 querySelectors.set('world-layers-toolbar', toolbarMocks.worldLayersToolbar);
@@ -538,9 +532,6 @@ vi.mock('../../../../ts/world/markings/yield.js', () => ({
 vi.mock('../../../../ts/ui/molecules/editorToolbar.js', () => ({
   EditorToolbarElement: class {},
 }));
-vi.mock('../../../../ts/ui/molecules/toolOptions.js', () => ({
-  ToolOptionsElement: class {},
-}));
 vi.mock('../../../../ts/ui/molecules/phoneNav.js', () => ({
   PhoneNavElement: class {},
 }));
@@ -564,7 +555,6 @@ vi.mock('../../../../ts/ui/organisms/worldEditorPanel.js', () => ({
 
 import { WorldEditor } from '../../../../ts/world/page/worldEditorPage.js';
 import { EditorToolbarElement } from '../../../../ts/ui/molecules/editorToolbar.js';
-import { ToolOptionsElement } from '../../../../ts/ui/molecules/toolOptions.js';
 import { WorldSetupElement } from '../../../../ts/ui/organisms/worldSetup.js';
 import { ShortcutsToolbarElement } from '../../../../ts/ui/molecules/shortcutsToolbar.js';
 import { WorldLayersToolbarElement } from '../../../../ts/ui/molecules/worldLayersToolbar.js';
@@ -593,7 +583,6 @@ function asInstanceOf<T extends object>(
 }
 
 asInstanceOf(toolbarMocks.editorToolbar, EditorToolbarElement);
-asInstanceOf(toolbarMocks.toolOptions, ToolOptionsElement);
 asInstanceOf(toolbarMocks.worldToolbar, WorldSetupElement);
 asInstanceOf(toolbarMocks.shortcutsToolbar, ShortcutsToolbarElement);
 asInstanceOf(toolbarMocks.worldLayersToolbar, WorldLayersToolbarElement);

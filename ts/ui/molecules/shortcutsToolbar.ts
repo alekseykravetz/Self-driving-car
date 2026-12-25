@@ -78,10 +78,12 @@ export class ShortcutsToolbarElement
   }
 
   #indicatorHtml(def: ShortcutDef): SafeHtml {
-    const clickable = def.kind === 'toggle' ? ' clickable' : '';
+    const clickable =
+      def.kind === 'toggle' && !def.inactive ? ' clickable' : '';
+    const inactive = def.inactive ? ' inactive' : '';
     // "R — Flip spawn heading…": the key cap already says "R".
     const [, meaning] = def.title.split(/ — (.*)/s);
-    return html`<div class="menu-row menu-row--key${clickable}">
+    return html`<div class="menu-row menu-row--key${clickable}${inactive}">
       <span
         class="key-indicator${clickable}"
         id="${def.id}"

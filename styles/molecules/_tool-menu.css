@@ -229,6 +229,11 @@
   background: transparent;
 }
 
+/* A key of a tool that is not active. */
+.menu-row--key.inactive .key-indicator {
+  opacity: 0.5;
+}
+
 .menu-row--key.clickable {
   cursor: pointer;
 }

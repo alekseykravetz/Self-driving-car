@@ -101,7 +101,11 @@ Example — a toggle key:
 ## Pressing a shortcut from a button
 
 `setToggleActive(id, on)` latches a toggle on or off, for a button or switch that
-offers the same mode. The world editor's `<tool-options>` and its panel use it.
+offers the same mode. The world editor's panel uses it.
+
+`offerBindings(bindings)` keeps the keys of a tool in the Keys menu, greyed out,
+while the tool is not active; they answer only after `pushBindings()`. Each editor
+offers its keys in `bindKeyboard()`, so the menu always lists them all.
 
 ---
 
@@ -146,9 +150,9 @@ GraphEditor.disable():
 
 The `CorridorEditor` follows the same pattern with its own `[keyT]` bindings.
 
-`keyO`, `keyH` and `keyT` are toggles: the Keys menu shows them with the other
-keys of the tool, and the page keeps them in step with the switches of
-`<world-editor-panel>` and the button in `<tool-options>`.
+`keyO`, `keyH` and `keyT` are toggles: a click on the row in the Keys menu
+latches them, and the page keeps `keyO` and `keyH` in step with the switches of
+`<world-editor-panel>`.
 
 ### Training Simulator (static set)
 

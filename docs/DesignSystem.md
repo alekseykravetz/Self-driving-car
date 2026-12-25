@@ -367,7 +367,6 @@ Compound groups — composed from atoms to form reusable UI patterns.
 | `_shortcuts-keys.css`      | Shortcut key cap display (keyboard toolbar)                                                                    |
 | `_tool-rail.css`           | The tool rail: labelled icon buttons that open menus                                                           |
 | `_tool-menu.css`           | A tool menu and its rows (`.menu-row`)                                                                         |
-| `_tool-options.css`        | `<tool-options>` — the options of the editor's active tool, with their keys                                    |
 | `_phone-nav.css`           | `<phone-nav>` — the buttons at the bottom of a phone                                                           |
 | `_swap-views-btn.css`      | `#swapViewsBtn` — the button on a small view that makes it the large one                                       |
 | `_generation-progress.css` | `<generation-progress>` — full-screen progress overlay for OSM import / Regenerate items                       |
@@ -575,7 +574,7 @@ styles/
   molecules/              ← compound groups: _num-input-row.css,
   │                          _param-grid.css, _controls-group.css, _asset-picker.css, _collapsible.css,
   │                          _shortcuts-keys.css,
-  │                          _tool-rail.css, _tool-menu.css, _tool-options.css, _phone-nav.css, _swap-views-btn.css,
+  │                          _tool-rail.css, _tool-menu.css, _phone-nav.css, _swap-views-btn.css,
   │                          _generation-progress.css, _preview-simulator.css
   organisms/              ← full feature panels: _toolbar-panel.css, _modals.css, _training-panel.css,
   │                          _traffic-panel.css, _store-panel.css, _human-training.css, _world-layers.css,

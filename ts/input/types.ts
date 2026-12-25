@@ -29,6 +29,8 @@ export interface ShortcutDef {
   display?: boolean;
   /** Physical KeyboardEvent.key values (case-insensitive) for display keys. */
   keys?: string[];
+  /** Shown greyed out: the key belongs to a tool that is not active. */
+  inactive?: boolean;
 }
 
 /**
@@ -78,6 +80,8 @@ export interface ShortcutBinding extends ShortcutDef {
  * contract instead of the concrete manager.
  */
 export interface KeyboardBindingManager {
+  /** Keep these keys in the toolbar, greyed out while they are not pushed. */
+  offerBindings(bindings: ShortcutBinding[]): void;
   pushBindings(bindings: ShortcutBinding[]): void;
   popBindings(): void;
 }

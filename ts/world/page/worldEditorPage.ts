@@ -46,8 +46,6 @@ import { WorldSetupElement } from '../../ui/organisms/worldSetup.js';
 import { WorldLayersToolbarElement } from '../../ui/molecules/worldLayersToolbar.js';
 import { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
 import { EditorToolbarElement } from '../../ui/molecules/editorToolbar.js';
-import { ToolOptionsElement } from '../../ui/molecules/toolOptions.js';
-import type { ToolOption } from '../../ui/molecules/toolOptions.js';
 import { GenerationProgressElement } from '../../ui/molecules/generationProgress.js';
 import { WorldEditorPanelElement } from '../../ui/organisms/worldEditorPanel.js';
 import { optionalElement, requireElement } from '../../ui/atoms/dom.js';
@@ -67,22 +65,6 @@ const EDGE_GAP = 16;
 
 /** The scale label stands right of the mini-map, as on the other pages. */
 const SCALE_LEFT = EDGE_GAP + EDITOR_MINI_MAP_SIZE + EDGE_GAP;
-
-/**
- * The options of the tools that have any; the ids are their key bindings.
- * Draw has none here: its modes are switches in the panel, and the keys of the
- * shortest path are in the Keys menu.
- */
-const TOOL_OPTIONS: Partial<Record<EditorType, ToolOption[]>> = {
-  corridor: [
-    {
-      id: 'keyT',
-      label: 'Open tunnel',
-      key: 'T',
-      title: 'Leave both ends of the next corridor open (or hold T)',
-    },
-  ],
-};
 
 /** The modes that a key latches on, whatever shows them. */
 const MODE_KEYS = ['keyO', 'keyH', 'keyT'];
@@ -150,7 +132,6 @@ export class WorldEditor {
   #openOverpassBtn!: HTMLButtonElement;
   #copyFilterBtn!: HTMLButtonElement;
   #editorToolbar!: EditorToolbarElement;
-  #toolOptions!: ToolOptionsElement;
   #worldToolbar!: WorldSetupElement;
   #shortcutsToolbar!: ShortcutsToolbarElement;
   #keyboardManager!: KeyboardManager;
@@ -239,7 +220,6 @@ export class WorldEditor {
       'editor-toolbar',
       EditorToolbarElement,
     );
-    this.#toolOptions = requireElement('tool-options', ToolOptionsElement);
     this.#worldToolbar = requireElement('world-setup', WorldSetupElement);
     this.#shortcutsToolbar = requireElement(
       'shortcuts-toolbar',
@@ -364,20 +344,16 @@ export class WorldEditor {
 
     // ── World Editor Panel — toggle → km sync (stored, fires later) ──
     this.#worldEditorPanel.setToggleOListener((active) =>
-      this.#showToggle('keyO', active),
+      this.#keyboardManager.setToggleActive('keyO', active),
     );
     this.#worldEditorPanel.setToggleHListener((active) =>
-      this.#showToggle('keyH', active),
+      this.#keyboardManager.setToggleActive('keyH', active),
     );
     this.#worldEditorPanel.setToggleTListener((active) =>
-      this.#showToggle('keyT', active),
+      this.#keyboardManager.setToggleActive('keyT', active),
     );
 
     this.#initPhoneNav();
-
-    this.#toolOptions.setPressListener((id, on) =>
-      this.#keyboardManager.setToggleActive(id, on),
-    );
   }
 
   /** The bottom navigation of a phone, which has only these two tools. */
@@ -422,12 +398,6 @@ export class WorldEditor {
       if (phone && !hasTool) this.setMode('graph');
       this.#editorToolbar.showHint(null);
     });
-  }
-
-  /* Brings the key binding and the option in line with a panel toggle. */
-  #showToggle(id: string, active: boolean): void {
-    this.#keyboardManager.setToggleActive(id, active);
-    this.#toolOptions.setActive(id, active);
   }
 
   /* Initializes or re-initializes the world, viewport, minimap, and tools. */
@@ -537,7 +507,6 @@ export class WorldEditor {
     this.#editorToolbar.highlightMode(mode);
     this.#phoneSheets?.close();
     this.#phoneSheets?.setResting(mode);
-    this.#toolOptions.setOptions(TOOL_OPTIONS[mode] ?? []);
     this.#worldEditorPanel.setKeysShown(mode === 'graph');
     if (mode === 'inspect') {
       this.#worldEditorPanel.showSegmentMetadata(null);

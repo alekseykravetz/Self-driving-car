@@ -71,6 +71,7 @@ export class CorridorEditor {
    */
   public bindKeyboard(km: KeyboardBindingManager): void {
     this.#keyboardManager = km;
+    km.offerBindings(this.#bindings);
   }
 
   setOpen(value: boolean): void {

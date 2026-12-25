@@ -43,7 +43,11 @@ describe('InspectEditor', () => {
     const world = makeWorld();
     const editor = new InspectEditor(viewport as never, world as never);
 
-    const km = { pushBindings: vi.fn(), popBindings: vi.fn() };
+    const km = {
+      offerBindings: vi.fn(),
+      pushBindings: vi.fn(),
+      popBindings: vi.fn(),
+    };
     editor.bindKeyboard(km as never);
     editor.enable();
 
@@ -67,7 +71,11 @@ describe('InspectEditor', () => {
     const world = makeWorld();
     const editor = new InspectEditor(viewport as never, world as never);
 
-    const km = { pushBindings: vi.fn(), popBindings: vi.fn() };
+    const km = {
+      offerBindings: vi.fn(),
+      pushBindings: vi.fn(),
+      popBindings: vi.fn(),
+    };
     editor.bindKeyboard(km as never);
     editor.enable();
 
@@ -93,7 +101,11 @@ describe('InspectEditor', () => {
     const world = makeWorld();
     const editor = new InspectEditor(viewport as never, world as never);
 
-    const km = { pushBindings: vi.fn(), popBindings: vi.fn() };
+    const km = {
+      offerBindings: vi.fn(),
+      pushBindings: vi.fn(),
+      popBindings: vi.fn(),
+    };
     editor.bindKeyboard(km as never);
     editor.enable();
 

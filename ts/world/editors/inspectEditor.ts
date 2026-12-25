@@ -63,6 +63,7 @@ export class InspectEditor {
 
   bindKeyboard(km: KeyboardBindingManager): void {
     this.#keyboardManager = km;
+    km.offerBindings(this.#bindings);
   }
 
   enable(): void {

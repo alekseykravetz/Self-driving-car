@@ -15,7 +15,6 @@ import {
 import { PhoneNavElement } from '../ui/molecules/phoneNav.js';
 import { PreviewSimulatorElement } from '../ui/molecules/previewSimulator.js';
 import { ShortcutsToolbarElement } from '../ui/molecules/shortcutsToolbar.js';
-import { ToolOptionsElement } from '../ui/molecules/toolOptions.js';
 import { WorldLayersToolbarElement } from '../ui/molecules/worldLayersToolbar.js';
 import { HumanTrainingConfigModalElement } from '../ui/organisms/humanTrainingConfigModal.js';
 import { HumanTrainingPanelElement } from '../ui/organisms/humanTrainingPanel.js';
@@ -126,27 +125,6 @@ const MOLECULES: Exhibit[] = [
     note: 'The world editor’s tools with their names, and a line that says what the pointer does with the active one.',
     mount(stage) {
       place(stage, new EditorToolbarElement(), 'gallery-float');
-    },
-  },
-  {
-    id: 'tool-options',
-    group: 'Molecules',
-    title: 'Tool options',
-    tag: 'tool-options',
-    backdrop: 'canvas',
-    note: 'The options of the world editor’s active tool, each with its key. One that is on is green.',
-    mount(stage) {
-      const options = place(stage, new ToolOptionsElement(), 'gallery-float');
-      options.setOptions([
-        {
-          id: 'keyT',
-          label: 'Open tunnel',
-          key: 'T',
-          title: 'Leave both ends of the next corridor open',
-        },
-      ]);
-      options.setActive('keyT', true);
-      options.setPressListener((id, on) => options.setActive(id, on));
     },
   },
   {

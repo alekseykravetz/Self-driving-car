@@ -57,6 +57,7 @@ function createMockViewport(canvas: HTMLCanvasElement): Viewport {
 
 function createMockKeyboardManager(): KeyboardManager {
   return {
+    offerBindings: vi.fn(),
     pushBindings: vi.fn(),
     popBindings: vi.fn(),
     dispose: vi.fn(),

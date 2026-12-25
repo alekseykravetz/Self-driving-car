@@ -29,6 +29,8 @@ export class KeyboardManager implements KeyboardBindingManager {
   #toolbar: ToolbarUpdater;
   #rootBindings: ShortcutBinding[] = [];
   #pushedBindings: ShortcutBinding[] = [];
+  /** Bindings of all tools by id, in the order the toolbar shows them. */
+  #offeredBindings: Map<string, ShortcutBinding> = new Map();
   #allBindings: ShortcutBinding[] = [];
   #toggleState: Map<string, LatchedToggle> = new Map();
   #boundKeyDown: (e: KeyboardEvent) => void;
@@ -48,6 +50,15 @@ export class KeyboardManager implements KeyboardBindingManager {
    */
   setBindings(bindings: ShortcutBinding[]): void {
     this.#rootBindings = [...bindings];
+    this.#rebuild();
+  }
+
+  /**
+   * Show these bindings also while they are not pushed, greyed out. They answer
+   * no key and no click until pushed. Offering an id again replaces it.
+   */
+  offerBindings(bindings: ShortcutBinding[]): void {
+    for (const b of bindings) this.#offeredBindings.set(b.id, b);
     this.#rebuild();
   }
 
@@ -89,6 +100,7 @@ export class KeyboardManager implements KeyboardBindingManager {
     this.#toggleState.clear();
     this.#rootBindings = [];
     this.#pushedBindings = [];
+    this.#offeredBindings.clear();
     this.#allBindings = [];
     this.#toolbar.setShortcuts([]);
   }
@@ -100,7 +112,14 @@ export class KeyboardManager implements KeyboardBindingManager {
     this.#allBindings = [...this.#rootBindings, ...this.#pushedBindings];
 
     // Render the visual toolbar from the ShortcutDef fields.
-    const defs: ShortcutDef[] = this.#allBindings.map((b) => ({
+    // An offered binding keeps its place whether it is pushed or not.
+    const active = new Map(this.#allBindings.map((b) => [b.id, b]));
+    const shown = new Map([
+      ...this.#rootBindings.map((b) => [b.id, b] as const),
+      ...this.#offeredBindings,
+      ...active,
+    ]);
+    const defs: ShortcutDef[] = [...shown.values()].map((b) => ({
       id: b.id,
       label: b.label,
       title: b.title,
@@ -108,6 +127,7 @@ export class KeyboardManager implements KeyboardBindingManager {
       kind: b.kind ?? 'momentary',
       display: b.display ?? b.kind === 'display',
       keys: b.keys,
+      inactive: !active.has(b.id),
     }));
     this.#toolbar.setShortcuts(defs);
 

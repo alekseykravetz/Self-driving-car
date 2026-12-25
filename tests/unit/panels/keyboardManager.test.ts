@@ -47,6 +47,53 @@ describe('KeyboardManager', () => {
     });
   });
 
+  describe('offerBindings', () => {
+    const shown = () =>
+      toolbar.setShortcuts.mock.lastCall![0].map(
+        (d: { id: string; inactive: boolean }) => [d.id, d.inactive],
+      );
+
+    it('shows a key of every tool in a fixed place, greyed out until pushed', () => {
+      const [root, a, b] = ['root', 'a', 'b'].map((id) =>
+        createBinding({ id, kind: 'momentary', key: id }),
+      );
+      km.setBindings([root]);
+      km.offerBindings([a]);
+      km.offerBindings([b]);
+      km.pushBindings([b]);
+      expect(shown()).toEqual([
+        ['root', false],
+        ['a', true],
+        ['b', false],
+      ]);
+      km.popBindings();
+      km.pushBindings([a]);
+      expect(shown()).toEqual([
+        ['root', false],
+        ['a', false],
+        ['b', true],
+      ]);
+    });
+
+    it('answers the key only while it is pushed', () => {
+      const onKeyDown = vi.fn();
+      const a = createBinding({
+        id: 'a',
+        kind: 'momentary',
+        key: 'a',
+        handler: { onKeyDown },
+      });
+      const press = () =>
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+      km.offerBindings([a]);
+      press();
+      expect(onKeyDown).not.toHaveBeenCalled();
+      km.pushBindings([a]);
+      press();
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('setBindings', () => {
     it('replaces root bindings and renders toolbar', () => {
       const binding = createBinding({

@@ -14,10 +14,6 @@ const MOVED: Record<string, string> = {
   idleRange: 'settingIdleRange',
   wepKeyO: 'wepOneWay',
   wepKeyH: 'wepSeparated',
-};
-
-/** Toggle of the world editor, now an option of the active tool. */
-const TOOL_OPTIONS: Record<string, string> = {
   wepKeyT: 'keyT',
 };
 
@@ -81,10 +77,6 @@ async function toggleBrainTab(page: Page): Promise<boolean> {
 
 /** Open the control, click it and put its menu away. */
 export async function press(page: Page, id: string, host = ''): Promise<void> {
-  if (id in TOOL_OPTIONS) {
-    await page.locator(`[data-option="${TOOL_OPTIONS[id]}"]`).click();
-    return;
-  }
   if (id === 'showVisualizer' && (await toggleBrainTab(page))) return;
   await (await openControl(page, id, host)).click();
   await closeMenu(page);
