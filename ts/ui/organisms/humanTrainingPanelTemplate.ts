@@ -13,6 +13,18 @@ const keyCell = (key: string, arrow: string, pctId: string): string => `
         <span id="${pctId}" class="ht-key-pct">\u2014</span>
       </div>`;
 
+const stepHtml = (
+  id: string,
+  number: string,
+  name: string,
+  text: string,
+): string => `
+      <li class="ht-step" data-step="${id}">
+        <span class="ht-step-number">${number}</span>
+        <span class="ht-step-name">${name}</span>
+        <span class="ht-step-text">${text}</span>
+      </li>`;
+
 export const HUMAN_TRAINING_PANEL_TEMPLATE = `
 <div id="trainingManagerPanel" class="side-panel">
   <!-- ── Statistics ─────────────────────────────────── -->
@@ -31,6 +43,15 @@ ${SHEET_CLOSE_HTML}
 
   <!-- ── Learn ──────────────────────────────────────── -->
   <section class="panel-tab-body" data-tab-panel="learn">
+    <ol class="ht-steps">
+      ${stepHtml('show', '1', 'Show', 'Drive with the arrow keys or WASD. Turn the same way at every junction.')}
+      ${stepHtml('drive', '2', 'It drives', 'Let go of the keys: the car drives itself.')}
+      ${stepHtml('correct', '3', 'Correct', 'It goes wrong? Press an arrow key, then let go. It learns from that.')}
+    </ol>
+    <progress id="htShown" class="ht-shown" max="100" value="0" aria-label="How much you have shown"></progress>
+    <button type="button" id="htHandOver" class="btn-sm btn-success-outline ht-hand-over">Let it drive now</button>
+    <p id="htSolo" class="ht-solo"></p>
+    <p id="htHint" class="ht-hint" role="status"></p>
     <div class="ht-state-row">
       <span id="htLearningState" class="ht-learning-state learning">LEARNING</span>
       <span id="htMode" class="ht-mode-badge">World</span>
@@ -38,33 +59,35 @@ ${SHEET_CLOSE_HTML}
         Brain activity <span id="htWeightIndicator" class="ht-weight-dot"></span>
       </span>
     </div>
-    ${panelSwitchHtml('htLearnSwitch', 'graduation', 'Learning', 'Key L')}
-    ${panelSwitchHtml('htAutopilotSwitch', 'brain', 'Autopilot', 'Key P. The brain drives')}
-    <label class="ht-slider-label">
-      <app-icon name="bolt"></app-icon>
-      <span>Learning rate</span>
-      <input type="range" id="htLearningRate" min="0.01" max="0.5" step="0.01" value="0.1" />
-      <span id="htLearningRateVal">0.10</span>
-    </label>
 
-    <div class="panel-heading">
-      <span class="panel-heading-name">How often the brain agrees with you</span>
-    </div>
-    <div id="htAccuracy" class="ht-key-grid">
-      ${keyCell('forward', '\u2191', 'htKeyForwardPct')}
-      ${keyCell('left', '\u2190', 'htKeyLeftPct')}
-      ${keyCell('right', '\u2192', 'htKeyRightPct')}
-      ${keyCell('reverse', '\u2193', 'htKeyReversePct')}
-    </div>
+    <details class="ht-howto ht-more">
+      <summary>More controls</summary>
+      ${panelSwitchHtml('htLearnSwitch', 'graduation', 'Learning', 'Key L')}
+      ${panelSwitchHtml('htAutopilotSwitch', 'brain', 'Autopilot', 'Key P. The brain drives')}
+      <label class="ht-slider-label">
+        <app-icon name="bolt"></app-icon>
+        <span>Learning rate</span>
+        <input type="range" id="htLearningRate" min="0.01" max="0.5" step="0.01" value="0.1" />
+        <span id="htLearningRateVal">0.10</span>
+      </label>
+      <div class="panel-heading">
+        <span class="panel-heading-name">How often the brain agrees with you</span>
+      </div>
+      <div id="htAccuracy" class="ht-key-grid">
+        ${keyCell('forward', '\u2191', 'htKeyForwardPct')}
+        ${keyCell('left', '\u2190', 'htKeyLeftPct')}
+        ${keyCell('right', '\u2192', 'htKeyRightPct')}
+        ${keyCell('reverse', '\u2193', 'htKeyReversePct')}
+      </div>
+    </details>
 
     <details class="ht-howto">
       <summary>How it works</summary>
       <div class="ht-howto-content">
-        <p><strong>1. Drive</strong> \u2014 use arrow keys or WASD. The car\u2019s neural network watches your keypresses and the sensor readings.</p>
-        <p><strong>2. Learn</strong> \u2014 each frame you press a key, the brain adjusts its weights to imitate you (backpropagation). Green = brain matches your key, red = mismatch. When learning is ON, the brain adapts within 1-2 frames, so expect mostly green once it has learned a pattern. Turn learning OFF to see the brain\u2019s actual predictions vs your input \u2014 red appears when you do something the brain hasn\u2019t learned.</p>
-        <p><strong>3. Toggle learning</strong> \u2014 press <kbd>L</kbd> to pause/resume learning. Drive freely without training the brain.</p>
-        <p><strong>4. Autopilot</strong> \u2014 press <kbd>P</kbd> to let the brain drive. Press a drive key any time to correct it \u2014 your correction steers the car AND trains the brain (DAgger).</p>
-        <p><strong>5. Storage</strong> \u2014 the brain is saved in this browser every second (and on crash/close). The dot below is <strong>green</strong> when it is saved and <strong>orange</strong> when there are unsaved changes. Use <em>Save</em> to save now, <em>.car</em> to download a file, or <em>Clear</em> to delete the saved brain.</p>
+        <p><strong>Showing</strong> \u2014 the brain remembers what its sensors saw and which keys you pressed, and trains on the whole drive again and again (backpropagation). After 30 seconds of driving the car takes the wheel.</p>
+        <p><strong>Junctions</strong> \u2014 the brain sees only the distances to the road edges. It cannot know that you want to go left this time and right the next, so pick one rule, for example \u201calways right\u201d.</p>
+        <p><strong>Correcting</strong> \u2014 your keys win over the brain. The arrows left and right are enough: the car keeps its speed. After a crash the car goes back a few seconds, so that you can show it the turn it missed.</p>
+        <p><strong>Saving</strong> \u2014 the brain is saved in this browser every second. Use <em>.car</em> to download it, <em>New brain</em> to start again.</p>
       </div>
     </details>
   </section>
@@ -97,7 +120,7 @@ ${SHEET_CLOSE_HTML}
   <!-- ── Autopilot banner: here it moves nothing that
        can be clicked, and every tab shows it ────────── -->
   <div id="htAutopilotBanner" class="ht-banner" style="display:none;">
-    AUTOPILOT ACTIVE \u2014 brain is driving (press a drive key to correct)
+    The car drives. Arrow keys correct it.
   </div>
 
   <!-- ── Actions ────────────────────────────────────── -->

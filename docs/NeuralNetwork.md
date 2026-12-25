@@ -1,6 +1,6 @@
 # Neural Network & Neuroevolution
 
-The AI brain system in `ts/neural-network/` implements a feedforward neural network trained via genetic algorithms (neuroevolution) or, in the Human Backpropagation mode, via online straight-through-estimator backpropagation. The network makes binary decisions about car controls each frame.
+The AI brain system in `ts/neural-network/` implements a feedforward neural network trained via genetic algorithms (neuroevolution) or, in the Human Backpropagation mode, via straight-through-estimator backpropagation on a memory of the person's driving. The network makes binary decisions about car controls each frame.
 
 ---
 
@@ -92,196 +92,125 @@ static feedForward(givenInputs: number[], network: NeuralNetwork): number[] {
 
 ---
 
-## Online Imitation Learning (`NeuralNetwork.trainStep`)
+## Imitation Learning (`ImitationTrainer`)
 
-In addition to neuroevolution, the network supports **online backpropagation** via
-a **sigmoid relaxation** of the binary-step network. This is used exclusively by
-the [Human Backpropagation mode](#human-backpropagation-mode) to train a single
-car's brain to imitate the human's keypresses each frame.
-
-### Why a sigmoid relaxation
-
-The network activates when `z = Σ w·x − bias > 0` (binary step). The logistic
-`σ(z)` shares the **exact same decision boundary** (`σ(z) > 0.5 ⟺ z > 0 ⟺
-sum > bias`), so a network trained on the smooth surrogate produces the correct
-binary-step decisions at inference time. Unlike a straight-through estimator
-(which treats `step' = 1` and yields a coarse, poorly-conditioned gradient that
-fails to train multi-layer networks), the sigmoid gives real graded errors and
-proper multi-layer credit assignment — while inference stays pure binary step,
-keeping the brain compatible with the genetic/AI cars, serialization, and the
-visualizer.
-
-### Method
+`ts/neural-network/imitationTrainer.ts` teaches a network to repeat examples by
+backpropagation. Only the [Human Backpropagation mode](#human-backpropagation-mode)
+uses it, through `CarBrainAdapter.createTrainer(brain)`.
 
 ```typescript
-static trainStep(
-  network: NeuralNetwork,
-  inputs: number[],
-  targets: number[],
-  lr: number | number[] = 0.1,
-): boolean;
+class ImitationTrainer {
+  constructor(network: NeuralNetwork); // goes on from its weights
+  train(pick: () => TrainingExample, options): boolean; // did it change?
+}
 ```
 
-Runs its **own** sigmoid forward pass from `inputs` (it does not depend on a
-prior `feedForward` call and never reads the binary `level.outputs` left by
-inference), then backpropagates and updates every layer. Inference continues to
-use binary step, so pool/crossover compatibility is unaffected.
+- **Mini-batches with Adam.** Each call trains `batchCount` batches of
+  `batchSize` examples drawn by `pick`; targets are 0 / 1, the loss is
+  cross-entropy on a sigmoid output.
+- **The step stays a step.** Hidden neurons use the real binary step in the
+  forward pass and a sigmoid's slope in the backward pass (straight-through
+  estimator), so training sees the network that drives.
+- **No clamp.** The trainer keeps its own full-scale weights. After every call
+  it writes them into the network with each neuron divided by its largest
+  weight or bias. A neuron fires on `Σ w·x > bias`, which that division does not
+  change, so the network decides exactly as trained and still has every value
+  in `[-1, 1]`, like the genetic cars and the saved files.
+- **Averaged weights.** The network gets a running average of the trained
+  weights. A single batch can flip a step neuron near its threshold; the average
+  drives the same from one second to the next.
 
-Returns `true` if any weight or bias was updated this step (i.e. at least one
-output neuron had a non-zero error), `false` otherwise. The Human Backpropagation
-panel uses this to pulse a "brain activity" indicator — the dot lights green
-only on frames where the brain actually learned something.
+The bias is subtracted (`z = Σ w·x − bias`), so its gradient has the opposite
+sign to the usual `+ b` convention.
 
-`lr` can be a single number (applied uniformly to all outputs) or an array of
-per-output learning rates `[forward, left, right, reverse]`. When an array is
-passed, per-neuron LR **only applies to the last (output) level** — hidden
-layers use `lr[0]` as the base rate. This prevents the array from being indexed
-beyond its length (which would produce `NaN`).
+`NeuralNetwork.trainStep` is the earlier method: one example at a time, weights
+clamped to `[-1, 1]` and pulled to 0 on every step. No page uses it any more. It
+kept a few turns and lost them on a longer drive.
 
-### Algorithm
+### What `CarLearningManager` adds
 
-Weights and biases stay in the genetic cars' `[-1, 1]` range, so the brain
-inspector, the network visualizer, and the saved-brain format all stay
-consistent (no big numbers, no special-casing). Three ingredients keep training
-well-behaved at that small scale:
+`ts/car/brain/carLearningManager.ts` decides what is learned and when:
 
-- **Sigmoid gain** (`GAIN = 2`) — the training sigmoid is `σ(GAIN·z)`, sharp
-  enough to approximate the hard binary step even with small weights. Without
-  it, small weights make the sigmoid soft (outputs near 0.5) and training no
-  longer matches step inference, which tanks accuracy.
-- **Label smoothing** (`ε = 0.1`) — targets become `0.1 / 0.9` instead of
-  `0 / 1`, so cross-entropy no longer drives the sigmoid to fully saturate. This
-  is what stops the weights from blowing up (fully saturating a sigmoid requires
-  ever-larger weights).
-- **Weight decay** (`λ = 0.02`) — a strong L2 pull toward 0 that keeps weights
-  off the `[-1, 1]` clamp boundary. Sustained online SGD on correlated frames
-  would otherwise slam weights into the clamp, where the sigmoid saturates,
-  gradients vanish, and the network collapses into a degenerate policy (the
-  "more training makes it worse" failure). The decay must be large enough to
-  reach equilibrium against the per-frame gradients well before the clamp.
+- **It trains on the whole drive.** `DrivingMemory` keeps up to 20 000 straight
+  frames and 20 000 manoeuvres (steering, reversing) and draws from both equally.
+  When full it replaces a random example, not the oldest.
+- **Reaction time.** A person presses a key about 8 frames after seeing the
+  reason. A key is stored with what the sensors showed then (`observe` keeps the
+  last frames). Paired with the present, every turn is learned too late; this
+  mattered more than any other setting.
+- **Repeated frames are skipped**: a frame that shows nothing new and changes no
+  key is neither stored nor trained.
+- **Crashes are forgotten.** `forgetCrash()` drops the last 1.5 s.
+- **Autopilot.** Only the person's corrections are learned. In between, the brain
+  goes over what it was shown (`rehearse`).
+- **An adopted brain** (loaded from a file or from storage) has no memory of the
+  drives that taught it. Its own uncorrected driving stands in for them, and
+  training waits for 1800 examples, so that a first correction does not rewrite
+  it. It still loses a little over several minutes of corrections.
 
-Steps:
+### Measured limits
 
-1. **Forward pass:** `a = σ(GAIN·z)` per neuron, feeding sigmoid activations
-   forward through every layer.
-2. **Output layer:** `δ = GAIN · (a − smooth(target))` (the sigmoid +
-   cross-entropy gradient with label smoothing — a graded error, not the binary
-   `±1` of STE).
-3. **Hidden layers:** backprop through the next level's weights and multiply by
-   the sigmoid derivative: `δ_hidden[k] = (Σ_j w_next[k][j] · δ_next[j]) · GAIN · a[k] · (1 − a[k])`.
-4. **Update rule:** `w[input][output] -= lr · (δ · input + λ · w)`;
-   `bias += lr · δ` (see bias-sign convention below).
+Tested without a browser, with the real `Car` and a simulated driver that presses
+keys with a delay: share of 60 s drives without a crash after 5 minutes on
+`circle.world`, always turning right.
 
-### Safety guards
+| Driver's delay | Before (`trainStep`, 6 neurons, 3 min) | Now (16 neurons) |
+| -------------- | -------------------------------------- | ---------------- |
+| 0 frames       | 36 %                                   | 88 %             |
+| 3 frames       | 31 %                                   | 98 %             |
+| 6 frames       | 6 %                                    | 88 %             |
 
-- **NaN/Inf prevention** — `!isFinite(di)` and `!isFinite(effectiveLR)`
-  guards skip corrupted values; neurons with a zero delta are also skipped.
-- **Weight clamping** — all weights and biases are clamped to `[-1, 1]` after
-  every update, matching the range used by the genetic cars' init/mutation so a
-  backprop-trained brain is indistinguishable in scale from an evolved one.
+What does not work well, and why:
 
-### Bias sign convention
-
-This codebase uses `z = Σ w·x − bias`, so `∂z/∂bias = −1` and gradient descent
-becomes `bias += lr · δ` (with `δ = ∂L/∂z`). Equivalently, the bias is
-**decreased** when a neuron should fire more easily — the opposite of the usual
-`b -= lr·δ` convention for `z = Σ w·x + bias`.
-
-### Guards (applied in `Car.#processBrain`)
-
-- **Not when damaged** — don't learn from crashes.
-- **Only when the situation changes** — training runs only on a **novel sensor
-  state** (input differs from the last stored frame by more than an L∞
-  threshold) or a **control change** (decision point). Holding a steady input
-  (cruising straight, idling) does **not** retrain the same pattern every frame
-  — repeatedly hammering one pattern over-fits and erases previously-taught
-  turns (the "it breaks my brain when I do nothing" failure). This gating lives
-  in `CarLearningManager.learn()`.
-- **Autopilot uses DAgger** — when the brain is driving, a live human keypress
-  is treated as a **correction**: it overrides the brain AND becomes a training
-  label, so the brain learns to recover from the off-center states its own
-  driving produces. With no human input, autopilot does **not** train (it never
-  learns from its own output).
-- **Not when learning is paused** — the L-key toggle sets `#learningFromHuman`
-  to `false`, halting all weight updates while still allowing the forward pass
-  (so the visualizer and accuracy display keep working).
-- **Only for `Controls`-type cars** — excludes Camera/Phone control schemes.
-
-### Learning rate
-
-The default `lr = 0.1` is tunable from the Human Backpropagation panel
-(0.01–0.5). Higher values converge faster but risk oscillation; lower values
-produce smoother learning.
-
-**Per-output scaling** — the Human Backpropagation mode boosts the (rarer) turn
-channels: `forward: 1×`, `left: 1.5×`, `right: 1.5×`, `reverse: 1×` of the base
-slider value. Each replay sample is a **full** SGD step (the LR is _not_ divided
-by the batch size — doing so previously made learning ~16× too slow to converge).
-See the Simulators doc for details.
+- **Another turn each time at the same junction** (about 66 % after 3 minutes):
+  the sensors show the same picture with two answers. The network has no memory
+  and no route.
+- **Right-angle corners** (`mirror.world`, about 26 %): the car barely fits, and
+  the 150 px rays see the corner late.
+- **Another map**: little of the skill carries over.
+- **The simple road with traffic**: no sensor layout that was tried learned to
+  find the gap between moving cars. The page marks that mode as beta.
 
 ---
 
 ## Human Backpropagation Mode
 
-A standalone simulator (`html/human-training.html`) that uses `trainStep` to
+A standalone simulator (`html/human-training.html`) that uses `ImitationTrainer` to
 teach a neural network by having a human drive the car. The brain learns to
 imitate the human's keypresses in real time — no genetic algorithm, no
 population, no generations.
 
 ### How it works
 
-1. A single KEYS car is created with a fresh (or saved) brain. Learning is **ON
-   by default**.
-2. Each frame, the forward pass runs (populating `level.inputs[]`/`outputs[]`
-   for the visualizer), and the brain's output is compared to the human's actual
-   keypresses.
-3. When the human is driving (not damaged, learning is ON) and the frame is
-   **novel** (a new sensor state or a control change), `CarBrainAdapter.trainStep`
-   nudges the brain's weights toward the human's actions. Steady cruising/idle
-   frames are skipped. The return value (`boolean`) indicates whether any
-   weights changed — used to pulse the panel's brain-activity dot.
-4. The network visualizer shows **match rings** on output neurons: green when
-   the brain's output agrees with the human's key, red when it disagrees.
-5. A **rolling-window accuracy** percentage (last 120 frames ≈ 2 seconds) tracks
-   how often the brain matches the human across all four control channels.
-   Per-channel accuracy is shown under each key indicator so the user can see
-   that left/right accuracy is lower than forward accuracy. The window and the
-   match flags are owned by `AccuracyTracker`
-   (`ts/simulator/humanTraining/accuracyTracker.ts`,
-   `ACCURACY_WINDOW_SIZE = 120` non-idle samples).
+The lesson has three steps, shown in the Learn tab and followed by
+`TeachingProgress` (`ts/simulator/humanTraining/teachingProgress.ts`):
 
-### Learning toggle (L key)
+1. **Show** — the person drives; the brain trains on every new frame. After 30 s
+   of driving (`SHOW_SECONDS`) the car takes the wheel. **Let it drive now** does
+   it at once.
+2. **It drives** — the autopilot is on. The panel counts the seconds without a
+   crash or a correction.
+3. **Correct** — a drive key overrides the brain and is learned. Steering keys
+   alone leave the pedals to the brain, and the person keeps the wheel for 12
+   frames after the last key, so the pauses between taps belong to the
+   correction. **Show it more** goes back to step 1.
 
-Press **L** to toggle learning on/off independently of driving. When learning is
-paused, the brain's weights are frozen — driving the car does not train it, but
-the forward pass still runs so the visualizer and accuracy display keep working.
-The panel shows **LEARNING** (green) or **PAUSED** (orange), and the shortcuts
-toolbar L indicator reflects the state. Learning is ON by default when the car
-is created. The L key uses `latchOnly: true` on the `KeyboardManager` toggle
-binding — each keydown flips the state (press-to-toggle), and keyup is a no-op
-so the state persists after releasing the key.
+After a crash in world mode the car goes back three seconds (`CrashRewind`), so
+the person can show it the turn it missed; after four crashes at one spot it goes
+to the start. On the simple road it always goes to the start.
 
-### Autopilot toggle (P key)
+New brains have `HUMAN_TRAINING_HIDDEN_LAYERS` (16 neurons). A saved brain drives
+as soon as the start dialog closes.
 
-Press **P** to switch the car to brain-driven driving (`Car.#autopilot = true`):
-the brain's output controls the car. The learning indicator is **not** changed
-by autopilot — it reflects only the `L` toggle, because DAgger corrections keep
-training while autopilot drives. The toggle lives on the shortcuts toolbar (a
-`KeyboardManager` `latchOnly` binding), not a checkbox, so it never steals focus
-from the canvas (an HTML checkbox did, which broke the `L` shortcut until focus
-returned to the canvas).
+The keys **L** (learning on / off) and **P** (autopilot) do the same as the
+switches under **More controls**. Both are `latchOnly` `KeyboardManager` bindings.
+`Car.setAutopilot(true)` sets `controls.frozen`, so the keyboard stops writing the
+effective controls while `humanControls` still tracks the held keys. Switching the
+autopilot off gives the controls back to the keys held at that moment.
 
-**DAgger correction** — while autopilot drives, any drive key you press is a
-**correction**: it overrides the brain for that frame AND (when learning is ON)
-trains the brain on that state → your-action pair. This is the key to robust
-imitation learning — the brain learns to recover from the exact states its own
-driving produces, instead of only the clean states the human demonstrated.
-`Car.setAutopilot(true)` sets `controls.frozen = true` so the keyboard no longer
-writes the _effective_ controls directly (the brain does), but `Controls` still
-tracks the raw human key holds via its `humanControls` getter so DAgger can read
-your corrections. The panel shows an "AUTOPILOT ACTIVE" banner. When autopilot is
-disengaged, all four controls are reset to `false` so the car stops immediately
-(no phantom forward movement from the brain's last output).
+The network visualizer shows **match rings** on the output neurons (green: the
+brain agrees with the key), and the accuracy covers the last 120 driving frames
+(`AccuracyTracker`).
 
 ### Persistence
 
@@ -681,9 +610,9 @@ Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each
 
 All weight/bias updates have `!isFinite(delta)` and `!isFinite(effectiveLR)` guards to skip corrupted values, and every updated weight/bias is clamped to `[-1, 1]` (the genetic cars' range) so backprop brains stay scale-consistent with evolved ones — the visualizer/inspector need no special handling.
 
-### Experience replay in `CarLearningManager`
+### Learning lives in `CarLearningManager`
 
-The human-backprop learning subsystem lives in `ts/car/brain/carLearningManager.ts` (`CarLearningManager`), not `Car`. It owns a ring buffer `#replayBuffer` (max 4096 entries) storing `{inputs, targets, isTurn}`, class-balanced batch sampling (`#trainBatch` samples a **balanced** 50/50 batch of turn vs straight entries, size `#batchSize = 16`), per-output learning rates (`[lr, lr*1.5, lr*1.5, lr]`), and **novelty-gated training** — `learn()` only stores AND trains when the frame is a **decision point** (control state changed vs `#prevControlState`) OR a **novel** sensor state (input differs from `#lastStoredInputs` by more than `#dedupThreshold` L∞); a non-novel, non-decision frame (holding a steady input, cruising straight, idling) skips both storing and training and reports no weight change. This fixes the "it breaks my brain when I do nothing" over-fit (holding forward to keep moving would otherwise retrain "go straight" every frame and erase turns). Replayed samples get small Gaussian input noise (`#inputNoiseSigma = 0.04`, via `#augment`) as data augmentation so the brain generalizes to slightly-off states (covariate-shift mitigation, works with DAgger). There is NO longer a "decision-point ×3 retrain" (removed — it over-weighted correlated transition frames). It trains exclusively through `CarBrainAdapter` (never imports `NeuralNetwork`). `Car` holds a `#learning = new CarLearningManager()` instance: `#processBrain` calls `this.#learning.resetFrame()` each frame, `setLastBrainOutput(output)` after inference, and (only when learning from a human) `this.#learning.learn({ brain, inputs, controls })` — in autopilot the label is `Controls.humanControls` (DAgger), otherwise the effective controls. `Car`'s public learning API (`get/set learningRate`, `setLearningRate`, `lastBrainOutput`, `brainChangedThisFrame`) is thin delegation to the manager. The manager is inert for all non-learning cars (AI/genetic/traffic/race) — `learn` is never called. Unit-tested in `tests/unit/car/carLearningManager.test.ts`.
+`Car` holds one and delegates `learningRate`, `lastBrainOutput`, `brainChangedThisFrame`, `forgetCrash` and `adoptBrain` to it. It reaches the network only through `CarBrainAdapter`, and is inert for cars that do not learn. See "What `CarLearningManager` adds" above.
 
 ### `CarBrainAdapter.buildInput()` extracted
 
@@ -691,4 +620,4 @@ A static method returning the raw input vector (offsets array) without running i
 
 ### Neural network uses binary step activation
 
-(not sigmoid/ReLU) for inference. `NeuralNetwork.trainStep` (human-backprop only) trains a **sigmoid relaxation** of the same network — the logistic shares the step's decision boundary (`σ(z) > 0.5 ⟺ z > 0 ⟺ sum > bias`), giving real graded gradients and multi-layer credit assignment, while inference stays binary-step (compatible with the genetic/AI cars). It runs its own forward pass from the passed `inputs` and does not read the binary `level.outputs` left by `feedForward`. To keep weights in the genetic `[-1, 1]` range while still learning sharp decisions, training uses a **sigmoid gain** (`σ(GAIN·z)`, GAIN=2), **label smoothing** (targets 0.1/0.9 — prevents cross-entropy from driving weights unbounded), and a **strong L2 weight decay** (`WEIGHT_DECAY = 0.02`, keeps weights off the clamp so sustained online SGD doesn't saturate the sigmoid and collapse the brain), then clamps to `[-1, 1]`.
+(not sigmoid/ReLU) for inference, for every car. Training uses the slope of a sigmoid instead (`ImitationTrainer`).

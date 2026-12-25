@@ -220,3 +220,108 @@ describe('CarLearningManager with an injected random source', () => {
     expect(train(4)).not.toBe(train(5));
   });
 });
+
+describe('CarLearningManager over a drive', () => {
+  const RIGHT = { forward: true, left: false, right: true, reverse: false };
+  const STRAIGHT = forwardControls();
+  /** A wall ahead and on the left, with some variety. */
+  const wall = (i: number): number[] => [
+    0.8 + 0.1 * Math.sin(i),
+    0.7 + 0.1 * Math.cos(i),
+    0.8,
+    0.1,
+    0.05 * Math.abs(Math.sin(i * 2)),
+    0.9,
+  ];
+  const open = (i: number): number[] => [
+    0.3 + 0.05 * Math.sin(i),
+    0.1,
+    0.05 * Math.abs(Math.cos(i)),
+    0.1,
+    0.3 + 0.05 * Math.cos(i * 3),
+    0.9,
+  ];
+  const answer = (brain: NeuralNetwork, inputs: number[]): number[] => [
+    ...NeuralNetwork.feedForward(inputs, brain),
+  ];
+  const makeStudent = (seed: number) => ({
+    brain: new NeuralNetwork([6, 16, 4], mulberry32(seed)),
+    manager: new CarLearningManager(mulberry32(seed)),
+  });
+  function show(
+    { brain, manager }: ReturnType<typeof makeStudent>,
+    situation: (i: number) => number[],
+    controls: typeof RIGHT,
+    frames: number,
+  ): void {
+    for (let i = 0; i < frames; i++) {
+      manager.resetFrame();
+      manager.learn({ brain, inputs: situation(i), controls });
+    }
+  }
+  const knowsTheTurn = (brain: NeuralNetwork): boolean =>
+    [3, 14, 25, 36].every((i) => answer(brain, wall(i))[2] === 1);
+
+  it.each([1, 2, 3])(
+    'still knows a turn after a minute of straight driving (seed %i)',
+    (seed) => {
+      const student = makeStudent(seed);
+      show(student, open, STRAIGHT, 120);
+      show(student, wall, RIGHT, 120);
+      expect(knowsTheTurn(student.brain)).toBe(true);
+      show(student, open, STRAIGHT, 3600);
+      expect(knowsTheTurn(student.brain)).toBe(true);
+      expect(answer(student.brain, open(7))).toEqual([1, 0, 0, 0]);
+    },
+  );
+
+  it('learns a key as the answer to what was seen just before it', () => {
+    // The wall is in sight for 8 frames before the key goes down.
+    const { brain, manager } = makeStudent(1);
+    for (let lap = 0; lap < 40; lap++) {
+      for (let f = 0; f < 60; f++) {
+        const inputs = f < 30 ? open(lap + f) : wall(lap + f);
+        manager.resetFrame();
+        manager.observe(inputs);
+        manager.learn({ brain, inputs, controls: f < 38 ? STRAIGHT : RIGHT });
+      }
+    }
+    expect(knowsTheTurn(brain)).toBe(true);
+    expect(answer(brain, open(7))[2]).toBe(0);
+  });
+
+  it('does not learn from the moments before a crash', () => {
+    const student = makeStudent(1);
+    show(student, open, STRAIGHT, 300);
+    show(student, wall, STRAIGHT, 60);
+    student.manager.forgetCrash();
+    show(student, wall, RIGHT, 200);
+    expect(knowsTheTurn(student.brain)).toBe(true);
+  });
+
+  it('an adopted brain is not rewritten by its first corrections', () => {
+    const teacher = makeStudent(1);
+    show(teacher, open, STRAIGHT, 300);
+    show(teacher, wall, RIGHT, 300);
+    const brain = teacher.brain;
+    const before = JSON.stringify(brain.levels.map((l) => l.weights));
+
+    const manager = new CarLearningManager(mulberry32(2));
+    manager.adoptBrain();
+    show({ brain, manager }, open, STRAIGHT, 60);
+    expect(JSON.stringify(brain.levels.map((l) => l.weights))).toBe(before);
+
+    // Its own driving stands in for the drives that taught it.
+    for (let i = 0; i < 2500; i++) {
+      const inputs = i % 2 ? wall(i) : open(i);
+      const [forward, left, right, reverse] = answer(brain, inputs).map(
+        Boolean,
+      );
+      manager.resetFrame();
+      manager.rehearse(brain, inputs, { forward, left, right, reverse });
+    }
+    show({ brain, manager }, open, STRAIGHT, 300);
+    expect(JSON.stringify(brain.levels.map((l) => l.weights))).not.toBe(before);
+    expect(knowsTheTurn(brain)).toBe(true);
+  });
+});

@@ -1,6 +1,10 @@
 import type { IntersectionPoint } from '../physics/sensorRaycaster.js';
 import type { RandomSource } from '../../math/utils.js';
 import { NeuralNetwork } from '../../neural-network/network.js';
+import {
+  ImitationTrainer,
+  type TrainingExample,
+} from '../../neural-network/imitationTrainer.js';
 import type { SensorReading } from '../sensors/sensorReading.js';
 
 /**
@@ -11,6 +15,9 @@ import type { SensorReading } from '../sensors/sensorReading.js';
  * checked by `parseCarInfo`), so saved brains are typed `Brain` too.
  */
 export type Brain = NeuralNetwork;
+/** Teaches one brain to repeat examples (backpropagation). */
+export type BrainTrainer = ImitationTrainer;
+export type { TrainingExample };
 
 export interface BrainControlOutput {
   forward: boolean;
@@ -83,13 +90,9 @@ export class CarBrainAdapter {
     }
   }
 
-  static trainStep(
-    brain: Brain,
-    inputs: number[],
-    targets: number[],
-    lr: number | number[],
-  ): boolean {
-    return NeuralNetwork.trainStep(brain, inputs, targets, lr);
+  /** A trainer that goes on from the weights `brain` has now. */
+  static createTrainer(brain: Brain): BrainTrainer {
+    return new ImitationTrainer(brain);
   }
 
   static computeControls(

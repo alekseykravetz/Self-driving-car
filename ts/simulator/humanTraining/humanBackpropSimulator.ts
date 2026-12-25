@@ -30,7 +30,10 @@ import {
   buildTrafficControls,
   queryTrafficControlsNearCar,
 } from '../../simulation/trafficControlUtils.js';
-import { DEFAULT_CAR_CONFIG, DEFAULT_HIDDEN_LAYERS } from '../../car/config.js';
+import {
+  DEFAULT_CAR_CONFIG,
+  HUMAN_TRAINING_HIDDEN_LAYERS,
+} from '../../car/config.js';
 import {
   SIMPLE_MODE_CONFIG,
   SimpleSimState,
@@ -48,7 +51,12 @@ import { HumanTrainingConfigModalElement } from '../../ui/organisms/humanTrainin
 import { optionalElement, requireElement } from '../../ui/atoms/dom.js';
 import { AccuracyTracker } from './accuracyTracker.js';
 import { BrainAutoSave, HUMAN_TRAINED_CAR_KEY } from './brainAutoSave.js';
+import { CrashRewind } from './crashRewind.js';
+import { TeachingProgress } from './teachingProgress.js';
 import { drawCar } from '../../car/rendering/carRenderer.js';
+
+/** How long a line of advice stays: 6 s. */
+const HINT_FRAMES = 360;
 
 export class HumanBackpropSimulator extends SimulatorShell {
   protected override arrangement: LayoutArrangement = 'docked';
@@ -66,6 +74,11 @@ export class HumanBackpropSimulator extends SimulatorShell {
   // Rolling brain-vs-human agreement shown in the panel and visualizer.
   #accuracyTracker = new AccuracyTracker();
   #trainingFrames: number = 0;
+  #progress = new TeachingProgress();
+  #rewind = new CrashRewind();
+  /** One line of advice under the steps, until `#hintFrames` run out. */
+  #hint = '';
+  #hintFrames = 0;
   // Persists the brain on demand and every 60 simulator updates. The car is
   // looked up lazily, so it always saves whichever car is current.
   #brainAutoSave = new BrainAutoSave({
@@ -86,6 +99,8 @@ export class HumanBackpropSimulator extends SimulatorShell {
     onSaveFailed: (error) => this.#onBrainSaveFailed(error),
   });
   #brainSaveFailed = false;
+  /** The driving car got the saved brain, not a new one. */
+  #brainWasLoaded = false;
   /** The status line says that nothing is saved: the next save corrects it. */
   #statusSaysUnsaved = false;
   /** The form as it was when the driving car was built from it. */
@@ -202,6 +217,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
 
   #initWorld(worldInfo: World | null): void {
     this.world = loadWorldOrEmpty(worldInfo);
+    this.#rewind.reset();
     this.openWorldView({
       graph: this.world.graph,
       zoom: this.world.zoom ?? 1,
@@ -242,6 +258,11 @@ export class HumanBackpropSimulator extends SimulatorShell {
           this.#applyConfigAndCreateCar(result.carConfig, null);
         } else {
           this.#applyConfigAndCreateCar(result.carConfig, savedInfo);
+          // A brain that was taught before shows what it can do.
+          if (this.#brainWasLoaded) {
+            this.#askAutopilot(true);
+            this.#warnOfSmallBrain();
+          }
         }
       },
       onCancel: () => {
@@ -256,6 +277,10 @@ export class HumanBackpropSimulator extends SimulatorShell {
     savedInfo: CarInfo | null,
   ): void {
     this.#trainingFrames = 0;
+    this.#brainWasLoaded = false;
+    this.#progress.reset();
+    this.#rewind.reset();
+    this.#showHint('');
     const startInfo = this.getStartInfo();
     const opts = {
       x: startInfo.x,
@@ -281,6 +306,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
     this.#car = new CarClass(opts);
     if (savedInfo) {
       const brainLoaded = this.#tryLoadBrain(savedInfo);
+      this.#brainWasLoaded = brainLoaded;
       this.#setStatus(
         brainLoaded
           ? 'Brain: loaded from save'
@@ -309,6 +335,15 @@ export class HumanBackpropSimulator extends SimulatorShell {
     this.setPaused(false);
   }
 
+  /** Brains saved before the larger default cannot hold a long lesson. */
+  #warnOfSmallBrain(): void {
+    const neurons = this.#car?.brain?.levels[0].outputs.length ?? 0;
+    if (neurons >= HUMAN_TRAINING_HIDDEN_LAYERS[0]) return;
+    this.#showHint(
+      `This saved brain is small (${neurons} neurons). “New brain” makes one that learns better.`,
+    );
+  }
+
   #onConfigCancel(context: 'entry' | 'new-brain'): void {
     if (context === 'entry' && !this.#car) {
       this.#applyConfigAndCreateCar(this.#defaultCarInfo(), null);
@@ -326,7 +361,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
     if (!car || !savedBrain || !brainsCompatible(savedBrain, car.brain)) {
       return false;
     }
-    car.brain = savedBrain;
+    car.adoptBrain(savedBrain);
     return true;
   }
 
@@ -338,7 +373,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
       friction: isSimpleMode ? 0.05 : DEFAULT_CAR_CONFIG.friction,
       width: isSimpleMode ? 30 : DEFAULT_CAR_CONFIG.width,
       height: isSimpleMode ? 50 : DEFAULT_CAR_CONFIG.height,
-      hiddenLayers: DEFAULT_HIDDEN_LAYERS,
+      hiddenLayers: [...HUMAN_TRAINING_HIDDEN_LAYERS],
       physicsModel: isSimpleMode ? 'arcade' : 'realistic',
       sensor: {
         rayCount: DEFAULT_CAR_CONFIG.sensor.rayCount,
@@ -416,6 +451,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
     }
 
     this.#updateAccuracy();
+    this.#updateTeaching(this.#car);
 
     // Count only frames where the brain actually trained (a novel/decision
     // frame that changed weights, including DAgger corrections in autopilot) —
@@ -446,6 +482,45 @@ export class HumanBackpropSimulator extends SimulatorShell {
   #setLearning(enabled: boolean): void {
     this.#car?.setLearningFromHuman(enabled);
     this.#panel.setLearningState(enabled);
+  }
+
+  /** The keyboard manager owns the state, because P changes it too. */
+  #askAutopilot(enabled: boolean): void {
+    if (this.#keyboardManager) {
+      this.#keyboardManager.setToggleActive('keyAutopilot', enabled);
+    } else {
+      this.#setAutopilot(enabled);
+    }
+  }
+
+  #updateTeaching(car: CarClass): void {
+    const human = (car.controls as Controls).humanControls;
+    const isReady = this.#progress.update({
+      autopilot: car.autopilot,
+      correcting: car.correcting,
+      learning: car.learningFromHuman,
+      driving: human.forward || human.left || human.right || human.reverse,
+      moving: Math.abs(car.speed) > 0.1,
+    });
+    // A crash in this frame has already moved the car back.
+    this.#rewind.record(car);
+    if (isReady) {
+      this.#askAutopilot(true);
+      this.#showHint('Good. Let go of the keys and watch it drive.');
+    }
+    if (this.#hintFrames > 0 && --this.#hintFrames === 0) this.#hint = '';
+    this.#panel.setTeaching({
+      step: this.#progress.step,
+      shown: this.#progress.shown,
+      soloSeconds: this.#progress.soloSeconds,
+      bestSoloSeconds: this.#progress.bestSoloSeconds,
+      hint: this.#hint,
+    });
+  }
+
+  #showHint(text: string): void {
+    this.#hint = text;
+    this.#hintFrames = text ? HINT_FRAMES : 0;
   }
 
   #setAutopilot(enabled: boolean): void {
@@ -579,15 +654,38 @@ export class HumanBackpropSimulator extends SimulatorShell {
       SIMPLE_MODE_CONFIG.initialTrafficY;
   }
 
+  /**
+   * After a crash the car goes on from a few seconds earlier, where the person
+   * can show it the way. On the simple road it starts over: the traffic has
+   * moved on since.
+   */
   #onCrash(): void {
+    const car = this.#car;
+    if (!car) return;
     this.#brainAutoSave.saveNow();
-    this.#car?.respawn(this.getStartInfo());
-    if (this.#car && this.viewport) {
-      this.viewport.offset.x = -this.#car.x;
-      this.viewport.offset.y = -this.#car.y;
+    car.forgetCrash();
+    this.#progress.endSolo();
+    const pose = this.#mode === 'world' ? this.#rewind.afterCrash() : null;
+    if (pose) {
+      car.respawn(pose);
+      this.#showHint(
+        car.autopilot
+          ? 'It crashed here. Now steer it past this spot with the arrow keys.'
+          : 'Crash. You are back a few seconds; the crash is not learned.',
+      );
+    } else {
+      car.respawn(this.getStartInfo());
+      this.#showHint('Crash. The car is back at the start.');
     }
+    this.#centerOnCar();
     this.#regenTraffic();
     this.#accuracyTracker.resetWindow();
+  }
+
+  #centerOnCar(): void {
+    if (!this.#car || !this.viewport) return;
+    this.viewport.offset.x = -this.#car.x;
+    this.viewport.offset.y = -this.#car.y;
   }
 
   /** Storage refused the brain write: show it, and log once per failure run. */
@@ -603,10 +701,9 @@ export class HumanBackpropSimulator extends SimulatorShell {
   /** Back to the start with the same brain. */
   #restartDrive(): void {
     this.#car?.respawn(this.getStartInfo());
-    if (this.#car && this.viewport) {
-      this.viewport.offset.x = -this.#car.x;
-      this.viewport.offset.y = -this.#car.y;
-    }
+    this.#rewind.reset();
+    this.#progress.endSolo();
+    this.#centerOnCar();
     this.#snapCameraToStart();
     this.#regenTraffic();
     this.#accuracyTracker.resetWindow();
@@ -630,9 +727,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
     panel.setLearningListener((on) =>
       this.#keyboardManager?.setToggleActive('keyLearn', on),
     );
-    panel.setAutopilotListener((on) =>
-      this.#keyboardManager?.setToggleActive('keyAutopilot', on),
-    );
+    panel.setAutopilotListener((on) => this.#askAutopilot(on));
     panel.setSaveListener(() => {
       if (this.#brainAutoSave.saveNow()) this.#setStatus('Brain: saved');
     });
@@ -709,7 +804,7 @@ export class HumanBackpropSimulator extends SimulatorShell {
         key: 'p',
         label: 'P',
         title:
-          'P \u2014 Toggle autopilot (brain drives). Press a drive key to correct it \u2014 the correction also trains the brain.',
+          'P \u2014 The car drives itself, or you show it how. While it drives, a drive key corrects it.',
         group: 'Training',
         kind: 'toggle',
         latchOnly: true,

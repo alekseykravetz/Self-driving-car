@@ -82,7 +82,7 @@ class Car {
   draw(ctx, drawSensor?, drawMask?): void; // Render car
   load(info: CarInfo): void; // Apply config to this car
   toInfo(): CarInfo; // Serialize to CarInfo
-  respawn(startInfo: { x: number; y: number; angle: number }): void; // Reset position keeping brain (human backprop)
+  respawn(pose: { x; y; angle; speed? }): void; // Move the car, keeping its brain (human backprop)
 }
 ```
 
@@ -93,28 +93,20 @@ mode (`html/human-training.html`):
 
 | Field                    | Type                                | Purpose                                                                                                               |
 | ------------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `#learningFromHuman`     | `boolean`                           | When true, train the brain each frame to imitate human keypresses via `CarBrainAdapter.trainStep`                     |
+| `#learningFromHuman`     | `boolean`                           | When true, the brain learns from the person's keys (`CarLearningManager`)                                             |
 | `#autopilot`             | `boolean`                           | When true, the brain drives the car; a live human keypress overrides it as a DAgger correction (and trains the brain) |
-| `#learningRate`          | `number`                            | Per-frame STE update rate (default 0.1, adjustable from the panel)                                                    |
+| `#learningRate`          | `number`                            | Learning rate (default 0.1, adjustable from the panel)                                                                |
 | `#lastBrainOutput`       | `{ forward, left, right, reverse }` | The brain's most recent prediction, exposed for accuracy display                                                      |
-| `#brainChangedThisFrame` | `boolean`                           | True when `trainStep` updated at least one weight/bias this frame; exposed for the panel's brain-activity dot         |
+| `#brainChangedThisFrame` | `boolean`                           | True when learning changed at least one weight/bias this frame; exposed for the panel's brain-activity dot            |
 
 The forward pass in `#processBrain()` **always** runs (so `#lastBrainOutput` is
 fresh for the visualizer/accuracy even in human mode). Brain output is applied
-to controls when `useBrain` (AI) or `#autopilot` (KEYS car), except that in
-autopilot a live human keypress overrides the brain for that frame (a DAgger
-correction). `trainStep` (via `CarLearningManager.learn`) is called only when
-not damaged, learning is not paused (L-key toggle), and the frame is **novel**
-(a new sensor state or a control change) — steady cruising/idle frames are
-skipped so a held input never retrains the same pattern every frame. In
-autopilot, learning happens only while the human is actively correcting (never
-from the brain's own output). When autopilot is engaged, `Car.setAutopilot(true)`
-sets `controls.frozen = true` so the keyboard no longer writes the _effective_
-controls (the brain does), while `Controls` still tracks the raw human key holds
-via its `humanControls` getter so DAgger can read corrections. When autopilot is
-**disengaged**, `Car.setAutopilot(false)` resets all four controls to `false`
-so the car stops immediately (the brain's last output doesn't linger as
-phantom forward movement). See [NeuralNetwork.md § Online Imitation Learning](NeuralNetwork.md#online-imitation-learning-networktrainstep).
+to controls when `useBrain` (AI) or `#autopilot` (KEYS car). In autopilot a held
+key overrides the brain: steering keys alone leave the pedals to it, and the
+person keeps the wheel for `CORRECTION_HOLD_FRAMES` after the last key
+(`car.correcting`). The brain learns from the person's keys and corrections, never
+from being wrong on its own. See
+[NeuralNetwork.md § Imitation Learning](NeuralNetwork.md#imitation-learning-imitationtrainer).
 
 ### Learning toggle (L key)
 
@@ -129,13 +121,10 @@ the state. The toggle is wired via `KeyboardManager` as a `toggle` binding with
 no-op — the state persists after releasing L); `KeyboardManager.setToggleActive('keyLearn', true)` initialises the indicator
 to active after the car is created.
 
-### `trainStep` return value
+### `brainChangedThisFrame`
 
-`CarBrainAdapter.trainStep` returns `boolean` — `true` if any weight or bias was
-updated this step (at least one output neuron had a non-zero error), `false`
-otherwise. `Car.#processBrain` captures this into `#brainChangedThisFrame`,
-which the panel reads to pulse a brain-activity dot: the dot lights green only
-on frames where the brain actually learned something.
+True on frames where learning from the person changed a weight or bias; the panel's
+brain-activity dot follows it. Rehearsing in autopilot does not set it.
 
 ### Rolling-window accuracy
 

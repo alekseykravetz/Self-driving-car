@@ -1381,6 +1381,7 @@ test.describe('Human training', () => {
     const learn = page.locator('#htLearnSwitch');
     const autopilot = page.locator('#htAutopilotSwitch');
     const banner = page.locator('#htAutopilotBanner');
+    await page.locator('.ht-more summary').click();
     await learn.click();
     await expect(page.locator('#htLearningState')).toHaveText('PAUSED');
     // The keys work right after a click on a switch.
@@ -1434,13 +1435,17 @@ test.describe('Human training', () => {
     await press(page, 'htSave');
     const car = JSON.parse((await savedCar(page))!) as {
       hiddenLayers: number[];
-      brain: { levels: { inputs: number[]; outputs: number[] }[] };
+      brain: {
+        levels: { outputs: number[]; biases: number[]; weights: number[][] }[];
+      };
     };
     const { levels } = car.brain;
     return {
       layers: levels.map((level) => level.outputs.length),
       hiddenLayers: car.hiddenLayers,
-      levels: JSON.stringify(levels),
+      // Not `inputs` / `outputs`: they are this moment's sensor readings, and
+      // a car with a saved brain drives.
+      levels: JSON.stringify(levels.map((l) => [l.biases, l.weights])),
     };
   };
 
@@ -1448,7 +1453,7 @@ test.describe('Human training', () => {
     page,
   }) => {
     const before = await savedBrain(page);
-    expect(before.layers).toEqual([6, 4]);
+    expect(before.layers).toEqual([16, 4]);
 
     await setNumber(page, 'carWidth', 30);
     await press(page, 'applyCarConfigBtn');
