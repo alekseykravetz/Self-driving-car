@@ -1,7 +1,7 @@
 import type { XY } from '../../math/serialization.js';
 import { LANE_WIDTH_PX, worldPixelsToMeters } from '../../math/worldUnits.js';
 import type { RoadLink, RoadNetwork, RoadNode } from './roadNetwork.js';
-import { rightOf } from './roadNetwork.js';
+import { directionAt, rightOf, turnAngle } from './roadNetwork.js';
 
 /** One way through a junction: from the end of a link into the next one. */
 export interface Movement {
@@ -22,6 +22,12 @@ export interface Movement {
    * has to give way decides late, when the others can be seen.
    */
   lookAhead: number;
+  /**
+   * Where the car comes from, seen along the road it drives into: 0 = from
+   * behind, positive = from the right, negative = from the left (rad). Cars
+   * from the right that enter the right lane do not meet those on its left.
+   */
+  side: number;
   /** Along a ring, which has to empty first, also in a jam. */
   onRing: boolean;
   /** Never stop on this junction: it would lock the others in. */
@@ -92,7 +98,10 @@ export function compileJunctions(
     link.nextLinks.map(() => null),
   );
   for (const node of nodes) {
-    if (node.incoming.length < 2) continue;
+    const isFork = node.incoming.some((from) =>
+      canCutAcross(links[from], links),
+    );
+    if (node.incoming.length < 2 && !isFork) continue;
     for (const movement of meetingMovements(node, network, signs)) {
       movement.id += movements.length;
       movementsFrom[movement.from][
@@ -132,8 +141,10 @@ function meetingMovements(
   );
   const meets = (a: Path, b: Path): boolean =>
     a.from !== b.from && (a.to === b.to || areCrossing(a, b));
-  const meeting = paths.filter((path) =>
-    paths.some((other) => meets(path, other)),
+  const meeting = paths.filter(
+    (path) =>
+      canCutAcross(path.from, links) ||
+      paths.some((other) => meets(path, other)),
   );
   const isLit = node.incoming.some((from) => signs.lit.has(from));
   const precedenceOf = ({ from, isLeft }: Path): number => {
@@ -192,10 +203,25 @@ function meetingMovements(
               ? LOOK_WHEN_EQUAL
               : Infinity
             : LOOK_WHEN_GIVING_WAY,
+      // Whoever turns right comes from the right.
+      side: turnAngle(from, to),
       onRing: from.roundabout,
       keepsClear: hasCrossing || (to.roundabout && !from.roundabout),
     };
   });
+}
+
+/**
+ * Where the lanes of one road can meet each other: a car may leave a ring, or
+ * turn after it missed its lane, from another lane than the usual one.
+ */
+function canCutAcross(link: RoadLink, links: readonly RoadLink[]): boolean {
+  const { lanes, nextLinks } = link;
+  return (
+    lanes > 1 &&
+    (nextLinks.length > 1 ||
+      nextLinks.some((next) => links[next].lanes < lanes))
+  );
 }
 
 /** A short road that starts at the lights this junction belongs to. */
@@ -218,15 +244,6 @@ function rankOf({ roadType }: RoadLink): number {
 
 function isSlip({ roadType }: RoadLink): boolean {
   return roadType?.endsWith('_link') === true;
-}
-
-/** Unit vector of the last piece of a link, or of the first one. */
-function directionAt({ points }: RoadLink, end: 'start' | 'end'): XY {
-  const i = end === 'start' ? 1 : points.length - 1;
-  const dx = points[i].x - points[i - 1].x;
-  const dy = points[i].y - points[i - 1].y;
-  const length = Math.hypot(dx, dy) || 1;
-  return { x: dx / length, y: dy / length };
 }
 
 function pathOf(from: RoadLink, to: RoadLink): Path {

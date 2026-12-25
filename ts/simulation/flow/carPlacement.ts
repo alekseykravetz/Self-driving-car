@@ -2,7 +2,7 @@ import { carAngleFromDirection } from '../../math/direction.js';
 import { Point } from '../../math/primitives/point.js';
 import type { VisibleWorldRect } from '../../math/primitives/rect.js';
 import type { XY } from '../../math/serialization.js';
-import { metersToWorldPixels } from '../../math/worldUnits.js';
+import { LANE_WIDTH_PX, metersToWorldPixels } from '../../math/worldUnits.js';
 import { CAR_LENGTH, CarState, NONE } from './flowEngine.js';
 import type { FlowEngine } from './flowEngine.js';
 import { laneOffset, rightOf } from './roadNetwork.js';
@@ -23,11 +23,12 @@ export interface PlacedCar {
 /** A car starts and ends its turn at most this far (px) from the junction. */
 const TURN_LENGTH = metersToWorldPixels(8);
 /** A car can stick out of the box of its link by a turn and its own length. */
-const LINK_MARGIN = TURN_LENGTH + metersToWorldPixels(CAR_LENGTH);
+const LINK_MARGIN =
+  TURN_LENGTH + metersToWorldPixels(CAR_LENGTH) + LANE_WIDTH_PX;
 /** A corner this sharp is not cut to a point far outside the road. */
 const MIN_MITER = 0.3;
 
-/** The middle of the lane the cars of a link drive in. */
+/** The middle of one lane of a link. */
 interface Lane {
   /** One more than there are pieces of road. */
   points: XY[];
@@ -46,14 +47,17 @@ interface Lane {
 
 /**
  * Turns the positions of a `FlowEngine` (metres along a link) into places on
- * the map. Cars drive in the rightmost lane, and go round junctions in a curve
- * although the engine moves them from one link straight to the next.
+ * the map. Cars go round junctions in a curve and drive over slowly into
+ * another lane, although the engine moves them from one to the next at once.
  */
 export class CarPlacement {
+  /** Indexed by lane id: all lanes of the first link, from the left, etc. */
   #lanes: Lane[];
 
   constructor(network: RoadNetwork) {
-    this.#lanes = network.links.map(laneOf);
+    this.#lanes = network.links.flatMap((link) =>
+      Array.from({ length: link.lanes }, (_, lane) => laneOf(link, lane)),
+    );
   }
 
   /** The cars on the road that can be seen in `visible`. */
@@ -62,7 +66,7 @@ export class CarPlacement {
     const back = 1 - engine.stepProgress;
     for (let car = 0; car < engine.state.length; car++) {
       if (engine.state[car] !== CarState.Driving) continue;
-      const lane = this.#lanes[engine.link[car]];
+      const lane = this.#lanes[engine.lane[car]];
       if (
         lane.maxX < visible.minX ||
         lane.minX > visible.maxX ||
@@ -84,8 +88,8 @@ export class CarPlacement {
     front: number,
     lane: Lane,
   ): PlacedCar {
-    const head = this.#pointOnPath(engine, car, front);
-    const tail = this.#pointOnPath(engine, car, front - CAR_LENGTH);
+    const head = this.#pointBesideLane(engine, car, front);
+    const tail = this.#pointBesideLane(engine, car, front - CAR_LENGTH);
     const length = Math.hypot(head.x - tail.x, head.y - tail.y);
     const direction =
       length > 0
@@ -99,57 +103,68 @@ export class CarPlacement {
     };
   }
 
+  /** Like `#pointOnPath`, for a car that may be between two lanes. */
+  #pointBesideLane(engine: FlowEngine, car: number, position: number): XY {
+    const { point, direction } = this.#pointOnPath(engine, car, position);
+    const shift = engine.laneShift(car, engine.position[car] - position);
+    if (shift === 0) return point;
+    const right = rightOf(direction);
+    return {
+      x: point.x + right.x * shift * LANE_WIDTH_PX,
+      y: point.y + right.y * shift * LANE_WIDTH_PX,
+    };
+  }
+
   /**
    * The place `position` metres along the car's link; a negative one is on the
    * link it came from.
    */
-  #pointOnPath(engine: FlowEngine, car: number, position: number): XY {
-    let link = engine.link[car];
-    let next = engine.nextLinkOf(car);
-    let previous = engine.previousLink[car];
+  #pointOnPath(engine: FlowEngine, car: number, position: number): Heading {
+    let current = engine.lane[car];
+    let next = engine.nextLaneOf(car);
+    let previous = engine.previousLane[car];
     let distance = metersToWorldPixels(position);
     if (distance < 0 && previous !== NONE) {
-      next = link;
-      link = previous;
+      next = current;
+      current = previous;
       previous = NONE;
-      distance = Math.max(0, distance + lengthOf(this.#lanes[link]));
+      distance = Math.max(0, distance + lengthOf(this.#lanes[current]));
     }
-    const lane = this.#lanes[link];
+    const lane = this.#lanes[current];
     const toEnd = lengthOf(lane) - distance;
     if (next !== NONE && toEnd < lane.turn) {
-      return this.#pointInTurn(lane, this.#lanes[next], 1 - toEnd / lane.turn);
+      return pointInTurn(lane, this.#lanes[next], 1 - toEnd / lane.turn);
     }
     if (previous !== NONE && distance < lane.turn) {
-      return this.#pointInTurn(
-        this.#lanes[previous],
-        lane,
-        1 + distance / lane.turn,
-      );
+      return pointInTurn(this.#lanes[previous], lane, 1 + distance / lane.turn);
     }
-    return pointOnLane(lane, distance).point;
+    return pointOnLane(lane, distance);
   }
+}
 
-  /** @param progress - 0 where the turn starts, 1 at the node, 2 at its end. */
-  #pointInTurn(from: Lane, to: Lane, progress: number): XY {
-    const start = pointOnLane(from, lengthOf(from) - from.turn);
-    const end = pointOnLane(to, to.turn);
-    const corner = cornerBetween(start, end);
-    const t = progress / 2;
-    const a = (1 - t) * (1 - t);
-    const b = 2 * t * (1 - t);
-    const c = t * t;
-    return {
+/** @param progress - 0 where the turn starts, 1 at the node, 2 at its end. */
+function pointInTurn(from: Lane, to: Lane, progress: number): Heading {
+  const start = pointOnLane(from, lengthOf(from) - from.turn);
+  const end = pointOnLane(to, to.turn);
+  const corner = cornerBetween(start, end);
+  const t = progress / 2;
+  const a = (1 - t) * (1 - t);
+  const b = 2 * t * (1 - t);
+  const c = t * t;
+  return {
+    point: {
       x: a * start.point.x + b * corner.x + c * end.point.x,
       y: a * start.point.y + b * corner.y + c * end.point.y,
-    };
-  }
+    },
+    direction: progress < 1 ? start.direction : end.direction,
+  };
 }
 
 const lengthOf = (lane: Lane): number =>
   lane.distances[lane.distances.length - 1];
 
-function laneOf(link: RoadLink): Lane {
-  const offset = laneOffset(link, link.lanes - 1);
+function laneOf(link: RoadLink, lane: number): Lane {
+  const offset = laneOffset(link, lane);
   const { points: centre } = link;
   const directions: XY[] = [];
   const distances = [0];

@@ -51,8 +51,9 @@ ${SHEET_CLOSE_HTML}
     30 in a 30 street is driving freely.
   </p>
   <p class="panel-hint">
-    Cars obey traffic lights and give way at junctions, but use only one lane in
-    each direction. On wide roads the jams are longer than in real life.
+    Cars obey traffic lights, give way at junctions, overtake, and get into the
+    lane they need. The map has no turn lanes, so the left lane turns left, the
+    right one right, and all that go on go straight.
   </p>
 </section>
 

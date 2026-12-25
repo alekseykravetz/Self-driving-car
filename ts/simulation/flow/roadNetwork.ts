@@ -202,6 +202,22 @@ export function rightOf(direction: XY): XY {
   return { x: -direction.y, y: direction.x };
 }
 
+/** Unit vector of the last piece of a link, or of the first one. */
+export function directionAt({ points }: RoadLink, end: 'start' | 'end'): XY {
+  const i = end === 'start' ? 1 : points.length - 1;
+  const dx = points[i].x - points[i - 1].x;
+  const dy = points[i].y - points[i - 1].y;
+  const length = Math.hypot(dx, dy) || 1;
+  return { x: dx / length, y: dy / length };
+}
+
+/** How far a car turns between two links (rad), positive = to the right. */
+export function turnAngle(from: RoadLink, to: RoadLink): number {
+  const a = directionAt(from, 'end');
+  const b = directionAt(to, 'start');
+  return Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
+}
+
 /** Indexes the drivable segments by the vertices they share. */
 function collectEdges(
   segments: readonly Segment[],

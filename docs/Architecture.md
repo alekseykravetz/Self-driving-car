@@ -304,6 +304,8 @@ DOM-free functions shared by all canvas-based simulators (TrainingSimulator, Tra
 | `flow/demand.ts`                          | `createDemand(...)`: buildings → trips (start, exit, departure time), from a `RandomSource`                           |
 | `flow/carFollowing.ts`                    | The pedals: Intelligent Driver Model as pure functions                                                                |
 | `flow/flowEngine.ts`                      | `FlowEngine`: moves all cars in fixed steps of model time; state in typed arrays                                      |
+| `flow/lanePlan.ts`                        | `compileLanes(network)`: which lane leads where; `planRouteLanes(...)`: the good lanes of one route                   |
+| `flow/laneChange.ts`                      | `LaneChanges`: who changes lanes, for a turn, a lane that ends, or to overtake                                        |
 | `flow/trafficControl.ts`                  | `compileTrafficControl(network, signs)`: lights and signs of a world as the rules the engine obeys                    |
 | `flow/junctions.ts`                       | `compileJunctions(...)`: every way through a junction, whom it crosses and who goes first                             |
 | `flow/signalPlan.ts`                      | `compileSignals(...)`: which light stops which road, in which phase; `Signals`: the running lights                    |
