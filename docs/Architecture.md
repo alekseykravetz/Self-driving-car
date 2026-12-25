@@ -299,6 +299,9 @@ DOM-free functions shared by all canvas-based simulators (TrainingSimulator, Tra
 | `trafficControlUtils.ts`                  | `buildTrafficControls(world)` + `queryTrafficControlsNearCar(grid, car)` for AI traffic-light perception              |
 | `flow/roadNetwork.ts`                     | `compileRoadNetwork(graph)`: the drawn graph as directed links between junctions, with lanes, speed and allowed turns |
 | `flow/routing.ts`                         | `findCityExits(network)` and one reverse Dijkstra tree per exit (`buildRouteTrees`)                                   |
+| `flow/demand.ts`                          | `createDemand(...)`: buildings → trips (start, exit, departure time), from a `RandomSource`                           |
+| `flow/carFollowing.ts`                    | The pedals: Intelligent Driver Model as pure functions                                                                |
+| `flow/flowEngine.ts`                      | `FlowEngine`: moves all cars in fixed steps of model time; state in typed arrays                                      |
 | `ts/simulator/rendering/layoutManager.ts` | Where the canvases go: `computeSimulatorLayout` (pure) and the function that applies it (page code)                   |
 
 ### 5d. Reusable Simulator Core (`ts/simulator/core/`, `ts/simulator/traffic/`, `ts/simulator/racing/`)

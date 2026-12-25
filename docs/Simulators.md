@@ -1867,6 +1867,15 @@ The base of a mode that drives thousands of simple cars from the houses to the c
 
 `ts/simulation/flow/routing.ts` finds the exits (dead ends of `secondary` and larger roads that can be driven out of) and builds one `RouteTree` per exit by free-flow time. A car only looks up `nextLink[link]`; nothing searches for a path per car.
 
+`createDemand(...)` (`ts/simulation/flow/demand.ts`) turns buildings into `Trip`s. A building sends one car per `areaPerCar` m² of ground, at most `maxCarsPerBuilding`; the fraction of a car is drawn by lot, so small houses send their share. It opens onto the nearest road within 150 m that is not a motorway, a trunk road, a link road or a roundabout, and leaves in the direction and to the exit that take the least time. Departure times follow a triangle with its top at `windowPeak`. Buildings without a road or without a route are counted, not dropped silently.
+
+`FlowEngine` (`ts/simulation/flow/flowEngine.ts`) moves the cars in fixed steps of `TICK_SECONDS` of model time, so the result does not depend on the playback speed: `advance(seconds)` only decides how many steps run. Distances are in metres, not in world pixels. The pedals follow the Intelligent Driver Model (`ts/simulation/flow/carFollowing.ts`).
+
+- **No overlap.** The formula keeps the distance by itself; `#room` is the guarantee for the cases it cannot foresee (two cars side by side at a merge). Every step first decides for all cars from the same moment, then moves them.
+- **Across links.** The first car of a link looks along its own route for the next car and for slower roads. A car that turned off still blocks its old link until its rear is clear.
+- **Merges.** Cars about to enter a link that several roads lead into line up by distance and take turns. There are no other junction rules yet: crossing streams do not see each other, so jams at junctions are not to be trusted.
+- **Houses.** A car waits at home (`CarState.Waiting`) until the street has a gap that the next car can still brake for.
+
 ### Simulation time is stepped in `update()`, never in `draw()`
 
 `World.update()` advances the world by one simulation step (today: `TrafficManager.step()`, the traffic-light clock; a light phase lasts `STEPS_PER_LIGHT_TICK = SIMULATION_FPS` steps). Every host calls it exactly once per step — training world mode, traffic, human-backprop, race, the landing preview, and the world editor's `animate()` — so the render-interval setting and repaints (resize, `pause()`) cannot change how long a light lasts, and a paused simulator freezes lights together with cars. `IWorld.update()` is part of the shared world interface (`SimpleWorld.update()` is a no-op). `World.draw()` must stay free of simulation state changes; lights are `'off'` until the first step.

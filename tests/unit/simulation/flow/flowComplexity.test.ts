@@ -7,6 +7,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Graph } from '../../../../ts/math/graph/graph.js';
 import { MinHeap } from '../../../../ts/math/minHeap.js';
+import { Point } from '../../../../ts/math/primitives/point.js';
+import { Segment } from '../../../../ts/math/primitives/segment.js';
+import {
+  createDemand,
+  DEFAULT_DEMAND,
+} from '../../../../ts/simulation/flow/demand.js';
 import { compileRoadNetwork } from '../../../../ts/simulation/flow/roadNetwork.js';
 import {
   buildRouteTree,
@@ -92,6 +98,26 @@ describe('complexity: the flow set-up stays near-linear', () => {
       const pushes = push.mock.calls.length;
       push.mockRestore();
       return reads + pushes;
+    };
+    const small = work(SMALL);
+    expect(small).toBeGreaterThan(0);
+    expect(work(LARGE) / small).toBeLessThanOrEqual(sizeRatio * 1.5);
+  });
+
+  it('createDemand', () => {
+    const work = (k: number): number => {
+      const network = compileRoadNetwork(makeCity(k));
+      const trees = [buildRouteTree(network, findCityExits(network)[0])];
+      const corner = new Point(0, 0);
+      const buildings = Array.from({ length: k * k }, (_, i) => ({
+        center: new Point((i % k) * 400 + 100, Math.floor(i / k) * 400 + 60),
+        base: { points: [corner] },
+      }));
+      const measured = vi.spyOn(Segment.prototype, 'distanceToPoint');
+      createDemand(network, trees, buildings, DEFAULT_DEMAND, () => 0.5);
+      const calls = measured.mock.calls.length;
+      measured.mockRestore();
+      return calls;
     };
     const small = work(SMALL);
     expect(small).toBeGreaterThan(0);
