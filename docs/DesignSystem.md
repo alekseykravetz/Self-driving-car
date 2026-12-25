@@ -369,6 +369,7 @@ Compound groups — composed from atoms to form reusable UI patterns.
 | `_tool-menu.css`           | A tool menu and its rows (`.menu-row`)                                                                         |
 | `_phone-nav.css`           | `<phone-nav>` — the buttons at the bottom of a phone                                                           |
 | `_swap-views-btn.css`      | `#swapViewsBtn` — the button on a small view that makes it the large one                                       |
+| `_time-chart.css`          | `<time-chart>` — one line over the hours of a day, with its axes and the point that is read                    |
 | `_generation-progress.css` | `<generation-progress>` — full-screen progress overlay for OSM import / Regenerate items                       |
 
 ### Controls over the map
@@ -406,8 +407,8 @@ at most 72% of the map high. The rail is a grid of tiles there. Its menus have
 
 ### Side panel
 
-`.side-panel` (`_training-panel.css`: `<training-panel>`, `<traffic-panel>` and
-the boxes in `<human-training-panel>` and `<world-editor-panel>`) is `--size-side-panel` (320 px) wide
+`.side-panel` (`_training-panel.css`: `<training-panel>`, `<traffic-panel>`,
+`<rush-hour-panel>` and the boxes in `<human-training-panel>` and `<world-editor-panel>`) is `--size-side-panel` (320 px) wide
 and as high as the window. Only the open tab scrolls; the statistics
 (`.stat-grid` > `.stat-cell`), the tabs (`.panel-tabs` > `.panel-tab`, behaviour
 in `ts/ui/molecules/panelTabs.ts`) and the actions (`.panel-actions`) stay in
@@ -438,17 +439,18 @@ best car, `shield` borders, `map` layers and the map view, `video` the 3D view,
 
 Full feature panel styles — complex compositions with their own layout and state.
 
-| File                      | Tag / Component                                                                     |
-| ------------------------- | ----------------------------------------------------------------------------------- |
-| `_toolbar-panel.css`      | `<world-setup>` — the frame of the controls over the map: top row, rail, menus, bar |
-| `_modals.css`             | `<training-init-modal>`, `<human-training-config-modal>`                            |
-| `_training-panel.css`     | `.side-panel`, the frame of the side panels, and `<training-panel>`                 |
-| `_traffic-panel.css`      | `<traffic-panel>` — the Spawn and Cars tabs of the traffic panel                    |
-| `_store-panel.css`        | `<store-panel>` — landing page asset viewer                                         |
-| `_human-training.css`     | `<human-training-panel>` — the Learn and Brain tabs of the human-training panel     |
-| `_world-layers.css`       | `<world-layers-toolbar>` — layer visibility controls                                |
-| `_world-editor-panel.css` | `<world-editor-panel>` — the Road and Names tabs of the editor's panel              |
-| `_preview-simulator.css`  | (in `molecules/`) `<preview-simulator>` and its splash                              |
+| File                      | Tag / Component                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| `_toolbar-panel.css`      | `<world-setup>` — the frame of the controls over the map: top row, rail, menus, bar               |
+| `_modals.css`             | `<training-init-modal>`, `<human-training-config-modal>`                                          |
+| `_training-panel.css`     | `.side-panel`, the frame of the side panels, and `<training-panel>`                               |
+| `_traffic-panel.css`      | `<traffic-panel>` — the Spawn and Cars tabs of the traffic panel                                  |
+| `_rush-hour-panel.css`    | `<rush-hour-panel>` — the plan, the settings, the worst places, the colours and the speed of time |
+| `_store-panel.css`        | `<store-panel>` — landing page asset viewer                                                       |
+| `_human-training.css`     | `<human-training-panel>` — the Learn and Brain tabs of the human-training panel                   |
+| `_world-layers.css`       | `<world-layers-toolbar>` — layer visibility controls                                              |
+| `_world-editor-panel.css` | `<world-editor-panel>` — the Road and Names tabs of the editor's panel                            |
+| `_preview-simulator.css`  | (in `molecules/`) `<preview-simulator>` and its splash                                            |
 
 ---
 
@@ -459,6 +461,7 @@ Page-level layout shells — define the grid/flex arrangement for each page type
 | File                    | Used by             | Layout                                           |
 | ----------------------- | ------------------- | ------------------------------------------------ |
 | `_simulator-layout.css` | simulator, traffic, | Canvases + toolbar + side panels                 |
+|                         | rush-hour,          |                                                  |
 |                         | human-training      |                                                  |
 | `_landing-page.css`     | index.html          | Centered hero with mode cards and landing layout |
 | `_race-layout.css`      | race.html           | Canvases + toolbar + race HUD                    |
@@ -479,13 +482,13 @@ Page-specific overrides and responsive rules.
 
 ## Page stylesheets
 
-| Page(s)                                           | Template                                 | Mobile overrides |
-| ------------------------------------------------- | ---------------------------------------- | ---------------- |
-| simulator.html, traffic.html, human-training.html | `styles/templates/_simulator-layout.css` | yes              |
-| index.html                                        | `styles/templates/_landing-page.css`     | yes              |
-| race.html                                         | `styles/templates/_race-layout.css`      | yes              |
-| world.html                                        | `styles/templates/_world-editor.css`     | yes              |
-| gallery.html                                      | `styles/templates/_gallery.css`          | no               |
+| Page(s)                                                           | Template                                 | Mobile overrides |
+| ----------------------------------------------------------------- | ---------------------------------------- | ---------------- |
+| simulator.html, traffic.html, rush-hour.html, human-training.html | `styles/templates/_simulator-layout.css` | yes              |
+| index.html                                                        | `styles/templates/_landing-page.css`     | yes              |
+| race.html                                                         | `styles/templates/_race-layout.css`      | yes              |
+| world.html                                                        | `styles/templates/_world-editor.css`     | yes              |
+| gallery.html                                                      | `styles/templates/_gallery.css`          | no               |
 
 Every page links `styles/index.css` first: tokens, then all atoms, molecules
 and organisms. The landing page's scroll-linked preview scene (track, scene,
@@ -574,10 +577,11 @@ styles/
   molecules/              ← compound groups: _num-input-row.css,
   │                          _param-grid.css, _controls-group.css, _asset-picker.css, _collapsible.css,
   │                          _shortcuts-keys.css,
-  │                          _tool-rail.css, _tool-menu.css, _phone-nav.css, _swap-views-btn.css,
+  │                          _tool-rail.css, _tool-menu.css, _phone-nav.css, _swap-views-btn.css, _time-chart.css,
   │                          _generation-progress.css, _preview-simulator.css
   organisms/              ← full feature panels: _toolbar-panel.css, _modals.css, _training-panel.css,
-  │                          _traffic-panel.css, _store-panel.css, _human-training.css, _world-layers.css,
+  │                          _traffic-panel.css, _rush-hour-panel.css, _store-panel.css, _human-training.css,
+  │                          _world-layers.css,
   │                          _world-editor-panel.css
   templates/              ← page layouts, linked by the page: _simulator-layout.css, _landing-page.css,
   │                          _race-layout.css, _world-editor.css, _gallery.css

@@ -4,6 +4,18 @@ import type { VisibleWorldRect } from '../math/primitives/rect.js';
 export type { VisibleWorldRect } from '../math/primitives/rect.js';
 
 /**
+ * What the colour of a cell says: how often a car was there, or how much time
+ * the cars lost there. A busy road where everybody drives freely is red in the
+ * first and empty in the second.
+ */
+export type HeatmapMeasure = 'occupancy' | 'lostTime';
+
+/** One colour, the stronger the more time was lost. */
+const LOST_COLOR = '#ff2d2d';
+/** Cells below this (cars standing there, on average) stay empty. */
+const LEAST_LOST = 0.01;
+
+/**
  * Renders a {@link HeatmapGrid} as a translucent colour overlay on the game
  * canvas.
  *
@@ -13,16 +25,18 @@ export type { VisibleWorldRect } from '../math/primitives/rect.js';
  * 2000×2000px viewport at 150px cells that is ~196 cells per frame, cheap
  * enough to run every render pass without an offscreen cache.
  *
- * Occupancy ratio (`occupancyFrames / totalFrames`) is mapped through a
- * four-stop gradient: blue → cyan → yellow → red.
+ * By default the occupancy ratio (`occupancyFrames / totalFrames`) is mapped
+ * through a four-stop gradient: blue → cyan → yellow → red.
  */
 export class HeatmapRenderer {
+  #measure: HeatmapMeasure;
   #grid: HeatmapGrid;
   /** Translucency of the overlay (kept low so cars stay visible). */
   #alpha: number = 0.35;
 
-  constructor(grid: HeatmapGrid) {
+  constructor(grid: HeatmapGrid, measure: HeatmapMeasure = 'occupancy') {
     this.#grid = grid;
+    this.#measure = measure;
   }
 
   /** Override the overlay alpha (0–1). */
@@ -58,8 +72,14 @@ export class HeatmapRenderer {
       ) {
         continue;
       }
-      const ratio = cell.occupancyFrames / total;
-      ctx.fillStyle = occupancyColor(ratio);
+      if (this.#measure === 'lostTime') {
+        const lost = Math.min(1, cell.lostFrames / total);
+        if (lost < LEAST_LOST) continue;
+        ctx.globalAlpha = 0.15 + 0.7 * Math.sqrt(lost);
+        ctx.fillStyle = LOST_COLOR;
+      } else {
+        ctx.fillStyle = occupancyColor(cell.occupancyFrames / total);
+      }
       ctx.fillRect(
         cell.col * cellSize,
         cell.row * cellSize,

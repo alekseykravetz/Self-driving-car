@@ -15,6 +15,7 @@ const PAGES = [
   '/',
   '/html/simulator.html',
   '/html/traffic.html',
+  '/html/rush-hour.html',
   '/html/race.html',
   '/html/world.html',
   '/html/human-training.html',

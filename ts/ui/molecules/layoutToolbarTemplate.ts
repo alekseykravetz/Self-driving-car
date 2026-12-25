@@ -1,7 +1,7 @@
 import { menuRowContent } from './menuRow.js';
 
 export const LAYOUT_TOOLBAR_TEMPLATE = `
-    <div class="controls-group">
+    <div class="controls-group" data-large-view>
       <span class="controls-group-label">Large view</span>
       <button type="button" id="layoutTopBig" class="menu-row active" data-mark="radio">
         ${menuRowContent('map', 'Map large', '3D view small')}
@@ -11,7 +11,7 @@ export const LAYOUT_TOOLBAR_TEMPLATE = `
       </button>
     </div>
 
-    <div class="controls-separator"></div>
+    <div class="controls-separator" data-large-view></div>
 
     <div class="controls-group">
       <span class="controls-group-label">Show</span>

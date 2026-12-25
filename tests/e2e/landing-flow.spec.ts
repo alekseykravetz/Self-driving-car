@@ -31,6 +31,11 @@ const DESTINATIONS: Destination[] = [
   },
   { label: 'Live Traffic', href: 'html/traffic.html', urlPart: 'traffic.html' },
   {
+    label: 'Rush Hour',
+    href: 'html/rush-hour.html',
+    urlPart: 'rush-hour.html',
+  },
+  {
     label: 'Race (camera)',
     href: 'html/race.html?mode=camera',
     urlPart: 'race.html',

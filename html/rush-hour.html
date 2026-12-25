@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Self-driving car - Rush Hour</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta
+      name="description"
+      content="Eight in the morning: thousands of cars leave the houses of a real city at once. Watch how they drive out, and where they get stuck."
+    />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+
+    <!-- Open Graph (LinkedIn, Facebook, Slack, WhatsApp, etc.) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Self‑Driving Car Simulator" />
+    <meta
+      property="og:title"
+      content="Rush Hour — Self‑Driving Car Simulator"
+    />
+    <meta
+      property="og:description"
+      content="Thousands of cars leave the houses of a real city at once. Watch how they drive out, and where they get stuck."
+    />
+    <meta
+      property="og:url"
+      content="https://celest-unity-3p3p.here.now/html/rush-hour.html"
+    />
+    <meta
+      property="og:image"
+      content="https://celest-unity-3p3p.here.now/assets/og-image.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Self‑Driving Car Simulator — neuroevolution driving simulator"
+    />
+
+    <!-- Twitter / X card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Rush Hour — Self‑Driving Car Simulator"
+    />
+    <meta
+      name="twitter:description"
+      content="Thousands of cars leave the houses of a real city at once. Watch how they drive out, and where they get stuck."
+    />
+    <meta
+      name="twitter:image"
+      content="https://celest-unity-3p3p.here.now/assets/og-image.png"
+    />
+
+    <!-- The UI font is self-hosted; fetch it alongside the stylesheets. -->
+    <link
+      rel="preload"
+      href="/assets/fonts/space-grotesk-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/styles/index.css" />
+    <link rel="stylesheet" href="/styles/templates/_simulator-layout.css" />
+    <link rel="stylesheet" href="/styles/pages/_mobile.css" />
+  </head>
+  <body>
+    <div id="simulatorLayout" class="docked">
+      <canvas id="gameCanvas"></canvas>
+      <canvas id="cameraCanvas" style="display: none"></canvas>
+      <canvas id="miniMapCanvas"></canvas>
+      <rush-hour-panel></rush-hour-panel>
+      <!-- The shell draws a brain and a 3D view; this page has neither. -->
+      <canvas id="networkCanvas" style="display: none"></canvas>
+    </div>
+
+    <div id="simulatorToolbar">
+      <world-setup>
+        <world-layers-toolbar data-slot="layers"></world-layers-toolbar>
+        <layout-toolbar data-slot="view"></layout-toolbar>
+        <shortcuts-toolbar data-slot="keys"></shortcuts-toolbar>
+        <animation-loop-toolbar data-slot="playback"></animation-loop-toolbar>
+      </world-setup>
+    </div>
+
+    <!-- Phones: the bottom navigation. -->
+    <phone-nav></phone-nav>
+
+    <!-- Shown while a large world is built at start-up or on a world switch. -->
+
+    <generation-progress></generation-progress>
+
+    <script type="module" src="/js/rush-hour/entry.js"></script>
+  </body>
+</html>

@@ -270,6 +270,7 @@ page.
 | `ts/world/editors/corridorEditor.ts`                   | Defines shortcut bindings for T key, calls `pushBindings`/`popBindings`                                                                  |
 | `ts/simulator/training/trainingSimulator.ts`           | Creates `KeyboardManager` with training simulator bindings (arrows, G, Ctrl/Shift)                                                       |
 | `ts/simulator/traffic/trafficSimulator.ts`             | Creates `KeyboardManager` with traffic simulator bindings (R, G, Ctrl/Shift)                                                             |
+| `ts/simulator/rushHour/rushHourSimulator.ts`           | Creates `KeyboardManager` with the zoom bindings (Ctrl/Shift)                                                                            |
 | `ts/simulator/humanTraining/humanBackpropSimulator.ts` | Creates `KeyboardManager` with Human Backpropagation bindings (L, P, arrows, Ctrl/Shift)                                                 |
 
 ---

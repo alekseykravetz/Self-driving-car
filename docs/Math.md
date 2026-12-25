@@ -577,6 +577,7 @@ class HeatmapCell {
   row: number;
   occupancyFrames: number; // frames where >=1 car was in this cell
   idleFrames: number; // frames where a car in the cell was near-stationary
+  lostFrames: number; // speed lost there, for cars that report `lost` (Rush Hour)
 }
 
 class HeatmapGrid {

@@ -3,6 +3,8 @@ export interface VehiclePosition {
   y: number;
   speed: number;
   damaged: boolean;
+  /** The share (0–1) of its speed that the traffic takes from it. */
+  lost?: number;
 }
 
 /**
@@ -10,13 +12,15 @@ export interface VehiclePosition {
  *
  * `occupancyFrames` counts every frame in which at least one car was inside
  * the cell; `idleFrames` counts frames where a car in the cell was moving
- * slower than the idle threshold. Both are reset by `HeatmapGrid.reset()`.
+ * slower than the idle threshold; `lostFrames` sums up the speed that the cars
+ * lost there (`VehiclePosition.lost`). All are reset by `HeatmapGrid.reset()`.
  */
 export class HeatmapCell {
   col: number;
   row: number;
   occupancyFrames: number = 0;
   idleFrames: number = 0;
+  lostFrames: number = 0;
 
   constructor(col: number, row: number) {
     this.col = col;
@@ -88,6 +92,7 @@ export class HeatmapGrid {
       if (Math.abs(v.speed) < threshold) {
         cell.idleFrames++;
       }
+      cell.lostFrames += v.lost ?? 0;
     }
   }
 

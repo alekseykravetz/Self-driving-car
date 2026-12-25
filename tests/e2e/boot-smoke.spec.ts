@@ -44,6 +44,7 @@ const PAGES: PageCase[] = [
     start: click('#tiStartBtn'),
   },
   { name: 'traffic', url: '/html/traffic.html' },
+  { name: 'rush hour', url: '/html/rush-hour.html' },
   { name: 'race', url: '/html/race.html' },
   { name: 'world editor', url: '/html/world.html' },
   {

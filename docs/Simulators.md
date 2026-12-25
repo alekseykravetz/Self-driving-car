@@ -196,6 +196,7 @@ class AnimationLoopToolbarElement extends HTMLElement {
 | ------------------------ | ------------------------------------------------------ | ---------------------- |
 | `TrainingSimulator`      | `ts/simulator/training/trainingSimulator.ts`           | `/html/simulator`      |
 | `TrafficSimulator`       | `ts/simulator/traffic/trafficSimulator.ts`             | `/html/traffic`        |
+| `RushHourSimulator`      | `ts/simulator/rushHour/rushHourSimulator.ts`           | `/html/rush-hour`      |
 | `RaceSimulator`          | `ts/simulator/racing/raceSimulator.ts`                 | `/html/race`           |
 | `HumanBackpropSimulator` | `ts/simulator/humanTraining/humanBackpropSimulator.ts` | `/html/human-training` |
 
@@ -922,6 +923,7 @@ class HeatmapCell {
   row: number;
   occupancyFrames: number; // frames where >=1 car was in this cell
   idleFrames: number; // frames where a car in the cell was near-stationary
+  lostFrames: number; // speed lost there, for cars that report `lost` (Rush Hour)
 }
 
 class HeatmapGrid {
@@ -949,6 +951,9 @@ class HeatmapGrid {
 - Translucent (`globalAlpha = 0.35`) so cars stay visible through the overlay.
 - `occupancyColor(ratio)` lerps `occupancyFrames / totalFrames` through the
   four-stop gradient and returns an `rgb(...)` string.
+- `new HeatmapRenderer(grid, 'lostTime')` shows `lostFrames` instead, as one
+  colour that gets stronger. Only the Rush Hour page uses it; the default is the
+  occupancy above.
 
 **Shell integration (`SimulatorShell`):**
 
@@ -1854,6 +1859,72 @@ Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each
 ### `ts/simulation/` vs `ts/simulator/`
 
 `ts/simulation/` is layer 4 — DOM-free services (`genetics/trainingSession.ts`, `genetics/poolManager.ts`, `genetics/storageManager.ts`, `spatialGridUtils.ts`, `trafficControlUtils.ts`, `types.ts`). `ts/simulator/` is page code (layer 6): shells, mode behaviours, page hosts. New DOM-free logic shared by simulators goes in `ts/simulation/`.
+
+### Traffic flow (`ts/simulation/flow/`)
+
+The model behind the Rush Hour page (`html/rush-hour.html`): thousands of simple cars drive from the houses to the city exits. The finished plan is `tasks/archive/20261226-city-traffic-flow/city-traffic-flow.md`.
+
+`compileRoadNetwork(graph)` (`ts/simulation/flow/roadNetwork.ts`) turns the drawn segments into `RoadLink`s: one per travel direction between two nodes. A node is a junction, a dead end, or a place where the road type, lanes, speed or roundabout flag changes; a bend is not a node. The network is a snapshot of the graph.
+
+- **Lanes.** Traffic keeps right: a direction owns the rightmost lanes of the road, and `laneOffset(link, lane)` is measured from the centreline of the whole road towards `rightOf(direction)`. `laneGuidesForSegment` is not used, because it alternates directions lane by lane, which is wrong on a two-way road with four lanes. The file holds only the total, so an odd lane goes to the drawn direction, and a single lane serves both.
+- **Speed.** The posted limit, else a default by road type; capped in a roundabout and on a lane shared by both directions.
+- **Turns.** `nextLinks` never turns back while there is another way on: not into the other carriageway of a divided road, and into the same road only at a dead end. OSM turn restrictions are not in the world file.
+
+`ts/simulation/flow/routing.ts` finds the exits (dead ends of `secondary` and larger roads that can be driven out of) and builds one `RouteTree` per exit by free-flow time. A car only looks up `nextLink[link]`; nothing searches for a path per car.
+
+`createDemand(...)` (`ts/simulation/flow/demand.ts`) turns buildings into `Trip`s. A building sends one car per `areaPerCar` m² of ground, at most `maxCarsPerBuilding`; the fraction of a car is drawn by lot, so small houses send their share. It opens onto the nearest road within 150 m that is not a motorway, a trunk road, a link road or a roundabout, and leaves in the direction and to the exit that take the least time. Departure times follow `peakShape`: a triangle with its top at `windowPeak`, a sharper peak, or an even flow. Buildings without a road or without a route are counted, not dropped silently.
+
+- **Shares of the exits** (`exitShares`). By default everybody takes the fastest exit. With shares, `balanceExits` looks for the seconds each exit has to count extra until the drivers choose them in the wanted numbers (Sinkhorn's algorithm, in rounds that cool down). So each car still takes a near exit, as far as the shares allow; a draw by weight alone sent half the city against the other half and ended in gridlock.
+- **Closed roads** (`closed` in `buildRouteTrees`). Nobody may turn into a closed link, but who lives there can drive out of it.
+- **The same cars in every scenario.** Cars and departure times are drawn before the routes matter, also for buildings without a way out. So with one seed, two runs differ only by what the user changed.
+
+`FlowEngine` (`ts/simulation/flow/flowEngine.ts`) moves the cars in fixed steps of `TICK_SECONDS` of model time, so the result does not depend on the playback speed: `advance(seconds)` only decides how many steps run. Distances are in metres, not in world pixels. The pedals follow the Intelligent Driver Model (`ts/simulation/flow/carFollowing.ts`).
+
+- **No overlap.** The formula keeps the distance by itself; `#room` is the guarantee for the cases it cannot foresee (two cars side by side at a merge). Every step first decides for all cars from the same moment, then moves them.
+- **Across links.** The first car of a lane looks along its own route for the next car and for slower roads. A car that turned off still blocks its old lane until its rear is clear.
+- **Houses.** A car waits at home (`CarState.Waiting`) until the street has a gap that the next car can still brake for.
+
+**Lanes.** The cars of a lane form one list; a lane id counts through all links (`LanePlan.firstLane`).
+
+- **Which lane leads where** (`lanePlan.ts`). The world file has no turn lanes, so `compileLanes` derives them: the left lane turns left, the right one right, and every lane that goes on goes straight. Where a road gets narrower, the left lane ends. A ring may be left from any lane, across the others. `planRouteLanes` tells for every lane how many metres it stays right for one exit (`reach`); a wrong lane on a road shorter than 20 m is not entered at all, because there is no time to leave it.
+- **Changing lanes** (`laneChange.ts`). From 100 m before its lane becomes wrong (per lane to cross) a car looks for a gap, and from 60 m on the car behind lets it in, once per car: so two lanes that become one take turns. Overtaking needs a gain in acceleration that `followingAcceleration` shows, and never leads into a lane that soon becomes wrong. No change makes another car brake harder than 3 m/s², or 1.5 m/s² for overtaking.
+- **Too late.** A car that stands 10 s at the end of a wrong lane may turn from there. `JunctionControl` lets it cut across the other lanes when nobody is in the way; `lateTurns` counts these.
+- **On the map.** The engine puts a car into its new lane at once; `laneShift(car, behind)` says how far it still has to drive over, and the follower in the old lane keeps its distance until that is done.
+
+**Junctions.** `compileTrafficControl(network, { lights, givesWay })` (`trafficControl.ts`) works out the rules once per city, and the engine takes them as an optional argument.
+
+- **Movements** (`junctions.ts`). A `Movement` is one way through a junction, from one link into the next. Two of them cross when their ends alternate around the junction. `precedence` says who goes first: a light, then a ring, then the bigger road; a "give way" or "stop" sign puts a road below all without one, and a left turn comes after the oncoming cars. Cars that enter the same road in two lanes do not meet, unless each wants the lane of the other. A car that can meet nobody has no movement and asks for nothing.
+- **Passes** (`junctionControl.ts`). A car asks for a pass while it can still brake comfortably. It gets one when no crossing car holds one, when the cars it merges with leave a gap, and when there is room behind the junction. Cars with precedence ask first; that is all precedence does, so crossing cars never meet, whatever the rules say. A car gives its pass back when it cannot use it: the car ahead stands, or the road behind the junction has filled up.
+- **Wide junctions.** Where two divided roads cross, four short links form a ring between the carriageways. Four cars that wait there, one on each, would lock each other in for good, so `insideJunction` marks links under 32 m that lead back to themselves over at most three others: a car asks for the whole way through at once, waits before the junction until it gets it, and keeps it until it is out. Its claims carry the precedence of the road it comes from.
+- **Waiting.** A car at its line makes a claim that others respect. Where two roads merge in a jam they take turns, and after 40 s of waiting a car is let in by everybody. The waiting time starts again only when the car has crossed, not when it gets a pass: otherwise two cars can hand the pass to each other forever.
+- **Nobody is locked in.** A car that waits 120 s in front of a free road simply goes, and `freedCars` counts it. The panel shows the count as an error of the simulation. It is 0 on `Ashkelon_city`; `bundledCityRun.test.ts` and "a town full of cars" keep it there.
+- **Lights** (`signalPlan.ts`). A light belongs to the road that runs its way below it; one that faces against a one-way road (an import error) stays off. Lights within 45 m are one junction, and roads that meet head-on share a phase. A green lasts 7 to 40 s, as long as cars keep coming; then 3 s of yellow and 2 s of red for all. A junction with a single phase gets a second one for pedestrians. `TrafficManager` is not used, because a light that stands alone never turns red there.
+
+`RushHourRun` (`ts/simulation/flow/rushHourRun.ts`) holds these parts together for one world. `restart(settings)` keeps the network and the routes and makes new trips from a new random source, so the same settings and seed give the same morning (`?seed=<n>`, 1 by default). `problem` says why a world has no rush hour: a hand-drawn world has no road types, so it has no exits.
+
+**Comparing two runs.** `run.record` holds the settings and the metrics of a run; `restart` makes new metrics, so a kept record stays as it was. `compareRuns(kept, current)` (`runComparison.ts`) compares both up to the same minute, because a run under way has lost less than a finished one; when both are finished it compares the whole mornings. The per-road change comes from `lostByLink`, which each point of the history keeps.
+
+**Where the time is lost.** `FlowMetrics` (`flowMetrics.ts`) looks at all cars once per model second. A car loses the share of its road's speed that it does not reach, so a standing car loses the whole second. That includes waiting at a red light and speeding up after it.
+
+- **Two sums per road.** `lost` is where the cars were; it colours the roads. `blamed` is the road whose END held them up: from a full road the search goes on to the road its first car waits for, up to the head of the queue. Without that, the streets full of a queue would outrank the junction that causes it. Cars that cannot leave their houses count for the head too.
+- **A queue** is a row of cars below 45 % of the road's speed with gaps under 20 m, whose first car stands within 40 m of the light or the end of its road, or right behind the queue of the next one. The blame goes on to the next road while both are full, even if their cars happen to move; the length is measured only while they stand.
+- **Places** (`worstPlaces.ts`). Roads that end within 60 m of each other are one place. Its cause is read from the map: a light, the entry to a ring, fewer lanes, two roads into one, a fork, or another junction. Street names follow the signage language (`streetNameOf`).
+- **Cost.** One look takes about 0.13 ms on `Ashkelon_city`, a few per cent of the five steps it covers. The grid of lost time needs the place of every car, so it is fed every fifth second.
+
+### Rush Hour page (`ts/simulator/rushHour/`)
+
+`RushHourSimulator extends SimulatorShell`. It calls `useRealTimePacing()`, so ×1 is real time on every screen, and passes `speed / SIMULATION_FPS` seconds to the run in every `update()`.
+
+- **Start is the pause.** The run waits for Start, which is the shell's pause; `setPaused` is overridden so that the playback bar, the phone button and the panel always agree. A finished run starts again, and a world with a `problem` stays paused.
+- **Settings are locked while a run is on.** They would change cars that have already left. Reset unlocks them.
+- **Drawing.** `CarPlacement` puts each car in the middle of its lane, or between two lanes while it changes, between its front and rear bumper, so a long bend and a turn at a junction (a curve of up to 8 m on each side) both look right. A car is drawn between its last two steps, because a step is 0.2 s long. From zoom 4 on, cars are rectangles of at least 4 × 7 screen px, with one `fill` per colour and the jams on top.
+- **Colours compare a car with the speed of its road** (`speedBands.ts`): 30 km/h is free on a 30 street and a jam on a motorway.
+- **Lights.** After `world.update()` the page writes the colours of the run into `light.state`, so the picture shows what the cars obey.
+- **Jams tab.** Once a second the page asks for `run.worstPlaces(8)` and `metrics.history`. The rows of the list are reused, so a list that is sorted anew does not swallow a click. A row takes the map to its place, and the same numbers are pins on the map. "Speed" colours each road by the average speed since the start; "Lost time" is the heatmap in its `'lostTime'` measure.
+- **City picture** (`cityPicture.ts`). From zoom 8 on, roads and markings come from bitmaps (`TileCache`); see [Performance.md](Performance.md#bitmaps-for-a-whole-city-tilecache). Lights, trees and buildings are drawn in every frame.
+- **Closing a road.** "Close a road" makes the next presses on the map close or open the nearest road (`run.roadAt`). A two-way road is closed in both directions; the two sides of a divided road are two roads. Every change makes a new morning.
+- **Keep this run** compares every later run with the kept one: a table, a second line in the chart, and the map coloured by change (blue = less time lost, red = more). The kept run, the closed roads and the shares belong to one world and go when another is loaded.
+- **Not on this page:** the 3D view, the occupancy heatmap and saving.
 
 ### Simulation time is stepped in `update()`, never in `draw()`
 
