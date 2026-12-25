@@ -121,6 +121,12 @@ const PAGES: {
     panel: 'traffic-panel',
   },
   {
+    name: 'rush hour',
+    open: (page) => page.goto('/html/rush-hour.html'),
+    tabs: ['morning', 'legend'],
+    panel: 'rush-hour-panel',
+  },
+  {
     name: 'world editor',
     open: (page) => page.goto('/html/world.html'),
     tabs: ['road'],

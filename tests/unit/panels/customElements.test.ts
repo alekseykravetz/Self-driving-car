@@ -18,6 +18,7 @@ import { ShortcutsToolbarElement } from '../../../ts/ui/molecules/shortcutsToolb
 import { WorldLayersToolbarElement } from '../../../ts/ui/molecules/worldLayersToolbar.js';
 import { HumanTrainingConfigModalElement } from '../../../ts/ui/organisms/humanTrainingConfigModal.js';
 import { HumanTrainingPanelElement } from '../../../ts/ui/organisms/humanTrainingPanel.js';
+import { RushHourPanelElement } from '../../../ts/ui/organisms/rushHourPanel.js';
 import { StorePanelElement } from '../../../ts/ui/organisms/storePanel.js';
 import { TrafficPanelElement } from '../../../ts/ui/organisms/trafficPanel.js';
 import { TrainingInitModalElement } from '../../../ts/ui/organisms/trainingInitModal.js';
@@ -68,6 +69,7 @@ const ELEMENTS: [string, new () => HTMLElement, string | null][] = [
     'humanTrainingConfigModal',
   ],
   ['human-training-panel', HumanTrainingPanelElement, null],
+  ['rush-hour-panel', RushHourPanelElement, 'rushHourPanel'],
   ['store-panel', StorePanelElement, null],
   ['traffic-panel', TrafficPanelElement, 'trafficStatsPanel'],
   ['training-init-modal', TrainingInitModalElement, 'trainingInitModal'],

@@ -27,7 +27,8 @@ export const CarState = {
 const LINE_MARGIN = 0.01;
 /** Junctions are watched from this much (m) before braking has to start. */
 const JUNCTION_MARGIN = 10;
-const NONE = -1;
+/** "No link", in `previousLink` and `nextLinkOf`. */
+export const NONE = -1;
 
 /**
  * Moves the cars of the traffic flow. Every car drives its trip's route,
@@ -50,6 +51,10 @@ export class FlowEngine {
   readonly position: Float64Array;
   /** Per car: m/s. */
   readonly speed: Float64Array;
+  /** Per car: metres driven in the last step. */
+  readonly moved: Float64Array;
+  /** Per car: the link it came from; `NONE` on the first one. */
+  readonly previousLink: Int32Array;
   /** Per car: when it got onto the road; NaN before that. */
   readonly enteredAt: Float64Array;
   /** Per car: when it left the city; NaN before that. */
@@ -127,6 +132,8 @@ export class FlowEngine {
       Math.min(trip.position, this.#length[trip.link] - LINE_MARGIN),
     );
     this.speed = new Float64Array(count);
+    this.moved = new Float64Array(count);
+    this.previousLink = new Int32Array(count).fill(NONE);
     this.enteredAt = new Float64Array(count).fill(NaN);
     this.arrivedAt = new Float64Array(count).fill(NaN);
     this.#ahead = new Int32Array(count).fill(NONE);
@@ -141,6 +148,14 @@ export class FlowEngine {
   /** Model time, in seconds since midnight. */
   get time(): number {
     return this.#startTime + this.#ticks * TICK_SECONDS;
+  }
+
+  /**
+   * How much of the next step's time has passed, from 0 to 1. A picture that
+   * shows every car `moved × (1 − stepProgress)` back moves smoothly.
+   */
+  get stepProgress(): number {
+    return Math.min(1, Math.max(0, this.#carry / TICK_SECONDS));
   }
 
   /** How many cars are in each state, indexed by `CarState`. */
@@ -180,7 +195,8 @@ export class FlowEngine {
     this.#letCarsIn();
   }
 
-  #nextLinkOf(car: number): number {
+  /** The link the car turns into after its own; `NONE` = out of the city. */
+  nextLinkOf(car: number): number {
     return this.#nextLinkByRoute[this.trips[car].route][this.link[car]];
   }
 
@@ -195,12 +211,12 @@ export class FlowEngine {
       if (zone === 0) continue;
       let car = this.#first[link];
       if (car === NONE) continue;
-      const target = this.#nextLinkOf(car);
+      const target = this.nextLinkOf(car);
       if (target === NONE) continue;
       while (
         car !== NONE &&
         this.#length[link] - this.position[car] < zone &&
-        this.#nextLinkOf(car) === target
+        this.nextLinkOf(car) === target
       ) {
         this.#enqueue(target, car);
         car = this.#behind[car];
@@ -368,6 +384,7 @@ export class FlowEngine {
           newSpeed = Math.min(newSpeed, room / TICK_SECONDS);
         }
         this.speed[car] = newSpeed;
+        this.moved[car] = moved;
         this.position[car] += moved;
         this.#odometer[car] += moved;
         if (this.position[car] >= length) this.#leaveLink(car, link);
@@ -388,7 +405,7 @@ export class FlowEngine {
     this.#behind[car] = NONE;
 
     const over = this.position[car] - this.#length[link];
-    const next = this.#nextLinkOf(car);
+    const next = this.nextLinkOf(car);
     if (next === NONE) {
       this.state[car] = CarState.Arrived;
       this.arrivedAt[car] = this.time;
@@ -396,6 +413,7 @@ export class FlowEngine {
     }
     this.#lastOut[link] = car;
     this.#lastOutOdometer[link] = this.#odometer[car] - over;
+    this.previousLink[car] = link;
     this.link[car] = next;
     // One node per step, so that no junction is jumped over.
     this.position[car] = Math.min(over, this.#length[next] - LINE_MARGIN);
@@ -462,7 +480,7 @@ export class FlowEngine {
       const first = this.#first[previous];
       return (
         first === NONE ||
-        this.#nextLinkOf(first) !== link ||
+        this.nextLinkOf(first) !== link ||
         this.#canStopBefore(first, this.#length[previous] + rear)
       );
     });

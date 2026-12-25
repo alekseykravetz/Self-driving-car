@@ -18,6 +18,7 @@ import { ShortcutsToolbarElement } from '../ui/molecules/shortcutsToolbar.js';
 import { WorldLayersToolbarElement } from '../ui/molecules/worldLayersToolbar.js';
 import { HumanTrainingConfigModalElement } from '../ui/organisms/humanTrainingConfigModal.js';
 import { HumanTrainingPanelElement } from '../ui/organisms/humanTrainingPanel.js';
+import { RushHourPanelElement } from '../ui/organisms/rushHourPanel.js';
 import { StorePanelElement } from '../ui/organisms/storePanel.js';
 import { TrafficPanelElement } from '../ui/organisms/trafficPanel.js';
 import { TrainingInitModalElement } from '../ui/organisms/trainingInitModal.js';
@@ -342,6 +343,26 @@ const ORGANISMS: Exhibit[] = [
     note: 'The Live Traffic side panel: statistics, the Spawn, Cars and Brain tabs, and the actions. Shown empty: no car has been placed.',
     mount(stage) {
       place(stage, new TrafficPanelElement(), 'gallery-panel');
+    },
+  },
+  {
+    id: 'rush-hour-panel',
+    group: 'Organisms',
+    title: 'Rush Hour panel',
+    tag: 'rush-hour-panel',
+    note: 'The Rush Hour side panel: the city clock and the counters, the settings of the morning, the colours of the cars, the speed of time and the actions. Shown with sample counts, paused in the middle of a run.',
+    mount(stage) {
+      const panel = place(stage, new RushHourPanelElement(), 'gallery-panel');
+      panel.setPlan(9226, 9, 121, null);
+      panel.setSpeed(10);
+      panel.setState('paused');
+      panel.setCounts({
+        time: 8.5 * 3600,
+        total: 9226,
+        driving: 3286,
+        waiting: 29,
+        arrived: 2542,
+      });
     },
   },
   {

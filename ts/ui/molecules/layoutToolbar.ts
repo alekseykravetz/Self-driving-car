@@ -62,6 +62,15 @@ export class LayoutToolbarElement extends HTMLElement {
     if (visualizer) visualizer.style.display = 'none';
   }
 
+  /** For a page without a 3D view: the map is always the large view. */
+  hideCameraView(): void {
+    this.#_showCameraView = false;
+    this.querySelector('#showCameraView')?.classList.remove('active');
+    this.querySelectorAll<HTMLElement>(
+      '[data-large-view], #showCameraView',
+    ).forEach((el) => (el.style.display = 'none'));
+  }
+
   /** Show or stop drawing the network. Does not call the toggle listener. */
   setVisualizerShown(on: boolean): void {
     this.#_showVisualizer = on;

@@ -42,6 +42,7 @@
 @import './organisms/_modals.css' layer(organisms);
 @import './organisms/_training-panel.css' layer(organisms);
 @import './organisms/_traffic-panel.css' layer(organisms);
+@import './organisms/_rush-hour-panel.css' layer(organisms);
 @import './organisms/_store-panel.css' layer(organisms);
 @import './organisms/_human-training.css' layer(organisms);
 @import './organisms/_world-layers.css' layer(organisms);

@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { Polygon } from '../../../../ts/math/primitives/polygon.js';
+import { Point } from '../../../../ts/math/primitives/point.js';
+import { mulberry32 } from '../../../../ts/math/utils.js';
+import type { DemandBuilding } from '../../../../ts/simulation/flow/demand.js';
+import {
+  DEFAULT_RUSH_HOUR,
+  RushHourRun,
+} from '../../../../ts/simulation/flow/rushHourRun.js';
+import type { RushHourWorld } from '../../../../ts/simulation/flow/rushHourRun.js';
+import { graphOf } from './flowTestGraph.js';
+
+/** 40 × 40 m, 20 m off the road at `x` metres. */
+function house(x: number): DemandBuilding {
+  const [left, top, size] = [(x - 20) * 14, 20 * 14, 40 * 14];
+  const base = new Polygon([
+    new Point(left, top),
+    new Point(left + size, top),
+    new Point(left + size, top + size),
+    new Point(left, top + size),
+  ]);
+  return { base, center: new Point(left + size / 2, top + size / 2) };
+}
+
+const TOWN: RushHourWorld = {
+  graph: graphOf({
+    through: [
+      [0, 0],
+      [14000, 0],
+    ],
+    highwayType: 'primary',
+    maxSpeed: 50,
+    oneWay: true,
+  }),
+  buildings: [house(100), house(300), house(500)],
+};
+
+const runOf = (world: RushHourWorld, settings = DEFAULT_RUSH_HOUR) =>
+  new RushHourRun(world, settings, () => mulberry32(1));
+
+describe('RushHourRun', () => {
+  it('has a morning by default: 8 to 9, one car per 380 m²', () => {
+    expect(DEFAULT_RUSH_HOUR).toEqual({
+      areaPerCar: 380,
+      windowStart: 8 * 3600,
+      windowEnd: 9 * 3600,
+    });
+  });
+
+  it('goes from all at home to all out of the city', () => {
+    const run = runOf(TOWN);
+    expect(run.problem).toBeNull();
+    expect(run.exits).toBe(1);
+    expect(run.hasStarted).toBe(false);
+    const { total } = run.counts();
+    expect(total).toBeGreaterThanOrEqual(12);
+    expect(run.counts()).toEqual({
+      time: 8 * 3600,
+      total,
+      waiting: 0,
+      driving: 0,
+      arrived: 0,
+    });
+    run.advance(1);
+    expect(run.hasStarted).toBe(true);
+    expect(run.isFinished).toBe(false);
+    run.advance(2 * 3600);
+    expect(run.isFinished).toBe(true);
+    expect(run.counts().arrived).toBe(total);
+  });
+
+  it('repeats itself after a restart', () => {
+    const run = runOf(TOWN);
+    const departures = run.engine.trips.map((trip) => trip.departAt);
+    run.advance(1800);
+    const halfway = run.counts();
+    run.restart(DEFAULT_RUSH_HOUR);
+    expect(run.hasStarted).toBe(false);
+    expect(run.engine.trips.map((trip) => trip.departAt)).toEqual(departures);
+    run.advance(1800);
+    expect(run.counts()).toEqual(halfway);
+  });
+
+  it('takes new settings at a restart', () => {
+    const run = runOf(TOWN);
+    const before = run.counts().total;
+    run.restart({
+      areaPerCar: 190,
+      windowStart: 7 * 3600,
+      windowEnd: 7.5 * 3600,
+    });
+    expect(run.counts().total).toBeGreaterThan(before);
+    expect(run.counts().time).toBe(7 * 3600);
+    for (const { departAt } of run.engine.trips) {
+      expect(departAt).toBeGreaterThanOrEqual(7 * 3600);
+      expect(departAt).toBeLessThanOrEqual(7.5 * 3600);
+    }
+  });
+
+  it('says why a world has no rush hour', () => {
+    expect(runOf({ graph: graphOf(), buildings: [] }).problem).toBe('no-roads');
+    const untyped = graphOf({
+      through: [
+        [0, 0],
+        [14000, 0],
+      ],
+    });
+    expect(runOf({ ...TOWN, graph: untyped }).problem).toBe('no-exits');
+    const empty = runOf({ ...TOWN, buildings: [] });
+    expect(empty.problem).toBe('no-cars');
+    expect(empty.isFinished).toBe(false);
+  });
+
+  it('counts the buildings that cannot send a car', () => {
+    const run = runOf({ ...TOWN, buildings: [house(100), house(5000)] });
+    expect(run.buildingsLeftOut).toBe(1);
+  });
+});

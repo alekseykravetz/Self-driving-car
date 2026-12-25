@@ -1,0 +1,144 @@
+import type { Graph } from '../../math/graph/graph.js';
+import type { RandomSource } from '../../math/utils.js';
+import { createDemand, DEFAULT_DEMAND } from './demand.js';
+import type { Demand, DemandBuilding } from './demand.js';
+import { CarState, FlowEngine } from './flowEngine.js';
+import { compileRoadNetwork } from './roadNetwork.js';
+import type { RoadNetwork } from './roadNetwork.js';
+import { buildRouteTrees, findCityExits } from './routing.js';
+import type { RouteTree } from './routing.js';
+
+/** What the user chooses before a rush hour starts. */
+export interface RushHourSettings {
+  /** Square metres of building that send one car. */
+  areaPerCar: number;
+  /** Seconds since midnight: when the first and the last car leave. */
+  windowStart: number;
+  windowEnd: number;
+}
+
+export const DEFAULT_RUSH_HOUR: Readonly<RushHourSettings> = {
+  areaPerCar: DEFAULT_DEMAND.areaPerCar,
+  windowStart: DEFAULT_DEMAND.windowStart,
+  windowEnd: DEFAULT_DEMAND.windowEnd,
+};
+
+/** The busiest moment comes after a third of the window (8:20 of 8 to 9). */
+const PEAK_SHARE = 1 / 3;
+
+/** Why a world cannot have a rush hour. */
+export type RushHourProblem = 'no-roads' | 'no-exits' | 'no-cars';
+
+export interface RushHourCounts {
+  /** Model time, in seconds since midnight. */
+  time: number;
+  /** All cars of the run. */
+  total: number;
+  /** Wants to leave, but the street in front of the house is full. */
+  waiting: number;
+  driving: number;
+  arrived: number;
+}
+
+/** What the run reads of a world. */
+export interface RushHourWorld {
+  graph: Graph;
+  buildings: readonly DemandBuilding[];
+}
+
+/**
+ * One rush hour of a world, from the first car that leaves its house to the
+ * last one that leaves the city. The same settings give the same run.
+ */
+export class RushHourRun {
+  readonly network: RoadNetwork;
+  readonly exits: number;
+  #trees: RouteTree[];
+  #buildings: readonly DemandBuilding[];
+  #createRandom: () => RandomSource;
+  #demand!: Demand;
+  #engine!: FlowEngine;
+  #startTime = 0;
+
+  /** @param createRandom - A fresh source for every restart. */
+  constructor(
+    world: RushHourWorld,
+    settings: RushHourSettings,
+    createRandom: () => RandomSource,
+  ) {
+    this.network = compileRoadNetwork(world.graph);
+    const exits = findCityExits(this.network);
+    this.exits = exits.length;
+    this.#trees = buildRouteTrees(this.network, exits);
+    this.#buildings = world.buildings;
+    this.#createRandom = createRandom;
+    this.restart(settings);
+  }
+
+  /** Puts every car back into its house. */
+  restart(settings: RushHourSettings): void {
+    const { areaPerCar, windowStart, windowEnd } = settings;
+    this.#demand = createDemand(
+      this.network,
+      this.#trees,
+      this.#buildings,
+      {
+        ...DEFAULT_DEMAND,
+        areaPerCar,
+        windowStart,
+        windowPeak: windowStart + (windowEnd - windowStart) * PEAK_SHARE,
+        windowEnd,
+      },
+      this.#createRandom(),
+    );
+    this.#startTime = windowStart;
+    this.#engine = new FlowEngine(
+      this.network,
+      this.#trees,
+      this.#demand.trips,
+      windowStart,
+    );
+  }
+
+  get engine(): FlowEngine {
+    return this.#engine;
+  }
+
+  get problem(): RushHourProblem | null {
+    if (this.network.links.length === 0) return 'no-roads';
+    if (this.exits === 0) return 'no-exits';
+    if (this.#demand.trips.length === 0) return 'no-cars';
+    return null;
+  }
+
+  /** Buildings that send no car: no road close by, or none leads out. */
+  get buildingsLeftOut(): number {
+    const { buildingsWithoutRoad, buildingsWithoutRoute } = this.#demand;
+    return buildingsWithoutRoad + buildingsWithoutRoute;
+  }
+
+  get hasStarted(): boolean {
+    return this.#engine.time > this.#startTime;
+  }
+
+  get isFinished(): boolean {
+    const { total, arrived } = this.counts();
+    return total > 0 && arrived === total;
+  }
+
+  counts(): RushHourCounts {
+    const states = this.#engine.countStates();
+    return {
+      time: this.#engine.time,
+      total: this.#engine.trips.length,
+      waiting: states[CarState.Waiting],
+      driving: states[CarState.Driving],
+      arrived: states[CarState.Arrived],
+    };
+  }
+
+  /** @param seconds - Model time to let pass. */
+  advance(seconds: number): void {
+    this.#engine.advance(seconds);
+  }
+}

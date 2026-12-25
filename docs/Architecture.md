@@ -101,6 +101,7 @@ import { Envelope } from '../math/primitives/envelope.js';
 | -------------------------- | ------------------------------------- |
 | `html/simulator.html`      | `ts/simulator/entry.ts`               |
 | `html/traffic.html`        | `ts/traffic/entry.ts`                 |
+| `html/rush-hour.html`      | `ts/rush-hour/entry.ts`               |
 | `html/race.html`           | `ts/race/entry.ts`                    |
 | `html/world.html`          | `ts/world/entry.ts`                   |
 | `html/human-training.html` | `ts/simulator/humanTraining/entry.ts` |
@@ -133,6 +134,7 @@ math/primitives (Point, Segment, Polygon, Envelope)
   → simulator/core (SimulatorShell)
   → simulator/training/trainingSimulator
   → simulator/traffic/trafficSimulator
+  → simulator/rushHour/rushHourSimulator
   → simulator/racing/raceSimulator
   → simulator/humanTraining/humanBackpropSimulator (+ AccuracyTracker, BrainAutoSave, TeachingProgress, CrashRewind)
   → world/page (WorldEditor page host + StoreWorldEditorPersistence)
@@ -302,6 +304,9 @@ DOM-free functions shared by all canvas-based simulators (TrainingSimulator, Tra
 | `flow/demand.ts`                          | `createDemand(...)`: buildings → trips (start, exit, departure time), from a `RandomSource`                           |
 | `flow/carFollowing.ts`                    | The pedals: Intelligent Driver Model as pure functions                                                                |
 | `flow/flowEngine.ts`                      | `FlowEngine`: moves all cars in fixed steps of model time; state in typed arrays                                      |
+| `flow/rushHourRun.ts`                     | `RushHourRun`: network, routes, demand and engine of one world as one run that can be restarted; its counters         |
+| `flow/carPlacement.ts`                    | `CarPlacement.carsIn(engine, rect)`: where the visible cars are in the world, smooth between two steps                |
+| `flow/speedBands.ts`                      | The four colours of a car, by its share of the speed of its road                                                      |
 | `ts/simulator/rendering/layoutManager.ts` | Where the canvases go: `computeSimulatorLayout` (pure) and the function that applies it (page code)                   |
 
 ### 5d. Reusable Simulator Core (`ts/simulator/core/`, `ts/simulator/traffic/`, `ts/simulator/racing/`)
@@ -316,6 +321,8 @@ built on it (Live Traffic Jam, Racing).
 | `traffic/trafficSimulator.ts`             | Live Traffic Jam: loads a world, spawns self-driving cars on click, car-vs-car collision with “ghosting” of wrecks                                                                                   |
 | `traffic/trafficPanel.ts`                 | Custom element `<traffic-panel>`: per-car list (swatch, status, speed, distance, read-only config) + select/remove/clear/pause controls                                                              |
 | `ts/ui/organisms/trafficPanelTemplate.ts` | HTML template string for the traffic panel (lives beside `trafficPanel.ts`)                                                                                                                          |
+| `rushHour/rushHourSimulator.ts`           | Rush Hour: gives `RushHourRun` time, draws its cars and connects `<rush-hour-panel>`                                                                                                                 |
+| `rushHour/flowCarsRenderer.ts`            | `drawFlowCars(ctx, cars, zoom)`: the car sprite close by, plain rectangles with one fill per colour from far away                                                                                    |
 | `racing/raceSimulator.ts`                 | Racing mode: competitive race from Start to Target markings with AI opponents, corridor progress tracking, countdown                                                                                 |
 | `racing/racePanel.ts`                     | Race-specific DOM construction, statistics panel, restart button, countdown UI                                                                                                                       |
 
@@ -448,6 +455,8 @@ into three layers under `ts/ui/`:
 | `humanTrainingConfigModalTemplate.ts` | —                               | HTML template for the config modal                                                                             |
 | `trafficPanel.ts`                     | `<traffic-panel>`               | Live Traffic side panel: spawn, per-car list, brain                                                            |
 | `trafficPanelTemplate.ts`             | —                               | HTML template for the traffic panel                                                                            |
+| `rushHourPanel.ts`                    | `<rush-hour-panel>`             | Rush Hour side panel: clock and counters, settings, colours, speed of time, actions                            |
+| `rushHourPanelTemplate.ts`            | —                               | HTML template for the Rush Hour panel                                                                          |
 | `storePanel.ts`                       | `<store-panel>`                 | Landing-page read-only viewer/manager                                                                          |
 | `storePanelTemplate.ts`               | —                               | HTML template for the store panel                                                                              |
 | `worldSetup.ts`                       | `<world-setup>`                 | Frame of a page's controls: pickers, tool rail and menus, playback bar; places the other toolbars in its slots |
@@ -841,15 +850,15 @@ There is no bundler, so nothing else catches these. Fix the code; do not weaken 
 
 **Layers.** A module may import only its own layer and lower ones. The single source is `scripts/layers.mjs` (consumed by the `local/layers` ESLint rule and `scripts/check-repo.mjs`); this table mirrors it.
 
-| #   | Layer    | Directories under `ts/`                                                                                |
-| --- | -------- | ------------------------------------------------------------------------------------------------------ |
-| 0   | math     | `math/`                                                                                                |
-| 1   | base     | `rendering/`, `input/`, `storage/`                                                                     |
-| 2   | domain   | `neural-network/`, `audio/`, `car/`, `world/` (except `world/page/`)                                   |
-| 3   | view     | `viewport/`, `mini-map/`, `camera/`                                                                    |
-| 4   | services | `store/`, `simulation/` (DOM-free simulation services: genetics, spatial/traffic-control grids, types) |
-| 5   | ui       | `ui/`                                                                                                  |
-| 6   | pages    | `simulator/`, `landing/`, `race/`, `traffic/`, `gallery/`, `world/page/`, every `entry.ts`             |
+| #   | Layer    | Directories under `ts/`                                                                                  |
+| --- | -------- | -------------------------------------------------------------------------------------------------------- |
+| 0   | math     | `math/`                                                                                                  |
+| 1   | base     | `rendering/`, `input/`, `storage/`                                                                       |
+| 2   | domain   | `neural-network/`, `audio/`, `car/`, `world/` (except `world/page/`)                                     |
+| 3   | view     | `viewport/`, `mini-map/`, `camera/`                                                                      |
+| 4   | services | `store/`, `simulation/` (DOM-free simulation services: genetics, spatial/traffic-control grids, types)   |
+| 5   | ui       | `ui/`                                                                                                    |
+| 6   | pages    | `simulator/`, `landing/`, `race/`, `traffic/`, `rush-hour/`, `gallery/`, `world/page/`, every `entry.ts` |
 
 - A new top-level directory must be added to `CLASSIFY` in `scripts/layers.mjs` (unclassified files fail the repo check). `ALLOWED_UPWARD` there is empty and `check:repo` fails if it is not: there is no tolerated upward import. When a lower module needs something from above, add a port in the lower layer and inject the implementation from the page (`<preview-simulator>` exports `PreviewEngine`; `ts/landing/entry.ts` hands it a `PreviewSimulatorEngine` factory).
 - **UI tiers** (same rule, same source). A `ts/ui/` file's tier is its folder, checked by what it imports: an **atom** imports only atoms; a **molecule** imports atoms, molecules and VALUES from the math / base / domain layers — never browser storage, `store/`, `simulation/`, the view layer or an organism (a type-only import from a lower layer is fine); an **organism** imports anything the layer rule allows. A molecule that needs more is an organism — move the file, do not widen the rule.
@@ -877,7 +886,7 @@ ts/
     │                         modeControls, numInputRow, carConfigForm, carConfigPanel,
     │                         generationProgress, previewSimulator
     organisms/            ← full feature panels: trainingPanel (+ poolTable), trainingInitModal,
-                             humanTrainingPanel, humanTrainingConfigModal, trafficPanel, storePanel,
+                             humanTrainingPanel, humanTrainingConfigModal, trafficPanel, rushHourPanel, storePanel,
                              worldEditorPanel, worldSetup (+ assetSelectors), phoneSheets
 ```
 

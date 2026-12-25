@@ -19,6 +19,7 @@ Cars learn to navigate procedurally-generated worlds through evolutionary select
 - **3D Camera Perspective** — Pseudo-3D rendering with buildings, trees, and perspective projection
 - **Racing Mode** — Competitive races between player and AI cars with countdown, progress tracking, and sound effects
 - **Live Traffic Jam** — Click anywhere on a loaded world to drop trained cars that immediately drive themselves, collide with each other, and build an emergent traffic jam
+- **Rush Hour** — Thousands of simple cars, without neural networks, leave the houses of an imported city for its exits; the colour of a car shows how much it is held up
 - **Spatial Congestion Heatmap** — Toggle a 🌡️ colour overlay (blue → red) on any simulator to see where traffic accumulates and idles over time
 - **Traffic Simulation** — Coordinated traffic lights with green/yellow/red cycling at intersections
 - **Traffic-Light Perception** — AI cars with `sensor.stateAware: true` detect traffic lights and other cars via their ray network and feed the obstacle state (0=safe, 0.5=caution, 1=stop) as an extra input per ray; enabled per car via the "State Aware" checkbox in the training car-config (init modal and live panel), defaults to off so legacy cars keep the original input layer and drive unchanged
@@ -86,16 +87,17 @@ Open [http://localhost:9090](http://localhost:9090) in your browser to see the l
 
 ## Simulation Modes
 
-| Mode                 | URL Path                      | Description                                                              |
-| -------------------- | ----------------------------- | ------------------------------------------------------------------------ |
-| **Simple Road**      | `/html/simulator?mode=simple` | 3-lane straight road with random traffic — ideal for initial training    |
-| **Simulator**        | `/html/simulator`             | Full world simulation with custom maps, corridors, and advanced training |
-| **Repeatable run**   | `/html/simulator?seed=42`     | Same seed, same first brains, mutations and simple-road traffic          |
-| **Live Traffic Jam** | `/html/traffic`               | Click a loaded world to spawn self-driving cars and watch traffic emerge |
-| **Race**             | `/html/race`                  | Competitive racing with keyboard controls vs AI                          |
-| **Race (Camera)**    | `/html/race?mode=camera`      | Race controlled via webcam marker detection                              |
-| **Race (Phone)**     | `/html/race?mode=phone`       | Race controlled via phone tilt (device orientation)                      |
-| **World Editor**     | `/html/world`                 | Full-featured map creation and editing tool                              |
+| Mode                 | URL Path                      | Description                                                                |
+| -------------------- | ----------------------------- | -------------------------------------------------------------------------- |
+| **Simple Road**      | `/html/simulator?mode=simple` | 3-lane straight road with random traffic — ideal for initial training      |
+| **Simulator**        | `/html/simulator`             | Full world simulation with custom maps, corridors, and advanced training   |
+| **Repeatable run**   | `/html/simulator?seed=42`     | Same seed, same first brains, mutations and simple-road traffic            |
+| **Live Traffic Jam** | `/html/traffic`               | Click a loaded world to spawn self-driving cars and watch traffic emerge   |
+| **Rush Hour**        | `/html/rush-hour`             | A whole city drives from its houses to the city exits, without neural nets |
+| **Race**             | `/html/race`                  | Competitive racing with keyboard controls vs AI                            |
+| **Race (Camera)**    | `/html/race?mode=camera`      | Race controlled via webcam marker detection                                |
+| **Race (Phone)**     | `/html/race?mode=phone`       | Race controlled via phone tilt (device orientation)                        |
+| **World Editor**     | `/html/world`                 | Full-featured map creation and editing tool                                |
 
 ---
 
@@ -248,6 +250,9 @@ Self-driving-car/
 │   │   │   ├── trafficSimulator.ts # Live Traffic Jam: click-to-spawn self-driving cars
 │   │   │   ├── trafficPanel.ts     # Custom element <traffic-panel>: per-car stats list
 │   │   │   └── templates/          # HTML template strings for the traffic panel
+│   │   ├── rushHour/
+│   │   │   ├── rushHourSimulator.ts # Rush Hour: a city drives out of its houses
+│   │   │   └── flowCarsRenderer.ts # Sprites close by, rectangles from far away
 │   │   ├── panels/
 │   │   │   ├── layoutToolbar.ts    # Custom element <layout-toolbar>: layout & visibility toggles
 │   │   │   ├── animationLoopToolbar.ts # Custom element <animation-loop-toolbar>: play/pause, time, FPS
@@ -314,6 +319,7 @@ Self-driving-car/
 ├── html/                       # HTML entry points for each mode
 │   ├── simulator.html          # Both world mode and ?mode=simple
 │   ├── traffic.html            # Live Traffic Jam (click-to-spawn cars)
+│   ├── rush-hour.html          # Rush Hour (a city drives out of its houses)
 │   ├── race.html               # All race modes via ?mode=camera|phone
 │   ├── world.html              # Map creation
 │   └── gallery.html            # Component gallery: every UI element on its own

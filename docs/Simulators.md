@@ -196,6 +196,7 @@ class AnimationLoopToolbarElement extends HTMLElement {
 | ------------------------ | ------------------------------------------------------ | ---------------------- |
 | `TrainingSimulator`      | `ts/simulator/training/trainingSimulator.ts`           | `/html/simulator`      |
 | `TrafficSimulator`       | `ts/simulator/traffic/trafficSimulator.ts`             | `/html/traffic`        |
+| `RushHourSimulator`      | `ts/simulator/rushHour/rushHourSimulator.ts`           | `/html/rush-hour`      |
 | `RaceSimulator`          | `ts/simulator/racing/raceSimulator.ts`                 | `/html/race`           |
 | `HumanBackpropSimulator` | `ts/simulator/humanTraining/humanBackpropSimulator.ts` | `/html/human-training` |
 
@@ -1857,7 +1858,7 @@ Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each
 
 ### Traffic flow (`ts/simulation/flow/`)
 
-The base of a mode that drives thousands of simple cars from the houses to the city exits. No page uses it yet; the plan is `tasks/city-traffic-flow.md`.
+The model behind the Rush Hour page (`html/rush-hour.html`): thousands of simple cars drive from the houses to the city exits. The plan is `tasks/city-traffic-flow.md`.
 
 `compileRoadNetwork(graph)` (`ts/simulation/flow/roadNetwork.ts`) turns the drawn segments into `RoadLink`s: one per travel direction between two nodes. A node is a junction, a dead end, or a place where the road type, lanes, speed or roundabout flag changes; a bend is not a node. The network is a snapshot of the graph.
 
@@ -1875,6 +1876,18 @@ The base of a mode that drives thousands of simple cars from the houses to the c
 - **Across links.** The first car of a link looks along its own route for the next car and for slower roads. A car that turned off still blocks its old link until its rear is clear.
 - **Merges.** Cars about to enter a link that several roads lead into line up by distance and take turns. There are no other junction rules yet: crossing streams do not see each other, so jams at junctions are not to be trusted.
 - **Houses.** A car waits at home (`CarState.Waiting`) until the street has a gap that the next car can still brake for.
+
+`RushHourRun` (`ts/simulation/flow/rushHourRun.ts`) holds these parts together for one world. `restart(settings)` keeps the network and the routes and makes new trips from a new random source, so the same settings and seed give the same morning (`?seed=<n>`, 1 by default). `problem` says why a world has no rush hour: a hand-drawn world has no road types, so it has no exits.
+
+### Rush Hour page (`ts/simulator/rushHour/`)
+
+`RushHourSimulator extends SimulatorShell`. It calls `useRealTimePacing()`, so ×1 is real time on every screen, and passes `speed / SIMULATION_FPS` seconds to the run in every `update()`.
+
+- **Start is the pause.** The run waits for Start, which is the shell's pause; `setPaused` is overridden so that the playback bar, the phone button and the panel always agree. A finished run starts again, and a world with a `problem` stays paused.
+- **Settings are locked while a run is on.** They would change cars that have already left. Reset unlocks them.
+- **Drawing.** `CarPlacement` puts each car in the middle of the rightmost lane, between its front and rear bumper, so a long bend and a turn at a junction (a curve of up to 8 m on each side) both look right. A car is drawn between its last two steps, because a step is 0.2 s long. From zoom 4 on, cars are rectangles of at least 4 × 7 screen px, with one `fill` per colour and the jams on top.
+- **Colours compare a car with the speed of its road** (`speedBands.ts`): 30 km/h is free on a 30 street and a jam on a motorway.
+- **Not on this page:** the 3D view, the heatmap (its speed-loss mode is stage 6) and saving.
 
 ### Simulation time is stepped in `update()`, never in `draw()`
 

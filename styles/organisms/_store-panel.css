@@ -1,7 +1,7 @@
 /* ── Store Panel custom element ────────────────────────────────────── */
 store-panel {
   display: block;
-  grid-column: span 3;
+  grid-column: span 2;
   min-width: 0;
 }
 

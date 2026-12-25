@@ -1,0 +1,268 @@
+import { KeyboardManager } from '../../input/keyboardManager.js';
+import { zoomViewBindings } from '../../input/viewShortcuts.js';
+import { Point } from '../../math/primitives/point.js';
+import type { VisibleWorldRect } from '../../math/primitives/rect.js';
+import { mulberry32, parseSeed, scale } from '../../math/utils.js';
+import { SIMULATION_FPS } from '../../math/worldUnits.js';
+import { wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
+import { CarPlacement } from '../../simulation/flow/carPlacement.js';
+import type { PlacedCar } from '../../simulation/flow/carPlacement.js';
+import { RushHourRun } from '../../simulation/flow/rushHourRun.js';
+import { SPEED_BANDS } from '../../simulation/flow/speedBands.js';
+import { StoreManager } from '../../store/storeManager.js';
+import { optionalElement, requireElement } from '../../ui/atoms/dom.js';
+import { ShortcutsToolbarElement } from '../../ui/molecules/shortcutsToolbar.js';
+import {
+  PROBLEM_TEXT,
+  RushHourPanelElement,
+} from '../../ui/organisms/rushHourPanel.js';
+import type { RushHourState } from '../../ui/organisms/rushHourPanel.js';
+import { loadWorldOrEmpty } from '../../world/loader/loadWorld.js';
+import type { World } from '../../world/world.js';
+import { SimulatorShell } from '../core/simulatorShell.js';
+import type { LayoutArrangement } from '../rendering/layoutManager.js';
+import type { SimulatorPageHost } from '../views/simulatorPageHost.js';
+import { drawFlowCars } from './flowCarsRenderer.js';
+
+/** How many times faster than real time the city runs at first. */
+const DEFAULT_SPEED = 10;
+/** The same morning every time, unless the address says `?seed=<n>`. */
+const DEFAULT_SEED = 1;
+/** Shows a few districts of a city at once (world px per screen px). */
+const START_ZOOM = 15;
+
+/**
+ * RushHourSimulator — the "Rush Hour" page: every house of a city sends its
+ * cars to the nearest city exit at the same time.
+ *
+ * The cars have no brain. The model is `RushHourRun` (`ts/simulation/flow/`);
+ * this class gives it time, draws it and connects the panel. The run waits
+ * for the Start button, which is the shell's pause under another name, so the
+ * playback bar and the panel always agree.
+ */
+export class RushHourSimulator extends SimulatorShell {
+  protected override arrangement: LayoutArrangement = 'docked';
+  #panel: RushHourPanelElement;
+  #world!: World;
+  #run!: RushHourRun;
+  #placement!: CarPlacement;
+  #speed = DEFAULT_SPEED;
+  #seed: number;
+
+  constructor(
+    gameCanvas: HTMLCanvasElement,
+    networkCanvas: HTMLCanvasElement,
+    miniMapCanvas: HTMLCanvasElement,
+    cameraCanvas: HTMLCanvasElement,
+    host: SimulatorPageHost,
+  ) {
+    super(gameCanvas, networkCanvas, miniMapCanvas, cameraCanvas, host);
+    const params = new URLSearchParams(window.location.search);
+    this.#seed = parseSeed(params.get('seed')) ?? DEFAULT_SEED;
+    this.#panel = requireElement('rush-hour-panel', RushHourPanelElement);
+
+    this.useRealTimePacing();
+    this.#initToolbar();
+    this.#initPanel();
+    wireMiniMapWheelZoom(this.miniMapCanvas, () => this.miniMap);
+
+    const storeWorld =
+      StoreManager.getActiveWorld() ?? StoreManager.getEditorWorld();
+    this.#loadWorld((storeWorld as World | null) ?? null);
+    this.animate(0);
+  }
+
+  // ── Setup ────────────────────────────────────────────
+
+  /** Without the tools that belong to cars with a brain or to the 3D view. */
+  #initToolbar(): void {
+    this.toolbarPanel.hideGroups(
+      'car',
+      'tracking-sep',
+      'tracking',
+      'borders-sep',
+      'borders',
+    );
+    this.toolbarPanel.hideCameraDebug();
+    this.layoutToolbar.hideCameraView();
+    this.worldLayersToolbar?.hideOverlays();
+    const toolbar = optionalElement(
+      'shortcuts-toolbar',
+      ShortcutsToolbarElement,
+    );
+    if (toolbar) new KeyboardManager(toolbar).setBindings(zoomViewBindings());
+
+    this.toolbarPanel.configureSelectors({
+      onWorldSelected: (entry) =>
+        this.switchWorld((entry?.data as World) ?? null, (world) =>
+          this.#loadWorld(world),
+        ),
+    });
+    this.toolbarPanel.setControlsHiddenListener(() => {});
+  }
+
+  #initPanel(): void {
+    const panel = this.#panel;
+    this.useDockedPanel(panel);
+    this.usePhoneNav(
+      [
+        { id: 'morning', icon: 'building', label: 'Settings', tab: 'morning' },
+        { id: 'legend', icon: 'car', label: 'Colours', tab: 'legend' },
+        {
+          id: 'start',
+          icon: 'play',
+          label: 'Start / stop',
+          primary: true,
+          run: () => this.togglePause(),
+        },
+        {
+          id: 'reset',
+          icon: 'restart',
+          label: 'Reset',
+          run: () => this.#restart(),
+        },
+      ],
+      panel,
+    );
+    panel.setMainActionListener(() => this.togglePause());
+    panel.setResetListener(() => this.#restart());
+    panel.setSettingsListener(() => this.#restart());
+    panel.setSpeedListener((factor) => {
+      this.#speed = factor;
+      panel.setSpeed(factor);
+    });
+    panel.setSpeed(this.#speed);
+  }
+
+  /** This page has no second view to swap with. */
+  protected override connectSwapButton(): void {}
+
+  #loadWorld(worldInfo: World | null): void {
+    this.#world = loadWorldOrEmpty(worldInfo);
+    this.#run = new RushHourRun(this.#world, this.#panel.settings, () =>
+      mulberry32(this.#seed),
+    );
+    this.#placement = new CarPlacement(this.#run.network);
+    this.openWorldView({
+      graph: this.#world.graph,
+      zoom: START_ZOOM,
+      offset: scale(centreOf(this.#world), -1),
+      viewportMode: this.toolbarPanel.viewportMode,
+    });
+    this.#showNewRun();
+  }
+
+  // ── The run ──────────────────────────────────────────
+
+  #restart(): void {
+    this.#run.restart(this.#panel.settings);
+    this.#showNewRun();
+  }
+
+  #showNewRun(): void {
+    const { exits, buildingsLeftOut, problem } = this.#run;
+    this.setPaused(true);
+    this.#panel.setPlan(
+      this.#run.counts().total,
+      exits,
+      buildingsLeftOut,
+      problem,
+    );
+  }
+
+  /**
+   * A finished run starts again. A world without a rush hour stays paused,
+   * and says why: on a phone the panel that says so may be closed.
+   */
+  override setPaused(paused: boolean): void {
+    const { problem } = this.#run;
+    if (!paused && problem) alert(PROBLEM_TEXT[problem]);
+    if (!paused && this.#run.isFinished) {
+      this.#run.restart(this.#panel.settings);
+    }
+    super.setPaused(paused || problem !== null);
+    this.#panel.setState(this.#state);
+    this.#panel.setCounts(this.#run.counts());
+  }
+
+  get #state(): RushHourState {
+    if (this.#run.problem) return 'impossible';
+    if (this.#run.isFinished) return 'finished';
+    if (!this.isPaused()) return 'running';
+    return this.#run.hasStarted ? 'paused' : 'ready';
+  }
+
+  protected update(): void {
+    this.#world.update();
+    this.#run.advance(this.#speed / SIMULATION_FPS);
+    if (this.#run.isFinished) this.setPaused(true);
+  }
+
+  // ── Drawing ──────────────────────────────────────────
+
+  protected draw(): void {
+    const { viewport } = this;
+    if (!viewport) return;
+    this.resizeLayout();
+    viewport.reset();
+    const viewPoint = scale(viewport.getOffset(), -1);
+    // The one visible rectangle of this frame.
+    const visible = viewport.getVisibleBounds();
+
+    this.#world.draw(this.gameCtx, {
+      viewPoint,
+      showStartMarkings: false,
+      layers: this.worldLayers,
+      screenBounds: visible,
+      renderRadius: viewport.getRenderRadius(),
+    });
+    drawFlowCars(this.gameCtx, this.#carsIn(visible), viewport.zoom);
+    this.drawScale();
+
+    if (this.layoutToolbar.showMiniMap) {
+      this.miniMap?.draw({
+        viewPoint,
+        cars: this.#carsIn(this.#miniMapBounds(viewPoint)).map(
+          ({ x, y, band }) => ({
+            x,
+            y,
+            damaged: false,
+            color: SPEED_BANDS[band].color,
+          }),
+        ),
+        mainViewportZoom: viewport.zoom,
+      });
+    }
+    this.#panel.setCounts(this.#run.counts());
+  }
+
+  #carsIn(visible: VisibleWorldRect): PlacedCar[] {
+    return this.#placement.carsIn(this.#run.engine, visible);
+  }
+
+  /** The part of the world the mini-map shows. */
+  #miniMapBounds(viewPoint: Point): VisibleWorldRect {
+    const reach =
+      this.miniMapCanvas.width / 2 / (this.miniMap?.getScaler() ?? 1);
+    return {
+      minX: viewPoint.x - reach,
+      minY: viewPoint.y - reach,
+      maxX: viewPoint.x + reach,
+      maxY: viewPoint.y + reach,
+    };
+  }
+}
+
+/** Where most houses stand: a map often reaches far beyond its city. */
+function centreOf({ buildings, graph }: World): Point {
+  const places = buildings.length
+    ? buildings.map((building) => building.center)
+    : graph.points;
+  if (places.length === 0) return new Point(0, 0);
+  const median = (values: number[]): number =>
+    values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  return new Point(
+    median(places.map(({ x }) => x)),
+    median(places.map(({ y }) => y)),
+  );
+}
