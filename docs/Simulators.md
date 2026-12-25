@@ -1862,7 +1862,7 @@ Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each
 
 ### Traffic flow (`ts/simulation/flow/`)
 
-The model behind the Rush Hour page (`html/rush-hour.html`): thousands of simple cars drive from the houses to the city exits. The plan is `tasks/city-traffic-flow.md`.
+The model behind the Rush Hour page (`html/rush-hour.html`): thousands of simple cars drive from the houses to the city exits. The finished plan is `tasks/archive/20261226-city-traffic-flow/city-traffic-flow.md`.
 
 `compileRoadNetwork(graph)` (`ts/simulation/flow/roadNetwork.ts`) turns the drawn segments into `RoadLink`s: one per travel direction between two nodes. A node is a junction, a dead end, or a place where the road type, lanes, speed or roundabout flag changes; a bend is not a node. The network is a snapshot of the graph.
 
