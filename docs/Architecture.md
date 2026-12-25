@@ -134,7 +134,7 @@ math/primitives (Point, Segment, Polygon, Envelope)
   → simulator/training/trainingSimulator
   → simulator/traffic/trafficSimulator
   → simulator/racing/raceSimulator
-  → simulator/humanTraining/humanBackpropSimulator (+ AccuracyTracker, BrainAutoSave)
+  → simulator/humanTraining/humanBackpropSimulator (+ AccuracyTracker, BrainAutoSave, TeachingProgress, CrashRewind)
   → world/page (WorldEditor page host + StoreWorldEditorPersistence)
   → entry points (import everything needed and bootstrap)
 ```

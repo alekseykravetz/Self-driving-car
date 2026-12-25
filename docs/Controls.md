@@ -51,11 +51,11 @@ The project supports multiple input methods for controlling cars. All control sy
 
 ### Human Backpropagation Training (`html/human-training.html`)
 
-| Key | Action                                                                                                           |
-| --- | ---------------------------------------------------------------------------------------------------------------- |
-| `L` | Toggle learning on/off (latch-only — state persists after key release)                                           |
-| `P` | Toggle autopilot (brain drives). Press a drive key to correct it (DAgger) — the correction also trains the brain |
-| `G` | Toggle global green wave — force all traffic lights green (world mode)                                           |
+| Key | Action                                                                                              |
+| --- | --------------------------------------------------------------------------------------------------- |
+| `L` | Toggle learning on/off (latch-only — state persists after key release)                              |
+| `P` | The car drives itself, or the person shows it how. A drive key corrects it, and it learns from that |
+| `G` | Toggle global green wave — force all traffic lights green (world mode)                              |
 
 ---
 

@@ -98,3 +98,64 @@ describe('<human-training-panel>', () => {
     expect(tab.classList.contains('pending')).toBe(false);
   });
 });
+
+describe('<human-training-panel> lesson', () => {
+  const view = {
+    step: 'show' as const,
+    shown: 0.4,
+    soloSeconds: 0,
+    bestSoloSeconds: 0,
+    hint: '',
+  };
+  const currentStep = (panel: HTMLElement) =>
+    [...panel.querySelectorAll<HTMLElement>('[aria-current="step"]')].map(
+      (el) => el.dataset.step,
+    );
+
+  it('starts at Show, and shows how much is done', () => {
+    const panel = mount();
+    expect(currentStep(panel)).toEqual(['show']);
+    panel.setTeaching(view);
+    expect((byId(panel, 'htShown') as HTMLProgressElement).value).toBe(40);
+    expect(byId(panel, 'htSolo').hidden).toBe(true);
+  });
+
+  it('shows the time alone and the hint once the car drives', () => {
+    const panel = mount();
+    panel.setTeaching({
+      step: 'drive',
+      shown: 1,
+      soloSeconds: 12,
+      bestSoloSeconds: 40,
+      hint: 'Look',
+    });
+    expect(currentStep(panel)).toEqual(['drive']);
+    expect(byId(panel, 'htShown').hidden).toBe(true);
+    expect(byId(panel, 'htSolo').textContent).toContain('12 s (best 40 s)');
+    expect(byId(panel, 'htHint').textContent).toBe('Look');
+  });
+
+  it('one button hands the wheel over and takes it back', () => {
+    const panel = mount();
+    const onAutopilot = vi.fn();
+    panel.setAutopilotListener(onAutopilot);
+    const button = byId(panel, 'htHandOver');
+    expect(button.textContent).toBe('Let it drive now');
+    button.click();
+    expect(onAutopilot).toHaveBeenLastCalledWith(true);
+    panel.setAutopilotActive(true);
+    panel.setTeaching({ ...view, step: 'drive' });
+    expect(button.textContent).toBe('Show it more');
+    button.click();
+    expect(onAutopilot).toHaveBeenLastCalledWith(false);
+  });
+
+  it('marks the simple road as beta', () => {
+    const panel = mount();
+    panel.setMode('simple');
+    expect(byId(panel, 'htMode').textContent).toContain('beta');
+    panel.setMode('world');
+    expect(byId(panel, 'htMode').textContent).toBe('World');
+    expect(byId(panel, 'htMode').classList.contains('beta')).toBe(false);
+  });
+});

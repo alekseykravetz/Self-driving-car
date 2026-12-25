@@ -97,7 +97,7 @@ A module imports only its own layer and lower ones. `scripts/layers.mjs` is the 
 ## Gotchas
 
 - Car angle: 0 = facing up, positive = clockwise. Sensor readings are `1 - offset` before they reach the network.
-- Inference uses a binary step; `NeuralNetwork.trainStep` (human-backprop only) trains a sigmoid relaxation and clamps weights to `[-1, 1]`.
+- Inference uses a binary step; `ImitationTrainer` (human-backprop only) trains full-scale weights and writes them back divided per neuron into `[-1, 1]` — never clamp them. A key is learned with the sensors of 8 frames earlier (reaction time).
 - Traffic state as a brain input (`encodeTrafficState`): red = 1, yellow = 0.5, green / off / absent = 0. Lights are `'off'` until the first step.
 - Brain input size is `stateAware ? rayCount * 2 + 1 : rayCount + 1`; `Car.load()` drops a brain that does not fit.
 - `Polygon.union()` is fragile; `unionGen` must return the same segments in the same order.

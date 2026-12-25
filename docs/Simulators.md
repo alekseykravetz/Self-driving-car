@@ -1277,7 +1277,7 @@ reload. See [Phone](#phone).
 
 A standalone single-car simulator where a human teaches a neural network to
 drive by example. The car's brain learns to imitate the human's keypresses each
-frame via online backpropagation (`CarBrainAdapter.trainStep`). No AI population,
+frame via backpropagation (`ImitationTrainer`). No AI population,
 gene pool, generations, or training panel — just one car, one brain, one
 teacher.
 
@@ -1329,9 +1329,9 @@ class HumanBackpropSimulator extends SimulatorShell {
    brain — status shows "config changed, brain reset"). The chosen config is
    mirrored into the panel's inline Car Config section.
 3. `Car.setLearningFromHuman(true)` enables training. Training runs only on
-   frames that actually change the situation (see "Novelty-gated training").
-4. On crash, `#onCrash` saves the brain and respawns the car at the start
-   (keeping the brain).
+   frames that actually change the situation.
+4. On crash, `#onCrash` saves the brain, forgets the last moments and puts the
+   car back three seconds (world) or at the start (simple road).
 5. An edit in the panel's **Car** tab waits: the tab says "Your changes are not
    running yet." until **Rebuild the car** (`#applyInlineConfig`) or **Undo**.
    Rebuilding starts at the start position with the autopilot off, preserving the brain when the network topology (rays / state-aware / hidden
@@ -1371,118 +1371,11 @@ stays meaningful both when driving manually and when correcting the brain during
 autopilot (DAgger). On idle frames (no keys held) the display freezes; it clears
 to `—` only when the car is damaged.
 
-Training improvements to address the class-imbalance problem
-(turn-learning washed out by dominant forward-only frames):
+### The lesson
 
-#### Experience replay buffer
-
-A ring buffer (max **4096** entries) stores `{inputs, targets, isTurn}` pairs.
-A frame is stored only when it is **novel** — a new sensor state (input differs
-from the last stored frame by more than an L∞ threshold) or a control change —
-so a 1-second turn no longer floods the buffer with ~60 near-identical frames
-and straight cruising doesn't crowd out turns. Instead of training on just the
-current frame, the system samples a balanced batch of **16** entries each frame
-from the buffer via `#trainBatch()`:
-
-1. Buffer entries are separated into **turn** (left or right = 1) and **straight**
-   (neither).
-2. A batch is sampled at **50/50 ratio** — 8 turn + 8 straight examples.
-3. Each sampled entry is replayed via `trainStep(brain, storedInputs, storedTargets, lr)`
-   with small **Gaussian input noise** (σ = 0.04) added to the stored inputs —
-   data augmentation that teaches the brain to map slightly-off states back to
-   the human's action (see "Input-noise augmentation").
-4. The batch is shuffled so the order doesn't bias which output gets updated
-   first.
-
-This ensures the network sees a balanced training signal every frame, regardless
-of how rarely the human actually presses turn keys.
-
-#### Per-output learning rates
-
-Instead of a single LR for all four output channels, the Human Backpropagation
-mode applies separate multipliers:
-
-| Output  | Multiplier | At default `lr=0.1`, per-step | Rationale                    |
-| ------- | ---------- | ----------------------------- | ---------------------------- |
-| forward | `1`        | `0.1`                         | Well-learned, baseline rate  |
-| left    | `1.5`      | `0.15`                        | Under-represented, boost it  |
-| right   | `1.5`      | `0.15`                        | Under-represented, boost it  |
-| reverse | `1`        | `0.1`                         | Seldom used, no special need |
-
-No division by batch size — each replay sample is a full SGD step. Turn
-outputs get **1.5×** the effective per-step gradient of forward.
-
-The per-output array only applies to the **last (output) level** of the network.
-Hidden layers use `lr[0]` (the forward rate) as a single scalar — see
-`NeuralNetwork.md` for the reasoning.
-
-#### Novelty-gated training
-
-Training runs **only when the situation changes** — a novel sensor state or a
-control change (decision point). Holding a steady input (cruising straight,
-idling, or simply holding forward to keep the car moving) does **not** retrain
-the same pattern every frame. Without this gate, hundreds of identical
-straight-driving updates per second over-fit/saturate the brain and erase
-previously-taught turns (the "it breaks my brain when I do nothing" failure).
-The gate lives in `CarLearningManager.learn()`: on a non-novel, non-decision
-frame it skips both storing and training and reports no weight change (so the
-brain-activity dot stays quiet while cruising).
-
-#### Input-noise augmentation
-
-Each replayed sample gets small zero-mean Gaussian noise (σ = 0.04, Box–Muller)
-added to its inputs before `trainStep`. This teaches the brain to map
-_slightly-off_ sensor states back to the human's action, so small autopilot
-drifts get corrected instead of compounding into a crash — the core mitigation
-for behavioral-cloning **covariate shift**.
-
-#### DAgger interactive correction
-
-While **autopilot** drives, any drive key the human presses is treated as a
-**correction**: it overrides the brain for that frame AND (when learning is ON)
-becomes a training label. The brain thus learns to recover from the exact
-off-center states its own driving produces — the states pure human demonstration
-never visits. `Controls` exposes the raw human key holds via `humanControls`
-(tracked even while `frozen`), so DAgger can read corrections while the brain
-still drives the effective controls. With no human input, autopilot never trains
-from its own output.
-
-#### Balanced sampling under-scores straight frames
-
-Because the replay buffer always contains vastly more straight examples than
-turn ones, a naive random sample would still be dominated by straight. The
-`#trainBatch()` method explicitly **separates** turn and straight entries and
-sampled them evenly — guaranteeing the network gets equal exposure to both
-categories regardless of their natural frequency.
-
-#### Weight stability
-
-All `trainStep` updates have `isFinite()` guards on both `error` and
-`effectiveLR` to prevent NaN propagation, and all weights/biases are clamped to
-`[-1, 1]` after each update (matching the genetic cars' range). A strong L2
-**weight decay** (λ = 0.02) keeps weights off the clamp boundary — without it,
-sustained online SGD drives weights into the clamp where the sigmoid saturates,
-gradients vanish, and the brain collapses into a degenerate policy.
-
-### Learning toggle (L key)
-
-Press **L** to toggle learning on/off without stopping driving. When learning is
-paused, the brain's weights are frozen — driving does not train the network, but
-the forward pass still runs so the visualizer and accuracy display keep working.
-Learning is ON by default when the car is created. The panel shows LEARNING
-(green) or PAUSED (orange), and the shortcuts toolbar L indicator reflects the
-state.
-
-### Autopilot toggle (P key)
-
-Press **P** to let the brain drive (`Car.setAutopilot(true)`). The
-`KeyboardManager` owns the state (a `latchOnly` binding, `keyAutopilot`; learning
-is `keyLearn`); the switches of the Learn tab are buttons that call
-`setToggleActive`, not checkboxes — a checkbox stole focus from the canvas and
-broke the `L` shortcut until focus returned. While autopilot drives, press any drive key to **correct**
-it: the correction steers the car and (when learning is ON) trains the brain
-(DAgger — see above). The panel shows an "AUTOPILOT ACTIVE" banner; disengaging
-resets all controls to `false` so the car stops immediately.
+Three steps — show, it drives, correct — with one button to hand the wheel over.
+How the brain learns, the reaction time, the crash rewind and the measured limits
+are in [NeuralNetwork.md § Human Backpropagation Mode](NeuralNetwork.md#human-backpropagation-mode).
 
 ### Panel info
 
@@ -1492,17 +1385,19 @@ The docked `<human-training-panel>` shows:
   actually trained, `brainChangedThisFrame`: a novel/decision frame that changed
   weights, including DAgger corrections in autopilot) and accuracy (rolling
   window %).
-- **Learn tab** — the LEARNING (green) / PAUSED (orange) badge, the mode, a
-  **brain activity** dot that lights up on frames where `trainStep` changed
-  weights, the switches **Learning** and **Autopilot**, the **learning rate**
-  slider (0.01–0.5), the accuracy per key and "How it works".
+- **Learn tab** — the three steps with the current one marked, how much was shown,
+  **Let it drive now** / **Show it more**, the seconds the car drove on its own, one
+  line of advice, the LEARNING (green) / PAUSED (orange) badge, the mode (the simple
+  road says "beta") and a **brain activity** dot. **More controls** (closed) holds the
+  switches **Learning** and **Autopilot**, the **learning rate** slider (0.01–0.5) and
+  the accuracy per key.
 - **Brain tab** — the network canvas, and "Weights and biases" (the
   brain inspector), closed at first.
 - **Car tab** — the car form (the shared `CarConfigPanel`, same as the training
   panel; both it and the two start dialogs read and write through the one
   `CarConfigForm` in `ts/ui/molecules/carConfigForm.ts`). An edit waits for
   **Rebuild the car** (see Car lifecycle step 5).
-- **Autopilot banner** — "AUTOPILOT ACTIVE", above the actions, in every tab.
+- **Autopilot banner** — "The car drives", above the actions, in every tab.
 - **Actions** — **Restart drive** (respawn, keep brain), **New brain** (reopen
   the config modal for a fresh brain), **Save**, **Clear** and **.car**
   (download).
@@ -1537,7 +1432,7 @@ deletes the saved brain (the live brain keeps driving).
 | Aspect                | Training `TrainingSimulator` | `HumanBackpropSimulator`           |
 | --------------------- | ---------------------------- | ---------------------------------- |
 | Population            | N AI cars + 1 KEYS car       | 1 KEYS car only                    |
-| Learning method       | Neuroevolution (GA)          | Online backprop (STE)              |
+| Learning method       | Neuroevolution (GA)          | Backprop on the shown drive        |
 | Side panel            | `<training-panel>`           | `<human-training-panel>`           |
 | Config UI             | `<training-init-modal>`      | `<human-training-config-modal>`    |
 | Gene pool/generations | Yes                          | No                                 |
@@ -1970,7 +1865,7 @@ Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each
 
 ### Human Backpropagation mode
 
-`html/human-training.html` is a standalone single-car simulator (`HumanBackpropSimulator extends SimulatorShell`) with no AI population/gene pool. The KEYS car's brain is trained online via `NeuralNetwork.trainStep(network, inputs, targets, lr)` (sigmoid-relaxation backprop, returns `boolean` indicating weight changes) to imitate human keypresses; `Car.#autopilot` toggles brain-driven driving. Press **P** (shortcuts-toolbar `latchOnly` toggle, NOT a checkbox — a checkbox stole canvas focus and broke the `L` shortcut) to engage autopilot; while it drives, any human drive key is a **DAgger correction** — it overrides the brain for that frame AND (when learning is ON) trains the brain on that state→action pair, so the brain learns to recover from the off-center states its own driving produces (the fix for behavioral-cloning covariate shift). `setAutopilot(true)` sets `Controls.frozen = true` so the keyboard no longer writes the _effective_ controls (the brain does), while `Controls.humanControls` still exposes the raw human key holds for DAgger; disengaging resets all controls to `false` so the car stops immediately. **Learning is novelty-gated** (see `CarLearningManager` below): training runs ONLY on a novel sensor state or a control change — holding a steady input (cruising straight / idling) does NOT retrain the same pattern every frame (fixes the "it breaks my brain when I do nothing" over-fit). The online learning subsystem lives in `CarLearningManager`, which `Car` delegates to — `Car.lastBrainOutput` exposes the brain's prediction for accuracy display; `Car.brainChangedThisFrame` exposes whether weights changed for the panel's brain-activity dot. Learning is ON by default; press **L** to toggle learning on/off (wired via `KeyboardManager` toggle binding with `latchOnly: true` + `KeyboardManager.setToggleActive` for initial state). The network visualizer draws green/red match rings on output neurons via the optional `match` parameter to `NetworkVisualizer.draw()` / `SimulatorShell.drawNetworkVisualizer()`. Accuracy uses a rolling 120-frame window with per-channel % (not cumulative); idle frames (no drive keys held) are skipped so the % freezes rather than decaying to 0 when you stop driving (accuracy compares the brain's output against the keys currently pressed, independent of the L learning toggle). The panel includes a brain inspector showing live weights/biases per layer. Brain persists to localStorage key `humanTrainedCar`. Car config is set via `<human-training-config-modal>` (pre-filled from the saved brain's `CarInfo`, editable — NOT locked; whose car-config layout mirrors the training-init modal), shown on entry and reopened by the panel's **New brain** button (which starts a fresh random brain, like the training simulator's "New Training"). Day-to-day tweaks use the panel's inline **Car Config** section (the shared `CarConfigPanel`), which rebuilds the car live and keeps the brain when the network topology is unchanged. The panel follows the standard sectioned design: a **Storage** section (Save / Clear / Download .car + a saved-green / unsaved-orange status dot; auto-save every ~60 frames is kept but now visible) and a **Session** section (**Restart drive** = respawn keeping the brain; **New brain** = reopen the modal for a fresh brain).
+`html/human-training.html` is a standalone single-car simulator (`HumanBackpropSimulator extends SimulatorShell`) with no AI population or gene pool. The lesson and the learning are described in [NeuralNetwork.md § Human Backpropagation Mode](NeuralNetwork.md#human-backpropagation-mode). Learning and autopilot are `latchOnly` toggles owned by `KeyboardManager`, not checkboxes: a checkbox stole the focus and broke the `L` shortcut. Idle frames are not sampled for the accuracy, so it freezes instead of falling to 0. An edited car waits for **Rebuild the car**, which keeps the brain when its layers are unchanged.
 
 ### Human-backprop collaborators
 

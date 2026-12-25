@@ -15,6 +15,17 @@ export interface BrainLayerInfo {
   weights: number[][];
 }
 
+/** What the Learn tab shows of the lesson. */
+export interface TeachingView {
+  step: 'show' | 'drive' | 'correct';
+  /** How much of the showing is done, 0 to 1. */
+  shown: number;
+  /** Seconds the car has driven without a crash or a correction. */
+  soloSeconds: number;
+  bestSoloSeconds: number;
+  hint: string;
+}
+
 /**
  * <human-training-panel> — the side panel of the human-training page:
  * statistics, the tabs Learn, Brain and Car, and fixed actions. A view: the
@@ -62,6 +73,8 @@ export class HumanTrainingPanelElement extends HTMLElement {
 
   /** Called every frame: a state that did not change is not written. */
   #shownSaved: boolean | null = null;
+  #shownTeaching = '';
+  #autopilotActive = false;
 
   /** Rendered once: a reconnect keeps the DOM, state and listeners. */
   #rendered = false;
@@ -88,6 +101,13 @@ export class HumanTrainingPanelElement extends HTMLElement {
       () => this.#onCarConfigUndo?.(),
     );
     this.setCarConfigPending(false);
+    this.setTeaching({
+      step: 'show',
+      shown: 0,
+      soloSeconds: 0,
+      bestSoloSeconds: 0,
+      hint: '',
+    });
     this.#htMode = this.querySelector('#htMode');
     this.#htStorageDot = this.querySelector('#htStorageDot');
     this.#htStorageText = this.querySelector('#htStorageText');
@@ -119,6 +139,9 @@ export class HumanTrainingPanelElement extends HTMLElement {
         this.#htLearningRateVal.textContent = v.toFixed(2);
       this.#onLearningRateChange?.(v);
     });
+    this.querySelector('#htHandOver')?.addEventListener('click', () =>
+      this.#onAutopilot?.(!this.#autopilotActive),
+    );
     this.querySelector('#htSave')?.addEventListener('click', () =>
       this.#onSave?.(),
     );
@@ -161,7 +184,13 @@ export class HumanTrainingPanelElement extends HTMLElement {
 
   setMode(mode: 'simple' | 'world'): void {
     if (this.#htMode)
-      this.#htMode.textContent = mode === 'simple' ? 'Simple Road' : 'World';
+      this.#htMode.textContent =
+        mode === 'simple' ? 'Simple Road · beta' : 'World';
+    this.#htMode?.classList.toggle('beta', mode === 'simple');
+    if (this.#htMode && mode === 'simple') {
+      this.#htMode.title =
+        'Weaving through traffic is still too hard to teach by example. World roads work.';
+    }
   }
 
   get learningRate(): number {
@@ -267,7 +296,41 @@ export class HumanTrainingPanelElement extends HTMLElement {
     }
   }
 
+  /** Called every frame: a view that did not change is not written. */
+  setTeaching(view: TeachingView): void {
+    const { step, soloSeconds, bestSoloSeconds, hint } = view;
+    const percent = Math.round(view.shown * 100);
+    const key = [step, percent, soloSeconds, bestSoloSeconds, hint].join('|');
+    if (key === this.#shownTeaching) return;
+    this.#shownTeaching = key;
+
+    const isShowing = step === 'show';
+    this.querySelectorAll<HTMLElement>('.ht-step').forEach((el) => {
+      const isCurrent = el.dataset.step === step;
+      el.classList.toggle('current', isCurrent);
+      if (isCurrent) el.setAttribute('aria-current', 'step');
+      else el.removeAttribute('aria-current');
+    });
+    const bar = this.querySelector<HTMLProgressElement>('#htShown');
+    if (bar) {
+      bar.value = percent;
+      bar.hidden = !isShowing;
+    }
+    const button = this.querySelector('#htHandOver');
+    if (button) {
+      button.textContent = isShowing ? 'Let it drive now' : 'Show it more';
+    }
+    const solo = this.querySelector<HTMLElement>('#htSolo');
+    if (solo) {
+      solo.hidden = isShowing;
+      solo.textContent = `On its own: ${soloSeconds} s (best ${bestSoloSeconds} s)`;
+    }
+    const hintLine = this.querySelector('#htHint');
+    if (hintLine) hintLine.textContent = hint;
+  }
+
   setAutopilotActive(active: boolean): void {
+    this.#autopilotActive = active;
     this.#autopilotSwitch.set(active);
     if (this.#htAutopilotBanner) {
       this.#htAutopilotBanner.style.display = active ? 'block' : 'none';

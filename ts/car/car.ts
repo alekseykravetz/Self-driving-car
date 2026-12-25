@@ -4,9 +4,13 @@ import type { ControlSource } from './controls/controlSource.js';
 import { CarPhysics } from './physics/carPhysics.js';
 import type { CarDrawData } from './rendering/carRenderer.js';
 import { CarBrainAdapter, type Brain } from './brain/carBrainAdapter.js';
-import { CarLearningManager } from './brain/carLearningManager.js';
+import {
+  CarLearningManager,
+  type ControlSnapshot,
+} from './brain/carLearningManager.js';
 import {
   STEERING_SPEED,
+  CORRECTION_HOLD_FRAMES,
   DEFAULT_CAR_CONFIG,
   NN_OUTPUT_COUNT,
   DEFAULT_HIDDEN_LAYERS,
@@ -104,6 +108,8 @@ export class Car {
 
   #learningFromHuman: boolean = false;
   #autopilot: boolean = false;
+  /** Frames for which the person still has the wheel in autopilot. */
+  #correctionFrames = 0;
   #learning: CarLearningManager;
   #rng: RandomSource | undefined;
 
@@ -321,48 +327,14 @@ export class Car {
       );
       this.#learning.setLastBrainOutput(output);
       if (this.controls instanceof Controls) {
-        // Decide who drives the effective controls this frame.
+        // Who drives the effective controls this frame.
         if (this.#autopilot) {
-          // Autopilot: the brain drives, but a live human keypress is treated as
-          // a DAgger correction — it overrides the brain (and, below, becomes a
-          // training label) so the brain learns to recover from the states its
-          // own driving produces (fixes behavioral-cloning covariate shift).
-          const human = this.controls.humanControls;
-          const correcting =
-            human.forward || human.left || human.right || human.reverse;
-          const source = correcting ? human : output;
-          this.controls.forward = source.forward;
-          this.controls.left = source.left;
-          this.controls.right = source.right;
-          this.controls.reverse = source.reverse;
+          Object.assign(this.controls, this.#autopilotControls(output));
         } else if (this.useBrain) {
-          this.controls.forward = output.forward;
-          this.controls.left = output.left;
-          this.controls.right = output.right;
-          this.controls.reverse = output.reverse;
+          Object.assign(this.controls, output);
         }
 
-        // Imitation learning: mimic the human. In manual mode the effective
-        // controls already hold the human's keys; in autopilot we learn only
-        // while the human is actively correcting (never from the brain's own
-        // autopilot output).
-        if (this.#learningFromHuman && !this.damaged) {
-          const label = this.#autopilot
-            ? this.controls.humanControls
-            : {
-                forward: this.controls.forward,
-                left: this.controls.left,
-                right: this.controls.right,
-                reverse: this.controls.reverse,
-              };
-          if (label.forward || label.left || label.right || label.reverse) {
-            this.#learning.learn({
-              brain: this.brain,
-              inputs: this.#buildBrainInput(),
-              controls: label,
-            });
-          }
-        }
+        if (this.#learningFromHuman && !this.damaged) this.#learn(this.brain);
       }
     } else if (this.sensor) {
       this.sensor.update(
@@ -374,6 +346,52 @@ export class Car {
         otherCars,
       );
     }
+  }
+
+  /**
+   * Learn from the person only: from the keys while they drive, and from their
+   * corrections in autopilot — never from the brain's own driving. While the
+   * brain drives, it goes over what it was shown.
+   */
+  #learn(brain: Brain): void {
+    const inputs = this.#buildBrainInput();
+    this.#learning.observe(inputs);
+    if (this.#autopilot && !this.correcting) {
+      this.#learning.rehearse(brain, inputs, this.lastBrainOutput);
+      return;
+    }
+    const { forward, left, right, reverse } = this.controls;
+    if (forward || left || right || reverse) {
+      this.#learning.learn({
+        brain,
+        inputs,
+        controls: { forward, left, right, reverse },
+      });
+    }
+  }
+
+  /**
+   * Autopilot: the brain drives, and a key held by the person overrides it.
+   * Steering keys alone leave the pedals to the brain, so a correction is one
+   * tap and does not teach the car to let go of the accelerator. The person
+   * keeps the wheel for a moment after the last key: the pauses between taps
+   * are part of the correction.
+   */
+  #autopilotControls(output: ControlSnapshot): ControlSnapshot {
+    const human = (this.controls as Controls).humanControls;
+    const pedals = human.forward || human.reverse;
+    if (pedals || human.left || human.right) {
+      this.#correctionFrames = CORRECTION_HOLD_FRAMES;
+    } else if (this.#correctionFrames > 0) {
+      this.#correctionFrames--;
+    }
+    if (!this.correcting) return output;
+    return {
+      forward: pedals ? human.forward : output.forward,
+      reverse: pedals ? human.reverse : output.reverse,
+      left: human.left,
+      right: human.right,
+    };
   }
 
   #syncEngine(): void {
@@ -420,19 +438,32 @@ export class Car {
 
   setAutopilot(enabled: boolean): void {
     this.#autopilot = enabled;
+    this.#correctionFrames = 0;
     if (this.controls instanceof Controls) {
       this.controls.frozen = enabled;
-      if (!enabled) {
-        this.controls.forward = false;
-        this.controls.left = false;
-        this.controls.right = false;
-        this.controls.reverse = false;
-      }
+      // The wheel goes back to the keys: whatever is held now, else nothing.
+      if (!enabled) Object.assign(this.controls, this.controls.humanControls);
     }
   }
 
   get autopilot(): boolean {
     return this.#autopilot;
+  }
+
+  /** In autopilot: the person is steering, not the brain. */
+  get correcting(): boolean {
+    return this.#correctionFrames > 0;
+  }
+
+  /** Drive with a brain taught elsewhere, and go on teaching it. */
+  adoptBrain(brain: Brain): void {
+    this.brain = brain;
+    this.#learning.adoptBrain();
+  }
+
+  /** The car crashed: do not learn from what led to it. */
+  forgetCrash(): void {
+    this.#learning.forgetCrash();
   }
 
   set learningRate(v: number) {
@@ -460,12 +491,18 @@ export class Car {
     return this.#learning.brainChangedThisFrame;
   }
 
-  respawn(startInfo: { x: number; y: number; angle: number }): void {
+  respawn(startInfo: {
+    x: number;
+    y: number;
+    angle: number;
+    speed?: number;
+  }): void {
     this.x = startInfo.x;
     this.y = startInfo.y;
     this.angle = startInfo.angle;
-    this.speed = 0;
+    this.speed = startInfo.speed ?? 0;
     this.damaged = false;
+    this.#correctionFrames = 0;
     this.fitness = 0;
     this.polygon = this.physics.createPolygon(this);
   }

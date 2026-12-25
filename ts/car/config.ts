@@ -4,6 +4,13 @@ export const COLLISION_ANGLE_CORRECTION = 0.1;
 export const BODY_MARGIN_RATIO = 0.5;
 export const NN_OUTPUT_COUNT = 4;
 export const DEFAULT_HIDDEN_LAYERS = [6];
+/**
+ * The brain a person teaches is larger: it has to hold what several kinds of
+ * turn look like, and six neurons run out.
+ */
+export const HUMAN_TRAINING_HIDDEN_LAYERS = [16];
+/** Frames a person keeps the wheel after the last key in autopilot. */
+export const CORRECTION_HOLD_FRAMES = 12;
 
 export const DEFAULT_CAR_CONFIG = {
   maxSpeed: 3.24,

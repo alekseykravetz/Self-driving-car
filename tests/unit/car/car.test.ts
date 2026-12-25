@@ -680,3 +680,56 @@ describe('Car edge cases', () => {
     expect(() => car.update([], [], [])).not.toThrow();
   });
 });
+
+describe('correcting the brain in autopilot', () => {
+  /** The keys a person holds; a KEYS car would need a real keyboard. */
+  function hold(car: Car, keys: Partial<Controls['humanControls']>): void {
+    vi.spyOn(controlsOf(car), 'humanControls', 'get').mockReturnValue({
+      forward: false,
+      left: false,
+      right: false,
+      reverse: false,
+      ...keys,
+    });
+  }
+  function makeSelfDriving(): Car {
+    const car = new Car({ x: 0, y: 0, controlType: 'AI' });
+    car.brain = makeKnownForwardBrain();
+    car.setAutopilot(true);
+    return car;
+  }
+
+  it('a steering key alone leaves the accelerator to the brain', () => {
+    const car = makeSelfDriving();
+    hold(car, { left: true });
+    car.update();
+    expect(car.correcting).toBe(true);
+    expect(car.controls).toMatchObject({ forward: true, left: true });
+  });
+
+  it('a pedal key takes the pedals over', () => {
+    const car = makeSelfDriving();
+    hold(car, { reverse: true });
+    car.update();
+    expect(car.controls).toMatchObject({ forward: false, reverse: true });
+  });
+
+  it('the person keeps the wheel for a moment after the last key', () => {
+    const car = makeSelfDriving();
+    hold(car, { left: true });
+    car.update();
+    hold(car, {});
+    car.update();
+    expect(car.correcting).toBe(true);
+    expect(controlsOf(car).left).toBe(false);
+    for (let i = 0; i < 20; i++) car.update();
+    expect(car.correcting).toBe(false);
+  });
+
+  it('a held key goes on working when the autopilot is switched off', () => {
+    const car = makeSelfDriving();
+    hold(car, { forward: true });
+    car.setAutopilot(false);
+    expect(car.controls.forward).toBe(true);
+  });
+});

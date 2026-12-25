@@ -77,4 +77,44 @@ test.describe('Human training interaction flows', () => {
 
     expect(fatalErrors).toEqual([]);
   });
+
+  test('show, it drives, correct: one lesson', async ({ page }) => {
+    await startSession(page);
+    const current = page.locator('.ht-step[aria-current="step"]');
+    const banner = page.locator('#htAutopilotBanner');
+    await expect(current).toHaveAttribute('data-step', 'show');
+
+    // Half a minute of driving, stepped at once instead of waited for.
+    await page.keyboard.down('ArrowUp');
+    await page.evaluate(() => {
+      const sim = (window as unknown as { __sim: { update(): void } }).__sim;
+      for (let i = 0; i < 2400; i++) sim.update();
+    });
+    await expect(banner, 'the car takes the wheel').toBeVisible();
+    await expect(current).toHaveAttribute('data-step', 'correct');
+
+    await page.keyboard.up('ArrowUp');
+    await expect(current).toHaveAttribute('data-step', 'drive');
+    await page.keyboard.down('ArrowLeft');
+    await expect(current).toHaveAttribute('data-step', 'correct');
+    await page.keyboard.up('ArrowLeft');
+    await expect(current).toHaveAttribute('data-step', 'drive');
+
+    await page.locator('#htHandOver').click();
+    await expect(banner).toBeHidden();
+    await expect(current).toHaveAttribute('data-step', 'show');
+    // The arrow keys work right after a click on the button.
+    await page.keyboard.press('p');
+    await expect(banner).toBeVisible();
+  });
+
+  test('a saved brain drives as soon as the page opens again', async ({
+    page,
+  }) => {
+    await startSession(page);
+    await page.locator('#htSave').click();
+    await startSession(page);
+    await expect(page.locator('#htStatus')).toContainText('loaded from save');
+    await expect(page.locator('#htAutopilotBanner')).toBeVisible();
+  });
 });
