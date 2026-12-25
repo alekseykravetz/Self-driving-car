@@ -370,7 +370,7 @@ const ORGANISMS: Exhibit[] = [
     group: 'Organisms',
     title: 'Rush Hour panel',
     tag: 'rush-hour-panel',
-    note: 'The Rush Hour side panel: the city clock and the counters, the settings of the morning, the colours of the cars, the speed of time and the actions. Shown with sample counts, paused in the middle of a run.',
+    note: 'The Rush Hour side panel: the city clock and the counters, the settings of the morning, the closed roads, the jams and a comparison with a kept run, the colours of the cars, the speed of time and the actions. Shown with sample counts, paused in the middle of a run.',
     mount(stage) {
       const panel = place(stage, new RushHourPanelElement(), 'gallery-panel');
       panel.setPlan(9226, 9, 121, null);
@@ -410,8 +410,37 @@ const ORGANISMS: Exhibit[] = [
         0,
       );
       panel.setOverlay('speed');
+      panel.setExits([
+        { name: 'Harbour Street', cars: 6126 },
+        { name: undefined, cars: 3100 },
+      ]);
+      panel.setClosedRoads(['Station Road']);
+      const { settings } = panel;
+      const kept = {
+        cars: 9226,
+        lostSeconds: 640 * 3600,
+        lostPerCar: 250,
+        mostDriving: 3286,
+        arrived: 2542,
+        lastArrivalAt: null,
+      };
+      panel.setKeptRun({
+        settings: { ...settings, closedRoads: [] },
+        current: { ...settings, closedRoads: [0] },
+        comparison: {
+          until: 8.5 * 3600,
+          kept,
+          current: { ...kept, lostSeconds: 800 * 3600, lostPerCar: 312 },
+          change: new Float32Array(),
+        },
+      });
+      const history = SAMPLE_MORNING.map(({ time, value }) => ({
+        time,
+        driving: value,
+      }));
       panel.setHistory(
-        SAMPLE_MORNING.map(({ time, value }) => ({ time, driving: value })),
+        history,
+        history.map(({ time, driving }) => ({ time, driving: driving * 0.8 })),
       );
     },
   },

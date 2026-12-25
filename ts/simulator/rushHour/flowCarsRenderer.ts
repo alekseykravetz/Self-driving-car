@@ -56,11 +56,12 @@ function drawPlainCars(
       const forwardY = -Math.cos(car.angle) * halfLength;
       const sideX = Math.cos(car.angle) * halfWidth;
       const sideY = -Math.sin(car.angle) * halfWidth;
+      // No `closePath()`: a fill closes by itself, and in a path of thousands
+      // of cars that call took Chrome most of the frame.
       ctx.moveTo(car.x + forwardX + sideX, car.y + forwardY + sideY);
       ctx.lineTo(car.x + forwardX - sideX, car.y + forwardY - sideY);
       ctx.lineTo(car.x - forwardX - sideX, car.y - forwardY - sideY);
       ctx.lineTo(car.x - forwardX + sideX, car.y - forwardY + sideY);
-      ctx.closePath();
     }
     ctx.fillStyle = SPEED_BANDS[band].color;
     ctx.fill();

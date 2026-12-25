@@ -16,8 +16,14 @@ const speedButtonHtml = (factor: number, title: string): string => `
       ×${factor}
     </button>`;
 
-const overlayButtonHtml = (id: string, name: string, title: string): string => `
-    <button type="button" class="btn-sm rush-overlay" data-overlay="${id}" aria-pressed="false" title="${title}">
+/** One of a group of buttons, of which one is pressed. */
+const choiceHtml = (
+  group: string,
+  id: string,
+  name: string,
+  title: string,
+): string => `
+    <button type="button" class="btn-sm rush-${group}" data-${group}="${id}" aria-pressed="false" title="${title}">
       ${name}
     </button>`;
 
@@ -45,6 +51,32 @@ ${SHEET_CLOSE_HTML}
     ${numInputRowHtml({ id: 'rushAreaPerCar', label: 'm² per car', icon: 'building', min: 50, max: 5000, step: 20, title: 'Square metres of building that send one car. Fewer = more cars' })}
     ${timeRowHtml('rushWindowStart', 'First car leaves', 'When the first cars leave their houses')}
     ${timeRowHtml('rushWindowEnd', 'Last car leaves', 'When the last cars leave their houses')}
+    ${timeRowHtml('rushWindowPeak', 'Busiest at', 'When the most cars leave their houses')}
+    <div class="panel-actions-row" role="group" aria-label="Shape of the peak">
+      ${choiceHtml('peak', 'even', 'Even', 'The same number of cars every minute')}
+      ${choiceHtml('peak', 'normal', 'Peak', 'More and more cars up to the busiest moment, then fewer')}
+      ${choiceHtml('peak', 'sharp', 'Sharp peak', 'Most cars leave close to the busiest moment')}
+    </div>
+
+    <h3 class="rush-heading" id="rushExitsName">City exits</h3>
+    <div class="panel-actions-row" role="group" aria-labelledby="rushExitsName">
+      ${choiceHtml('exits', 'nearest', 'Nearest', 'Each car takes the exit it reaches first')}
+      ${choiceHtml('exits', 'shares', 'Shares', 'You say how many of the cars go to each exit')}
+    </div>
+    <ol class="rush-exit-list" id="rushExits"></ol>
+    <p class="panel-hint" id="rushSharesHint" hidden>
+      Each car takes a near exit, as far as the shares allow. They need not
+      add up to 100.
+    </p>
+
+    <h3 class="rush-heading">Closed roads</h3>
+    <div class="panel-actions-row">
+      <button type="button" id="rushPickRoad" class="btn-sm" aria-pressed="false" title="Then press a road on the map">
+        <app-icon name="no-entry"></app-icon> <span id="rushPickLabel"></span>
+      </button>
+    </div>
+    <p class="panel-hint" id="rushPickHint" role="status"></p>
+    <ul class="rush-closed" id="rushClosed"></ul>
   </fieldset>
   <p class="panel-hint" id="rushSettingsHint"></p>
 </section>
@@ -53,14 +85,36 @@ ${SHEET_CLOSE_HTML}
 <section class="panel-tab-body" data-tab-panel="jams">
   <h3 class="rush-heading" id="rushOverlayName">Colour the map by</h3>
   <div class="panel-actions-row" role="group" aria-labelledby="rushOverlayName">
-    ${overlayButtonHtml('none', 'Nothing', 'Only the cars')}
-    ${overlayButtonHtml('speed', 'Speed', 'The average speed on every road since the start')}
-    ${overlayButtonHtml('lost', 'Lost time', 'Where the cars lost the most time since the start')}
+    ${choiceHtml('overlay', 'none', 'Nothing', 'Only the cars')}
+    ${choiceHtml('overlay', 'speed', 'Speed', 'The average speed on every road since the start')}
+    ${choiceHtml('overlay', 'lost', 'Lost time', 'Where the cars lost the most time since the start')}
+    ${choiceHtml('overlay', 'change', 'Change', 'Where the cars lose more or less time than in the kept run')}
   </div>
+  <ul class="rush-change-legend" id="rushChangeLegend" hidden>
+    <li><span class="rush-swatch rush-swatch--less"></span>Less time lost than in the kept run</li>
+    <li><span class="rush-swatch rush-swatch--more"></span>More time lost</li>
+  </ul>
   <h3 class="rush-heading">Worst places</h3>
   <p class="panel-hint" id="rushPlacesHint"></p>
   <ol class="rush-places" id="rushPlaces"></ol>
   <time-chart id="rushChart" label="Cars on the road"></time-chart>
+  <h3 class="rush-heading">Compare two runs</h3>
+  <p class="panel-hint" id="rushCompareHint" role="status"></p>
+  <table class="rush-compare" id="rushCompare" hidden></table>
+  <dl class="rush-compare-settings" id="rushCompareSettings" hidden>
+    <dt>Kept</dt>
+    <dd id="rushKeptSettings"></dd>
+    <dt>This run</dt>
+    <dd id="rushThisSettings"></dd>
+  </dl>
+  <div class="panel-actions-row">
+    <button type="button" id="rushKeepBtn" class="btn-sm" title="Remember this run, to compare the next one with it">
+      Keep this run
+    </button>
+    <button type="button" id="rushForgetBtn" class="btn-sm" title="Stop comparing" hidden>
+      Forget it
+    </button>
+  </div>
 </section>
 
 <!-- ── What the colours mean ───────────────────────── -->

@@ -40,6 +40,12 @@ export interface JunctionRules {
   /** Per link, in the order of its `nextLinks`: the movement, or `null` where
    * a car meets nobody and needs no permission. */
   movementsFrom: readonly (readonly (Movement | null)[])[];
+  /**
+   * Links between the carriageways of one wide junction. Nobody waits there:
+   * four roads that cross have four of them in a ring, and a car waiting on
+   * each would lock all of them in.
+   */
+  insideJunction: ReadonlySet<number>;
 }
 
 export interface JunctionSigns {
@@ -84,6 +90,9 @@ const LEFT_TURN_SINE = Math.sin((35 * Math.PI) / 180);
 /** Entering and leaving cars of one road are this far apart (rad). */
 const SIDE_ANGLE = 0.01;
 
+/** The carriageways of one road are closer together than this (m). */
+const WIDEST_JUNCTION = 32;
+
 const LOOK_WHEN_GIVING_WAY = 12;
 const LOOK_WHEN_EQUAL = 25;
 
@@ -118,7 +127,32 @@ export function compileJunctions(
       }
     }
   }
-  return { movements, movementsFrom };
+  return { movements, movementsFrom, insideJunction: findInside(links, signs) };
+}
+
+/** Short roads that lead back to themselves over at most three others. */
+function findInside(
+  links: readonly RoadLink[],
+  { lit }: JunctionSigns,
+): Set<number> {
+  const isShort = ({ id, length, roundabout }: RoadLink): boolean =>
+    // Where a light hangs inside, there is a place to wait at it.
+    !roundabout &&
+    !lit.has(id) &&
+    worldPixelsToMeters(length) < WIDEST_JUNCTION;
+  const leadsTo = (from: RoadLink, target: number, steps: number): boolean =>
+    from.nextLinks.some(
+      (next) =>
+        next === target ||
+        (steps > 1 &&
+          isShort(links[next]) &&
+          leadsTo(links[next], target, steps - 1)),
+    );
+  return new Set(
+    links
+      .filter((link) => isShort(link) && leadsTo(link, link.id, 4))
+      .map(({ id }) => id),
+  );
 }
 
 interface Path {

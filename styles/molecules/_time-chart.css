@@ -85,6 +85,38 @@ time-chart {
   vector-effect: non-scaling-stroke;
 }
 
+.time-chart-reference {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.time-chart-legend {
+  display: flex;
+  gap: var(--space-4);
+  margin-bottom: var(--space-2);
+  font-size: var(--text-base);
+}
+
+.time-chart-legend[hidden] {
+  display: none;
+}
+
+.time-chart-key::before {
+  display: inline-block;
+  width: var(--space-4);
+  margin-right: var(--space-1\.5);
+  border-top: 2px solid var(--color-accent-blue);
+  vertical-align: middle;
+  content: '';
+}
+
+.time-chart-key--reference::before {
+  border-color: var(--color-text-muted);
+}
+
 .time-chart-area {
   fill: var(--color-accent-blue);
   opacity: 0.1;

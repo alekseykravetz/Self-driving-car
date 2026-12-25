@@ -25,6 +25,12 @@ export interface HistoryPoint {
   time: number;
   /** Cars on the road. */
   driving: number;
+  /** Cars that have left the city so far. */
+  arrived: number;
+  /** Seconds that all cars together have lost so far. */
+  lostSeconds: number;
+  /** The same per link, where the cars were: `FlowMetrics.lost` back then. */
+  lostByLink: Float32Array;
 }
 
 /**
@@ -45,9 +51,14 @@ export class FlowMetrics {
   /** Per link: the longest queue before its end (m), and when that was. */
   readonly longestQueue: Float64Array;
   readonly longestQueueAt: Float64Array;
-  /** One point a minute, from the start of the run. */
+  /** One point a minute from the start of the run, and one at its end. */
   readonly history: HistoryPoint[] = [];
 
+  /** When the last car so far left the city (seconds since midnight). */
+  lastArrivalAt = NaN;
+
+  #lostSeconds = 0;
+  #arrived = 0;
   #length: Float64Array;
   /** Per link: metres from its start to its light, or to its end. */
   #line: Float64Array;
@@ -109,14 +120,28 @@ export class FlowMetrics {
       if (engine.state[car] !== CarState.Waiting) continue;
       const head = this.#headOf(engine, engine.lane[car]);
       this.blamed[head] += SAMPLE_SECONDS;
+      this.#lostSeconds += SAMPLE_SECONDS;
     }
+    this.#remember(engine);
+  }
+
+  #remember(engine: FlowEngine): void {
+    const { time } = engine;
+    const states = engine.countStates();
+    const arrived = states[CarState.Arrived];
+    if (arrived > this.#arrived) this.lastArrivalAt = time;
+    const isEnd = arrived > this.#arrived && arrived === engine.trips.length;
+    this.#arrived = arrived;
     const last = this.history.at(-1);
-    if (!last || engine.time - last.time >= HISTORY_SECONDS - 1e-6) {
-      this.history.push({
-        time: engine.time,
-        driving: engine.countStates()[CarState.Driving],
-      });
-    }
+    const isDue = !last || time - last.time >= HISTORY_SECONDS - 1e-6;
+    if (!isDue && !isEnd) return;
+    this.history.push({
+      time,
+      driving: states[CarState.Driving],
+      arrived,
+      lostSeconds: this.#lostSeconds,
+      lostByLink: Float32Array.from(this.lost),
+    });
   }
 
   #sampleLane(engine: FlowEngine, lane: number): void {
@@ -131,6 +156,7 @@ export class FlowMetrics {
     }
     this.lost[link] += lost;
     this.blamed[head] += lost;
+    this.#lostSeconds += lost;
 
     const tail = this.#endOfQueue(engine, lane);
     if (tail === NONE) return;

@@ -40,7 +40,17 @@ export interface DemandOptions {
   windowStart: number;
   windowPeak: number;
   windowEnd: number;
+  peakShape: PeakShape;
+  /**
+   * How the cars are shared out between the exits, one weight per route tree;
+   * `null` = each car takes the exit it reaches first. The weights need not add
+   * up to anything; if all are 0 they count as `null`.
+   */
+  exitShares: readonly number[] | null;
 }
+
+/** How the departures crowd around the busiest moment. */
+export type PeakShape = 'even' | 'normal' | 'sharp';
 
 export const DEFAULT_DEMAND: Readonly<DemandOptions> = {
   areaPerCar: 380,
@@ -48,6 +58,8 @@ export const DEFAULT_DEMAND: Readonly<DemandOptions> = {
   windowStart: 8 * 3600,
   windowPeak: 8 * 3600 + 20 * 60,
   windowEnd: 9 * 3600,
+  peakShape: 'normal',
+  exitShares: null,
 };
 
 /** What demand reads of a building (`ts/world/items/building.ts`). */
@@ -72,7 +84,16 @@ interface Frontage {
   isReversed: boolean;
 }
 
-/** Turns buildings into trips to the exit each car reaches first. */
+/** Where a car starts, by which exit it leaves, and how long that takes. */
+interface Start extends Omit<Trip, 'departAt'> {
+  seconds: number;
+}
+
+/**
+ * Turns buildings into trips. The same random source gives the same cars at
+ * the same times whatever the roads and the exits are, so that two runs differ
+ * only by what was changed between them.
+ */
 export function createDemand(
   network: RoadNetwork,
   trees: readonly RouteTree[],
@@ -86,25 +107,115 @@ export function createDemand(
     buildingsWithoutRoad: 0,
     buildingsWithoutRoute: 0,
   };
+  const shares = options.exitShares?.some((share) => share > 0)
+    ? options.exitShares
+    : null;
+  const drivers: { departAt: number; starts: Start[] }[] = [];
   for (const building of buildings) {
     const found = nearestFrontage(frontages, building.center);
     if (!found) {
       demand.buildingsWithoutRoad++;
       continue;
     }
-    const start = fastestStart(network, trees, found);
-    if (!start) {
-      demand.buildingsWithoutRoute++;
-      continue;
-    }
+    const starts = startsFrom(network, trees, found).filter(
+      ({ route }) => !shares || shares[route] > 0,
+    );
+    if (starts.length === 0) demand.buildingsWithoutRoute++;
     const cars = carCount(building, options, rng);
     for (let i = 0; i < cars; i++) {
-      demand.trips.push({ departAt: departureTime(options, rng), ...start });
+      drivers.push({ departAt: departureTime(options, rng), starts });
     }
+  }
+  const detours =
+    shares &&
+    balanceExits(
+      drivers.map(({ starts }) => starts),
+      shares,
+    );
+  // Those who cannot leave were drawn too, and draw a lot too: so a closed
+  // road changes no other car.
+  for (const { departAt, starts } of drivers) {
+    const lot = detours ? rng() : 0;
+    if (starts.length === 0) continue;
+    const { link, position, route } = detours
+      ? drawStart(starts, detours, lot)
+      : fastest(starts);
+    demand.trips.push({ departAt, link, position, route });
   }
   // The sort is stable, so equal times keep the order of the buildings.
   demand.trips.sort((a, b) => a.departAt - b.departAt);
   return demand;
+}
+
+const fastest = (starts: readonly Start[]): Start =>
+  starts.reduce((best, start) => (start.seconds < best.seconds ? start : best));
+
+/** Exits that differ by less than this (s) are nearly the same to a driver. */
+const INDIFFERENCE = 5;
+/** The search for the balance begins as if drivers cared this little (s). */
+const FIRST_INDIFFERENCE = 600;
+const BALANCE_ROUNDS = 80;
+
+/**
+ * How likely a driver is to take each start: the faster the likelier.
+ * @param detours - Per route: seconds that count on top of the drive.
+ */
+function chances(
+  starts: readonly Start[],
+  detours: readonly number[],
+  indifference: number,
+): number[] {
+  const costs = starts.map(({ seconds, route }) => seconds + detours[route]);
+  const least = Math.min(...costs);
+  const weights = costs.map((cost) => Math.exp((least - cost) / indifference));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  return weights.map((weight) => weight / total);
+}
+
+/** @param lot - From 0 to 1. */
+function drawStart(
+  starts: readonly Start[],
+  detours: readonly number[],
+  lot: number,
+): Start {
+  let left = lot;
+  const index = chances(starts, detours, INDIFFERENCE).findIndex(
+    (chance) => (left -= chance) < 0,
+  );
+  return starts.at(index)!;
+}
+
+/**
+ * Shares the cars out between the exits so that they drive little further than
+ * the shares demand: a draw without regard to distance would send half the city
+ * against the other half. It finds the seconds that each exit must count extra
+ * until the drivers choose them in the right numbers (Sinkhorn's algorithm).
+ */
+function balanceExits(
+  drivers: readonly (readonly Start[])[],
+  shares: readonly number[],
+): number[] {
+  const total = shares.reduce((sum, share) => sum + share, 0);
+  const leaving = drivers.filter((starts) => starts.length > 0);
+  const detours = shares.map(() => 0);
+  for (let round = 0; round < BALANCE_ROUNDS; round++) {
+    const cooling = Math.min(1, (2 * round) / BALANCE_ROUNDS);
+    const indifference =
+      FIRST_INDIFFERENCE * (INDIFFERENCE / FIRST_INDIFFERENCE) ** cooling;
+    const cars = shares.map(() => 0);
+    for (const starts of leaving) {
+      chances(starts, detours, indifference).forEach(
+        (chance, i) => (cars[starts[i].route] += chance),
+      );
+    }
+    cars.forEach((count, route) => {
+      const wanted = (shares[route] / total) * leaving.length;
+      if (count > 0 && wanted > 0) {
+        detours[route] += indifference * Math.log(count / wanted);
+      }
+    });
+  }
+  return detours;
 }
 
 function indexFrontages(network: RoadNetwork): StaticIndex<Frontage> {
@@ -160,33 +271,34 @@ function nearestFrontage(
   return undefined;
 }
 
-/** The direction and the exit that take the least time from a house. */
-function fastestStart(
+/** Per exit that a house can reach: the direction that takes the least time. */
+function startsFrom(
   network: RoadNetwork,
   trees: readonly RouteTree[],
   { link, position }: HouseAccess,
-): Omit<Trip, 'departAt'> | undefined {
+): Start[] {
   const length = worldPixelsToMeters(link.length);
-  const starts = [{ link, position }];
+  const sides = [{ link, position }];
   if (link.opposite >= 0) {
-    starts.push({
+    sides.push({
       link: network.links[link.opposite],
       position: length - position,
     });
   }
-  let best: Omit<Trip, 'departAt'> | undefined;
-  let bestSeconds = Infinity;
-  for (const start of starts) {
-    const saved = (start.position / length) * start.link.travelSeconds;
-    trees.forEach((tree, route) => {
-      const seconds = tree.secondsToExit[start.link.id] - saved;
-      if (seconds < bestSeconds) {
-        bestSeconds = seconds;
-        best = { link: start.link.id, position: start.position, route };
-      }
-    });
-  }
-  return best;
+  const starts: Start[] = [];
+  trees.forEach((tree, route) => {
+    const perSide = sides.map((side) => ({
+      link: side.link.id,
+      position: side.position,
+      route,
+      seconds:
+        tree.secondsToExit[side.link.id] -
+        (side.position / length) * side.link.travelSeconds,
+    }));
+    const start = fastest(perSide);
+    if (start.seconds < Infinity) starts.push(start);
+  });
+  return starts;
 }
 
 /**
@@ -215,16 +327,27 @@ function groundArea(points: readonly XY[]): number {
   return worldPixelsToMeters(worldPixelsToMeters(Math.abs(doubled) / 2));
 }
 
-/** Few cars first, most at the peak, then fewer: a triangular distribution. */
+/**
+ * Few cars first, most at the peak, then fewer: a triangular distribution. A
+ * sharp peak has them closer to the busiest moment, an even one ignores it.
+ */
 function departureTime(
-  { windowStart, windowPeak, windowEnd }: DemandOptions,
+  { windowStart, windowPeak, windowEnd, peakShape }: DemandOptions,
   rng: RandomSource,
 ): number {
   const width = windowEnd - windowStart;
   if (width <= 0) return windowStart;
-  const rise = windowPeak - windowStart;
   const share = rng();
-  return share < rise / width
-    ? windowStart + Math.sqrt(share * width * rise)
-    : windowEnd - Math.sqrt((1 - share) * width * (width - rise));
+  if (peakShape === 'even') return windowStart + share * width;
+  const rise = windowPeak - windowStart;
+  const fall = width - rise;
+  const isBefore = share < rise / width;
+  // How far from the peak: 0 = at it, 1 = at the end of the window.
+  const distance =
+    1 -
+    (isBefore
+      ? Math.sqrt((share * width) / rise)
+      : Math.sqrt(((1 - share) * width) / fall));
+  const away = peakShape === 'sharp' ? distance ** 2 : distance;
+  return isBefore ? windowPeak - away * rise : windowPeak + away * fall;
 }

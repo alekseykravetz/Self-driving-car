@@ -43,7 +43,8 @@ describe('drawFlowCars', () => {
     const count = (method: string): number =>
       calls.filter((call) => call.method === method).length;
     expect(count('fill')).toBe(SPEED_BANDS.length);
-    expect(count('closePath')).toBe(CARS.length);
+    expect(count('moveTo')).toBe(CARS.length);
+    expect(count('lineTo')).toBe(3 * CARS.length);
   });
 
   it('keeps a far car large enough to be seen', () => {

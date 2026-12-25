@@ -60,3 +60,35 @@ describe('<time-chart>', () => {
     expect(text('to')).toBe('09:30');
   });
 });
+
+describe('<time-chart> with a second line', () => {
+  it('names both lines, fits both, and reads both at once', () => {
+    const chart = new TimeChartElement();
+    document.body.replaceChildren(chart);
+    const text = (part: string): string =>
+      chart.querySelector(`.time-chart-${part}`)!.textContent!;
+    const legend = chart.querySelector<HTMLElement>('.time-chart-legend')!;
+    chart.setPoints(POINTS, EIGHT, EIGHT + 3600);
+    expect(legend.hidden).toBe(true);
+    const points = [0, 3000, 4000].map((value, i) => ({
+      time: EIGHT + i * 60,
+      value,
+    }));
+    chart.setPoints(POINTS, EIGHT, EIGHT + 3600, {
+      points,
+      name: 'Kept',
+      ownName: 'This run',
+    });
+    expect(legend.hidden).toBe(false);
+    expect(legend.textContent).toMatch(/This run\s*Kept/);
+    expect(text('top')).toBe('5,000');
+    expect(text('readout')).toBe('Most: 1,234 at 08:02');
+    const slider = chart.querySelector('input')!;
+    slider.value = '1';
+    slider.dispatchEvent(new Event('input'));
+    expect(text('readout')).toBe('400 at 08:01 (Kept: 3,000)');
+    slider.value = '3';
+    slider.dispatchEvent(new Event('input'));
+    expect(text('readout')).toBe('300 at 08:03');
+  });
+});

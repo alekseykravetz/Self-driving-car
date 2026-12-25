@@ -1,5 +1,6 @@
 import type { Graph } from '../math/graph/graph.js';
 import { Point } from '../math/primitives/point.js';
+import type { VisibleWorldRect } from '../math/primitives/rect.js';
 import { ScaleIndicator } from '../viewport/scaleIndicator.js';
 import { scale } from '../math/utils.js';
 import { drawSegment } from '../rendering/segmentRenderer.js';
@@ -30,6 +31,17 @@ export interface MiniMapDrawOptions {
   compactScaleIndicator?: boolean;
   /** Whether to draw the scale-indicator overlay. Defaults to true. */
   showScaleIndicator?: boolean;
+  /**
+   * Draws the roads instead of the mini-map, on a context in world
+   * coordinates. For a page with a city so large that stroking its roads in
+   * every frame is too slow.
+   * @param zoom - World px per mini-map px.
+   */
+  drawRoads?: (
+    ctx: CanvasRenderingContext2D,
+    visible: VisibleWorldRect,
+    zoom: number,
+  ) => void;
 }
 
 /** Smallest world-to-minimap scale (most zoomed out). */
@@ -200,6 +212,7 @@ export class MiniMap {
       mainViewportZoom,
       compactScaleIndicator = true,
       showScaleIndicator = true,
+      drawRoads,
     } = options;
 
     if (mainViewportZoom !== undefined) {
@@ -237,7 +250,8 @@ export class MiniMap {
     const maxX = viewPoint.x + reach;
     const minY = viewPoint.y - reach;
     const maxY = viewPoint.y + reach;
-    for (const segment of this.#graph.segments) {
+    drawRoads?.(this.#ctx, { minX, minY, maxX, maxY }, 1 / this.#scaler);
+    for (const segment of drawRoads ? [] : this.#graph.segments) {
       const { p1, p2 } = segment;
       if (
         (p1.x < minX && p2.x < minX) ||

@@ -7,6 +7,14 @@ export interface TimePoint {
   value: number;
 }
 
+/** Another line to compare with. */
+export interface ReferenceLine {
+  points: readonly TimePoint[];
+  name: string;
+  /** What to call the chart's own line beside it. */
+  ownName: string;
+}
+
 const HALF_HOUR = 1800;
 
 /** The next round number: 1, 2 or 5 with zeros. */
@@ -24,6 +32,7 @@ const numberText = (value: number): string => value.toLocaleString('en-US');
  */
 export class TimeChartElement extends HTMLElement {
   #points: readonly TimePoint[] = [];
+  #reference: ReferenceLine | null = null;
   #from = 0;
   #to = HALF_HOUR;
   #top = 10;
@@ -43,6 +52,10 @@ export class TimeChartElement extends HTMLElement {
           <span class="time-chart-name">${name}</span>
           <output class="time-chart-readout"></output>
         </div>
+        <div class="time-chart-legend" hidden>
+          <span class="time-chart-key"></span>
+          <span class="time-chart-key time-chart-key--reference"></span>
+        </div>
         <div class="time-chart-body">
           <span class="time-chart-top"></span>
           <span class="time-chart-half"></span>
@@ -54,6 +67,7 @@ export class TimeChartElement extends HTMLElement {
               aria-hidden="true"
             >
               <path class="time-chart-area" />
+              <path class="time-chart-reference" />
               <path class="time-chart-line" />
             </svg>
             <span class="time-chart-hair" hidden></span>
@@ -95,13 +109,20 @@ export class TimeChartElement extends HTMLElement {
    * @param from - Where the axis begins (seconds since midnight).
    * @param to - Where it ends at least; it grows by half hours.
    */
-  setPoints(points: readonly TimePoint[], from: number, to: number): void {
-    const last = points.at(-1)?.time ?? from;
+  setPoints(
+    points: readonly TimePoint[],
+    from: number,
+    to: number,
+    reference: ReferenceLine | null = null,
+  ): void {
+    const all = [...points, ...(reference?.points ?? [])];
+    const last = Math.max(from, ...all.map(({ time }) => time));
     this.#points = points;
+    this.#reference = reference;
     this.#from = from;
     this.#to =
       last > to ? from + Math.ceil((last - from) / HALF_HOUR) * HALF_HOUR : to;
-    this.#top = roundUp(Math.max(0, ...points.map(({ value }) => value)));
+    this.#top = roundUp(Math.max(0, ...all.map(({ value }) => value)));
     if (this.#picked !== null && this.#picked >= points.length) {
       this.#picked = null;
     }
@@ -129,16 +150,27 @@ export class TimeChartElement extends HTMLElement {
     };
   }
 
-  #draw(): void {
-    const places = this.#points.map((point) => this.#place(point));
-    const line = places
+  #lineThrough(points: readonly TimePoint[]): string {
+    return points
+      .map((point) => this.#place(point))
       .map(({ x, y }, i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`)
       .join('');
+  }
+
+  #draw(): void {
+    const places = this.#points.map((point) => this.#place(point));
+    const line = this.#lineThrough(this.#points);
     const area = places.length
       ? `${line}L${places.at(-1)!.x.toFixed(2)} 100L${places[0].x.toFixed(2)} 100Z`
       : '';
     this.#find('line').setAttribute('d', line);
     this.#find('area').setAttribute('d', area);
+    const { points = [], name = '', ownName = '' } = this.#reference ?? {};
+    this.#find('reference').setAttribute('d', this.#lineThrough(points));
+    this.#find('legend').hidden = this.#reference === null;
+    const keys = this.querySelectorAll('.time-chart-key');
+    keys[0].textContent = ownName;
+    keys[1].textContent = name;
     this.#find('top').textContent = numberText(this.#top);
     this.#find('half').textContent = numberText(this.#top / 2);
     this.#find('from').textContent = clockText(this.#from, false);
@@ -164,7 +196,15 @@ export class TimeChartElement extends HTMLElement {
       dot.style.left = hair.style.left = `${x}%`;
       dot.style.top = `${y}%`;
       const when = `${numberText(point.value)} at ${clockText(point.time, false)}`;
-      text = this.#picked === null ? `Most: ${when}` : when;
+      const other = this.#reference?.points.find(
+        ({ time }) => Math.abs(time - point.time) < 30,
+      );
+      text =
+        this.#picked === null
+          ? `Most: ${when}`
+          : other
+            ? `${when} (${this.#reference!.name}: ${numberText(other.value)})`
+            : when;
     }
     this.#find('readout').textContent = text;
     this.#slider.setAttribute('aria-valuetext', text);

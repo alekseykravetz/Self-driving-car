@@ -87,3 +87,21 @@ describe('MiniMap.draw', () => {
     expect(roadStrokes()).toBe(1);
   });
 });
+
+describe('MiniMap with a painter of its own for the roads', () => {
+  it('leaves the roads to it, and tells it what is visible', () => {
+    const points = [new Point(0, 0), new Point(500, 0)];
+    const graph = new Graph(points, [new Segment(points[0], points[1])]);
+    const { miniMap, roadStrokes } = makeMiniMap(graph);
+    const seen: unknown[] = [];
+    miniMap.draw({
+      viewPoint: new Point(100, 0),
+      cars: [],
+      showScaleIndicator: false,
+      drawRoads: (_ctx, { minX, maxX }, zoom) => seen.push(minX, maxX, zoom),
+    });
+    expect(roadStrokes()).toBe(0);
+    // 200 px at scale 0.1, and 3 px more on each side for half a road.
+    expect(seen).toEqual([-930, 1130, 10]);
+  });
+});

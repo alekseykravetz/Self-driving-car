@@ -397,3 +397,47 @@ describe('a town full of cars', () => {
     expect(engine.freedCars).toBe(0);
   }, 30_000);
 });
+
+describe('two divided roads that cross', () => {
+  // Cars keep right, so the carriageways enclose a square of short roads.
+  const crossing = (half: number, lanes: number) => {
+    const [SW, SE] = [at(-half, half), at(half, half)];
+    const [NW, NE] = [at(-half, -half), at(half, -half)];
+    const arms = [
+      { in: at(-300, half), out: at(-300, -half), first: SW, second: SE },
+      { in: at(half, 300), out: at(-half, 300), first: SE, second: NE },
+      { in: at(300, -half), out: at(300, half), first: NE, second: NW },
+      { in: at(-half, -300), out: at(half, -300), first: NW, second: SW },
+    ];
+    const roads = arms.flatMap(({ in: start, first, second }, i) => [
+      into(start, { through: [start, first], lanes }),
+      into(first, { through: [first, second], lanes }),
+      outTo(second, { through: [second, arms[(i + 2) % 4].out], lanes }),
+    ]);
+    return { town: new Town(roads), arms };
+  };
+
+  it.each([
+    [7, 1],
+    [7, 2],
+    [8, 2],
+    [10, 1],
+    [10, 2],
+    [12, 1],
+  ])('never lock each other in: %i m, %i lanes', (half, lanes) => {
+    const { town, arms } = crossing(half, lanes);
+    const rng = mulberry32(1);
+    // All at once, from everywhere; most of them turn left.
+    const engine = town.start(
+      arms.flatMap((arm, i) =>
+        Array.from({ length: 40 }, (_, k) => {
+          const to = arms[(i + (rng() < 0.7 ? 3 : 2)) % 4].out;
+          const position = 285 - k * 7;
+          return town.queue(arm.in, arm.first, to, 1, { position });
+        }).flat(),
+      ),
+    );
+    runUntilEmpty(engine, 1000);
+    expect(engine.freedCars).toBe(0);
+  });
+});

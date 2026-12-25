@@ -141,6 +141,11 @@
   --color-accent-cyan-shadow: 0 2px 8px rgba(78, 205, 196, 0.35);
   --color-accent-sky: #8cf;
 
+  /* Colors — Roads that lose less / more time than in another run, as on the
+     map (`ts/simulator/rushHour/jamRenderer.ts`) */
+  --color-road-less: #1f6fe0;
+  --color-road-more: #d1201f;
+
   /* Colors — Decorative glows & gradients */
   --gradient-card-sheen: linear-gradient(
     160deg,

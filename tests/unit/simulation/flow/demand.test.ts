@@ -212,3 +212,121 @@ describe('createDemand: when cars leave', () => {
     expect(run(5)).not.toEqual(run(6));
   });
 });
+
+describe('createDemand: the shape of the peak', () => {
+  const near = (peakShape: DemandOptions['peakShape']): number => {
+    const { trips } = demandOf(
+      [{ through: [WEST, EAST] }, OUT_OF_TOWN],
+      Array.from({ length: 300 }, () => house(700, 200, 3800)),
+      { peakShape },
+    );
+    const { windowStart, windowEnd, windowPeak } = DEFAULT_DEMAND;
+    for (const { departAt } of trips) {
+      expect(departAt).toBeGreaterThanOrEqual(windowStart);
+      expect(departAt).toBeLessThanOrEqual(windowEnd);
+    }
+    const isNear = trips.filter(
+      ({ departAt }) => Math.abs(departAt - windowPeak) < 300,
+    );
+    return isNear.length / trips.length;
+  };
+
+  it('is flat, a peak, or a sharp one', () => {
+    // Ten of sixty minutes.
+    expect(near('even')).toBeCloseTo(1 / 6, 1);
+    expect(near('normal')).toBeGreaterThan(1.5 * near('even'));
+    expect(near('sharp')).toBeGreaterThan(1.5 * near('normal'));
+  });
+});
+
+describe('createDemand: shares of the exits', () => {
+  const [LEFT, MIDDLE, RIGHT]: Vertex[] = [
+    [0, 0],
+    [14000, 0],
+    [28000, 0],
+  ];
+  const roads: TestRoad[] = [
+    { through: [LEFT, MIDDLE], highwayType: 'primary' },
+    { through: [MIDDLE, RIGHT], highwayType: 'primary' },
+    { through: [MIDDLE, [14000, 7000]] },
+  ];
+  // Evenly along the road; most of them nearer the left end.
+  const houses = Array.from({ length: 200 }, (_, i) =>
+    house(500 + i * 90, 200, 3800),
+  );
+  const town = (exitShares: number[] | null): Demand =>
+    demandOf(roads, houses, { exitShares });
+  const carsTo = ({ trips }: Demand, route: number): number =>
+    trips.filter((trip) => trip.route === route).length;
+  const nearest = town(null);
+
+  it('are met, whatever the numbers add up to', () => {
+    for (const [a, b] of [
+      [3, 1],
+      [10, 90],
+      [50, 50],
+    ]) {
+      const demand = town([a, b]);
+      expect(carsTo(demand, 0) / demand.trips.length).toBeCloseTo(
+        a / (a + b),
+        1,
+      );
+    }
+  });
+
+  it('send those who live nearest to each exit', () => {
+    const { trips } = town([50, 50]);
+    // Hardly anybody drives past somebody who drives the other way.
+    const wrong = trips.filter(
+      (trip) =>
+        nearest.trips.find((other) => other.departAt === trip.departAt)!
+          .route !== trip.route,
+    );
+    const moved = Math.abs(carsTo(nearest, 0) - trips.length / 2);
+    expect(wrong.length).toBeLessThan(moved + trips.length * 0.05);
+  });
+
+  it('close an exit with 0, and count for nothing if all are 0', () => {
+    expect(carsTo(town([0, 7]), 0)).toBe(0);
+    expect(town([0, 0]).trips).toEqual(nearest.trips);
+  });
+
+  it('change no departure', () => {
+    const times = ({ trips }: Demand) => trips.map(({ departAt }) => departAt);
+    expect(times(town([10, 90]))).toEqual(times(nearest));
+  });
+});
+
+describe('createDemand: a closed road', () => {
+  it('takes away only the cars that have no way out left', () => {
+    const [A, B, C]: Vertex[] = [WEST, EAST, EXIT];
+    const network = compileRoadNetwork(
+      graphOf(
+        { through: [A, B] },
+        { through: [B, C], highwayType: 'primary' },
+        { through: [B, [1400, 1400]] },
+      ),
+    );
+    const exits = findCityExits(network);
+    const houses = [
+      house(300, 200, 1900),
+      house(1300, 900, 1900),
+      house(500, 200, 1900),
+    ];
+    const run = (closed: number[]): Demand =>
+      createDemand(
+        network,
+        buildRouteTrees(network, exits, new Set(closed)),
+        houses,
+        DEFAULT_DEMAND,
+        mulberry32(1),
+      );
+    const open = run([]);
+    // Who lives on a closed road can still drive out of it.
+    const ownRoad = [linkBetween(network, A, B), linkBetween(network, B, A)];
+    expect(run(ownRoad.map(({ id }) => id))).toEqual(open);
+    const wayOut = run([linkBetween(network, B, C).id]);
+    expect(wayOut.trips).toEqual([]);
+    expect(wayOut.buildingsWithoutRoute).toBe(3);
+  });
+});

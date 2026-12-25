@@ -44,6 +44,10 @@ describe('RushHourRun', () => {
       areaPerCar: 380,
       windowStart: 8 * 3600,
       windowEnd: 9 * 3600,
+      windowPeak: 8 * 3600 + 20 * 60,
+      peakShape: 'normal',
+      exitShares: null,
+      closedRoads: [],
     });
   });
 
@@ -86,9 +90,11 @@ describe('RushHourRun', () => {
     const run = runOf(TOWN);
     const before = run.counts().total;
     run.restart({
+      ...DEFAULT_RUSH_HOUR,
       areaPerCar: 190,
       windowStart: 7 * 3600,
       windowEnd: 7.5 * 3600,
+      windowPeak: 7.1 * 3600,
     });
     expect(run.counts().total).toBeGreaterThan(before);
     expect(run.counts().time).toBe(7 * 3600);
@@ -140,5 +146,62 @@ describe('RushHourRun', () => {
   it('counts the buildings that cannot send a car', () => {
     const run = runOf({ ...TOWN, buildings: [house(100), house(5000)] });
     expect(run.buildingsLeftOut).toBe(1);
+  });
+});
+
+describe('RushHourRun: what can be changed between two runs', () => {
+  const metres = (x: number, y: number): [number, number] => [x * 14, y * 14];
+  const [A, B, C] = [metres(0, 0), metres(500, 0), metres(1000, 0)];
+  const town: RushHourWorld = {
+    graph: graphOf(
+      { through: [A, B], highwayType: 'primary', name: 'Main' },
+      { through: [B, C], highwayType: 'primary', ref: '4' },
+      { through: [B, metres(500, 500)] },
+    ),
+    buildings: [house(100), house(300)],
+  };
+
+  it('names the exits and counts their cars', () => {
+    const plans = runOf(town).exitPlans();
+    expect(plans.map(({ name, point }) => [name, point.x])).toEqual([
+      ['Main', 0],
+      ['4', 14000],
+    ]);
+    expect(plans[0].cars).toBeGreaterThan(0);
+    expect(plans[1].cars).toBe(0);
+  });
+
+  it('closes a road in both directions', () => {
+    const run = runOf(town);
+    const road = run.roadAt({ x: 250 * 14, y: 30 }, 100)!;
+    expect(run.roadAt({ x: 250 * 14, y: 300 }, 100)).toBeUndefined();
+    const sideStreet = [house(500)].map(({ base }) => ({
+      base,
+      center: new Point(500 * 14 + 200, 250 * 14),
+    }));
+    const other = runOf({ ...town, buildings: sideStreet });
+    expect(other.exitPlans().map(({ cars }) => cars > 0)).toEqual([
+      true,
+      false,
+    ]);
+    other.restart({ ...DEFAULT_RUSH_HOUR, closedRoads: [road] });
+    expect(other.exitPlans().map(({ cars }) => cars > 0)).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it('keeps a record that the next run does not touch', () => {
+    const run = runOf(TOWN);
+    while (!run.isFinished) run.advance(7);
+    const { record } = run;
+    const last = record.metrics.history.at(-1)!;
+    expect(last.arrived).toBe(record.cars);
+    expect(record.metrics.lastArrivalAt).toBeCloseTo(last.time);
+    run.restart({ ...DEFAULT_RUSH_HOUR, areaPerCar: 760 });
+    expect(record.metrics.history.at(-1)).toBe(last);
+    expect(run.record.metrics.history).toHaveLength(1);
+    expect(run.record.cars).toBeLessThan(record.cars);
+    expect(record.settings.areaPerCar).toBe(380);
   });
 });

@@ -315,6 +315,9 @@ DOM-free functions shared by all canvas-based simulators (TrainingSimulator, Tra
 | `flow/speedBands.ts`                      | The four colours of a car, by its share of the speed of its road                                                        |
 | `flow/flowMetrics.ts`                     | `FlowMetrics.sample(engine)`: time lost per road, the longest queue before its end, and the cars on the road per minute |
 | `flow/worstPlaces.ts`                     | `findWorstPlaces(...)`: the junctions that cost the most time, with street names and a cause                            |
+| `flow/runComparison.ts`                   | `compareRuns(kept, current)`: two runs up to the same minute, in numbers and per road                                   |
+| `flow/roadPicker.ts`                      | `RoadPicker.roadAt(point, reach)`: the road under a press on the map                                                    |
+| `flow/roadNames.ts`                       | `roadNameOf(link)`: the street name in the signage language, else the road number                                       |
 | `ts/simulator/rendering/layoutManager.ts` | Where the canvases go: `computeSimulatorLayout` (pure) and the function that applies it (page code)                     |
 
 ### 5d. Reusable Simulator Core (`ts/simulator/core/`, `ts/simulator/traffic/`, `ts/simulator/racing/`)
@@ -331,7 +334,8 @@ built on it (Live Traffic Jam, Racing).
 | `ts/ui/organisms/trafficPanelTemplate.ts` | HTML template string for the traffic panel (lives beside `trafficPanel.ts`)                                                                                                                          |
 | `rushHour/rushHourSimulator.ts`           | Rush Hour: gives `RushHourRun` time, draws its cars and connects `<rush-hour-panel>`                                                                                                                 |
 | `rushHour/flowCarsRenderer.ts`            | `drawFlowCars(ctx, cars, zoom)`: the car sprite close by, plain rectangles with one fill per colour from far away                                                                                    |
-| `rushHour/jamRenderer.ts`                 | `drawRoadSpeeds(...)`: roads in the colour of their average speed; `drawPlacePins(...)`: the numbers of the worst places                                                                             |
+| `rushHour/jamRenderer.ts`                 | What is drawn over the roads: average speed, change against a kept run, closed roads, and the pins of places and exits                                                                               |
+| `rushHour/cityPicture.ts`                 | `CityPicture`: the world without its traffic, from bitmaps when far away                                                                                                                             |
 | `racing/raceSimulator.ts`                 | Racing mode: competitive race from Start to Target markings with AI opponents, corridor progress tracking, countdown                                                                                 |
 | `racing/racePanel.ts`                     | Race-specific DOM construction, statistics panel, restart button, countdown UI                                                                                                                       |
 
@@ -468,6 +472,8 @@ into three layers under `ts/ui/`:
 | `trafficPanelTemplate.ts`             | —                               | HTML template for the traffic panel                                                                            |
 | `rushHourPanel.ts`                    | `<rush-hour-panel>`             | Rush Hour side panel: clock and counters, settings, worst places, colours, speed of time, actions              |
 | `rushHourPanelTemplate.ts`            | —                               | HTML template for the Rush Hour panel                                                                          |
+| `rushHourExits.ts`                    | —                               | The list of city exits in the Rush Hour panel, with their cars and shares                                      |
+| `rushHourComparison.ts`               | —                               | The table that sets a kept run beside the current one                                                          |
 | `storePanel.ts`                       | `<store-panel>`                 | Landing-page read-only viewer/manager                                                                          |
 | `storePanelTemplate.ts`               | —                               | HTML template for the store panel                                                                              |
 | `worldSetup.ts`                       | `<world-setup>`                 | Frame of a page's controls: pickers, tool rail and menus, playback bar; places the other toolbars in its slots |

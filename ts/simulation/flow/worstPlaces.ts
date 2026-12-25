@@ -1,7 +1,7 @@
 import type { XY } from '../../math/serialization.js';
 import { metersToWorldPixels } from '../../math/worldUnits.js';
-import { streetNameOf } from '../../world/signageLanguage.js';
 import type { FlowMetrics } from './flowMetrics.js';
+import { roadNameOf } from './roadNames.js';
 import type { RoadLink, RoadNetwork } from './roadNetwork.js';
 import type { TrafficControl } from './trafficControl.js';
 
@@ -106,13 +106,9 @@ function namesAt(
   { links, nodes }: RoadNetwork,
   link: RoadLink,
 ): Pick<JamPlace, 'street' | 'crossStreet'> {
-  const nameOf = ({ segments }: RoadLink): string | undefined =>
-    segments
-      .map((segment) => streetNameOf(segment) ?? segment.ref)
-      .find((name) => name);
   const { incoming, outgoing } = nodes[link.to];
-  const names = [...outgoing, ...incoming].map((id) => nameOf(links[id]));
-  const street = nameOf(link);
+  const names = [...outgoing, ...incoming].map((id) => roadNameOf(links[id]));
+  const street = roadNameOf(link);
   return {
     street,
     crossStreet: names.find((name) => name && name !== street),

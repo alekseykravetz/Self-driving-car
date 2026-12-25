@@ -28,6 +28,9 @@ describe('<rush-hour-panel>', () => {
       areaPerCar: 380,
       windowStart: 28800,
       windowEnd: 32400,
+      windowPeak: 30000,
+      peakShape: 'normal',
+      exitShares: null,
     });
   });
 
@@ -40,6 +43,10 @@ describe('<rush-hour-panel>', () => {
       areaPerCar: 200,
       windowStart: 28800,
       windowEnd: 30600,
+      // Still a third of the way through.
+      windowPeak: 29400,
+      peakShape: 'normal',
+      exitShares: null,
     });
     expect(panel.settings.areaPerCar).toBe(200);
   });
@@ -56,6 +63,110 @@ describe('<rush-hour-panel>', () => {
     expect(panel.settings.windowEnd).toBeGreaterThan(
       panel.settings.windowStart,
     );
+  });
+
+  it('takes the busiest moment, inside the window', () => {
+    type('rushWindowPeak', '08:45');
+    expect(panel.settings.windowPeak).toBe(8.75 * 3600);
+    type('rushWindowPeak', '11:00');
+    expect(find<HTMLInputElement>('rushWindowPeak').value).toBe('09:00');
+    const press = (shape: string): void =>
+      panel.querySelector<HTMLElement>(`[data-peak="${shape}"]`)!.click();
+    press('even');
+    expect(panel.settings.peakShape).toBe('even');
+    expect(find<HTMLInputElement>('rushWindowPeak').disabled).toBe(true);
+    press('sharp');
+    expect(find<HTMLInputElement>('rushWindowPeak').disabled).toBe(false);
+  });
+
+  it('shares the cars out between the exits, from what they have now', () => {
+    const listener = vi.fn();
+    panel.setSettingsListener(listener);
+    panel.setExits([
+      { name: 'Harbour', cars: 750 },
+      { name: undefined, cars: 250 },
+    ]);
+    const inputs = [
+      ...panel.querySelectorAll<HTMLInputElement>('.rush-exit input'),
+    ];
+    const list = find('rushExits').textContent;
+    expect(list).toContain('Harbour');
+    expect(list).toContain('750 cars');
+    expect(inputs.map(({ hidden }) => hidden)).toEqual([true, true]);
+    panel.querySelector<HTMLElement>('[data-exits="shares"]')!.click();
+    expect(panel.settings.exitShares).toEqual([75, 25]);
+    inputs[1].value = '140';
+    inputs[1].dispatchEvent(new Event('change', { bubbles: true }));
+    expect(listener).toHaveBeenLastCalledWith(
+      expect.objectContaining({ exitShares: [75, 100] }),
+    );
+    panel.setPlan(1000, 2, 0, null);
+    expect(find('rushPlan').textContent).toContain('shared out between 2');
+    panel.forgetExitShares();
+    expect(panel.settings.exitShares).toBeNull();
+    expect(inputs.map(({ hidden }) => hidden)).toEqual([true, true]);
+  });
+
+  it('lists the closed roads, and reports the one to open', () => {
+    const open = vi.fn();
+    const pick = vi.fn();
+    panel.setOpenRoadListener(open);
+    panel.setPickRoadListener(pick);
+    find('rushPickRoad').click();
+    expect(pick).toHaveBeenCalledOnce();
+    panel.setPickingRoad(true);
+    expect(find('rushPickRoad').getAttribute('aria-pressed')).toBe('true');
+    panel.setClosedRoads(['<b>Main</b>', undefined]);
+    expect(panel.querySelector('#rushClosed b')).toBeNull();
+    const buttons = panel.querySelectorAll<HTMLElement>('#rushClosed button');
+    expect(buttons).toHaveLength(2);
+    buttons[1].click();
+    expect(open).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('sets a kept run beside this one', () => {
+    const change = panel.querySelector<HTMLButtonElement>(
+      '[data-overlay="change"]',
+    )!;
+    expect(change.disabled).toBe(true);
+    const settings = { ...panel.settings, closedRoads: [] };
+    const current = { ...settings, closedRoads: [4] };
+    panel.setKeptRun({ settings, current, comparison: null });
+    expect(find('rushCompare').hidden).toBe(true);
+    expect(find('rushCompareHint').textContent).toContain('is kept');
+    const kept = {
+      cars: 9000,
+      lostSeconds: 100 * 3600,
+      lostPerCar: 40,
+      mostDriving: 3000,
+      arrived: 9000,
+      lastArrivalAt: 10 * 3600,
+    };
+    panel.setKeptRun({
+      settings,
+      current,
+      comparison: {
+        until: null,
+        kept,
+        current: {
+          ...kept,
+          lostSeconds: 88 * 3600,
+          arrived: 8000,
+          lastArrivalAt: null,
+        },
+        change: new Float32Array(),
+      },
+    });
+    const cells = [...find('rushCompare').querySelectorAll('tbody tr')].map(
+      (row) => [...row.children].map((cell) => cell.textContent!.trim()),
+    );
+    expect(cells).toContainEqual(['Time lost', '100 h', '88 h (−12%)']);
+    expect(cells).toContainEqual(['Last car left', '10:00', '—']);
+    expect(find('rushThisSettings').textContent).toContain('1 closed road');
+    expect(change.disabled).toBe(false);
+    panel.setKeptRun(null);
+    expect(find('rushCompare').hidden).toBe(true);
+    expect(find('rushForgetBtn').hidden).toBe(true);
   });
 
   it('names the main action after the state, and locks the settings', () => {

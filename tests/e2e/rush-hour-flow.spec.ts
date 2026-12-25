@@ -1,11 +1,98 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { watch } from './pageProblems.js';
 
 /** The Rush Hour page: a city drives out, from the first Start to a Reset. */
 
 const count = async (page: Page, id: string): Promise<number> =>
   Number((await page.locator(`#${id}`).innerText()).replaceAll(',', ''));
+
+/** Opens the page with a big imported city, ready to start. */
+async function openCity(page: Page): Promise<void> {
+  await page.addInitScript(() =>
+    localStorage.setItem('store:activeWorld', 'store:Ashkelon_city.world'),
+  );
+  await page.goto('/html/rush-hour.html', { waitUntil: 'load' });
+  await expect(page.locator('#rushPlan')).toContainText('9 city exits', {
+    timeout: 60_000,
+  });
+}
+
+test('two mornings are compared: one with a closed road', async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watch(page);
+  await openCity(page);
+  const start = page.locator('#rushStartBtn');
+  const run = async (): Promise<void> => {
+    await page.locator('[data-tab="jams"]').click();
+    await start.click();
+    await expect(page.locator('.rush-place').first()).toBeVisible({
+      timeout: 60_000,
+    });
+    await start.click();
+  };
+  await page.locator('[data-speed="60"]').click();
+  await run();
+  const change = page.locator('[data-overlay="change"]');
+  await expect(change).toBeDisabled();
+  await page.locator('#rushKeepBtn').click();
+  // The first place on the list comes to the middle of the map.
+  await page.locator('.rush-place').first().click();
+  await page.locator('#rushResetBtn').click();
+
+  // Close the road at that place, and open it again.
+  await page.locator('[data-tab="morning"]').click();
+  const closed: Locator = page.locator('#rushClosed li');
+  const pressMiddle = async (): Promise<void> => {
+    const { width, height } = await page.evaluate(() => {
+      const { clientWidth, clientHeight } =
+        document.querySelector<HTMLElement>('#gameCanvas')!;
+      return { width: clientWidth, height: clientHeight };
+    });
+    await page.locator('#gameCanvas').click({
+      position: { x: width / 2, y: height / 2 },
+    });
+  };
+  await pressMiddle();
+  await expect(closed).toHaveCount(0);
+  await page.locator('#rushPickRoad').click();
+  await pressMiddle();
+  await expect(closed).toHaveCount(1);
+  await pressMiddle();
+  await expect(closed).toHaveCount(0);
+  await pressMiddle();
+  await expect(closed).toHaveCount(1);
+  await page.locator('#rushPickRoad').click();
+
+  await run();
+  await expect(page.locator('#rushCompare')).toBeVisible();
+  await expect(page.locator('#rushThisSettings')).toContainText(
+    '1 closed road',
+  );
+  await change.click();
+  await expect(change).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#rushForgetBtn').click();
+  await expect(page.locator('#rushCompare')).toBeHidden();
+  await expect(change).toHaveAttribute('aria-pressed', 'false');
+
+  expect(problems.errors).toEqual([]);
+  expect(problems.failedRequests).toEqual([]);
+});
+
+test('the cars are shared out between the exits', async ({ page }) => {
+  await openCity(page);
+  const rows = page.locator('.rush-exit');
+  await expect(rows).toHaveCount(9);
+  await page.locator('[data-exits="shares"]').click();
+  const shares = page.locator('.rush-exit-share');
+  for (let i = 0; i < 9; i++) {
+    await shares.nth(i).fill(i < 2 ? '50' : '0');
+    await shares.nth(i).press('Tab');
+  }
+  await expect(rows.nth(2)).toContainText(/(^|\D)0 cars/);
+  await expect(rows.nth(0)).toContainText(/4,[5-8]\d\d cars/);
+  await expect(page.locator('#rushStartBtn')).toBeEnabled();
+});
 
 test('a city drives out, stops and starts again', async ({ page }) => {
   test.setTimeout(120_000);

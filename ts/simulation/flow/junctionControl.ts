@@ -76,6 +76,7 @@ interface Pass extends Crossing {
 interface Claim extends Crossing {
   car: number;
   distance: number;
+  precedence: number;
   madeAt: number;
 }
 
@@ -85,6 +86,8 @@ type Answer = 'yes' | 'occupied' | 'no-room' | 'too-early';
 interface Wish extends Crossing {
   /** Metres to the middle of the junction. */
   distance: number;
+  /** Of the movement, or of the way into the wide junction it belongs to. */
+  precedence: number;
 }
 
 /**
@@ -96,7 +99,8 @@ interface Wish extends Crossing {
  *
  * Lanes count: cars that enter the same road in two lanes do not meet.
  *
- * Junctions too close together to stop between are asked for together.
+ * Junctions too close together to stop between are asked for together, and so
+ * are all parts of a wide one where two divided roads cross.
  */
 export class JunctionControl {
   /** Per car: metres to the line where it has to stop; `Infinity` = go. */
@@ -198,6 +202,7 @@ export class JunctionControl {
    * again from its new lane.
    */
   letGoOfPasses(car: number): boolean {
+    if (this.#isInside(this.#traffic.link[car])) return false;
     const braking = brakingDistance(this.#traffic.speed[car]);
     const passes = this.#passesOf[car];
     for (const { at, movement } of passes) {
@@ -254,6 +259,11 @@ export class JunctionControl {
 
   // ── Who asks, in which order ─────────────────────────
 
+  /** Between the carriageways of a wide junction, where nobody may wait. */
+  #isInside(link: number): boolean {
+    return this.#rules.insideJunction.has(link);
+  }
+
   #reach(car: number): number {
     const speed = this.#traffic.speed[car];
     return brakingDistance(speed) + speed * EXTRA_REACH_SECONDS + EXTRA_REACH;
@@ -272,7 +282,8 @@ export class JunctionControl {
       for (; car !== NONE; car = behind[car]) {
         const distance = linkLength[link] - position[car];
         const isNear =
-          target - position[car] < this.#reach(car) + PLENTY_OF_ROOM / 4;
+          target - position[car] < this.#reach(car) + PLENTY_OF_ROOM / 4 ||
+          this.#isInside(link);
         if (!isNear) {
           // It fell back behind a jam: what it was promised is free again.
           if (this.#passesOf[car].length === 0) break;
@@ -319,6 +330,9 @@ export class JunctionControl {
     let lane = this.#traffic.lane[car];
     let start = -position[car];
     let leader = ahead[car];
+    // The line before the wide junction the walk is in, or before the next one.
+    let entry = NaN;
+    let entryPrecedence = 0;
     for (;;) {
       const next = nextLink(car, link);
       const movement = this.#movementOf(link, next);
@@ -331,10 +345,20 @@ export class JunctionControl {
         this.#stop(car, isLineFirst ? line : toLight);
         return;
       }
+      const isInside = this.#isInside(link);
+      if (!isInside) {
+        entry = line;
+        entryPrecedence = movement?.precedence ?? 0;
+      }
+      // `NaN` when the car is in the junction already: it has to get out.
+      const canStayOut = entry > 0 && entry >= braking;
+      const precedence =
+        isInside && canStayOut ? entryPrecedence : (movement?.precedence ?? 0);
       const last = wishes[wishes.length - 1];
       const hasPlaceToStop =
-        !last ||
-        distance > last.distance + last.movement.clearance + carLength * 2;
+        !isInside &&
+        (!last ||
+          distance > last.distance + last.movement.clearance + carLength * 2);
       if (line > reach && hasPlaceToStop) {
         this.#dropBeyond(car, distance - 1);
         break;
@@ -347,7 +371,13 @@ export class JunctionControl {
         return;
       }
       if (movement) {
-        const wish: Wish = { movement, fromLane: lane, toLane, distance };
+        const wish: Wish = {
+          movement,
+          fromLane: lane,
+          toLane,
+          distance,
+          precedence,
+        };
         const isBehindStopped =
           this.#isStopped(leader) || this.#isStopped(heldBy[car]);
         if (this.#passOf(car, movement)) {
@@ -357,8 +387,8 @@ export class JunctionControl {
             !this.#hasRoom(car, wish) ||
             // In a jam a pass is soon in the way of those who take turns.
             (speed[car] < JAM_SPEED && this.#isClaimed(car, wish));
-          if (isUseless && line > 0 && line >= braking) {
-            this.#stop(car, line);
+          if (isUseless && canStayOut) {
+            this.#stop(car, entry);
             return;
           }
         } else {
@@ -367,7 +397,7 @@ export class JunctionControl {
             : this.#answer(car, wish, wishes);
           if (answer !== 'yes') {
             if (!this.#insist(car, wish, answer)) {
-              this.#stop(car, line);
+              this.#stop(car, canStayOut ? entry : line);
               return;
             }
           }
@@ -459,7 +489,7 @@ export class JunctionControl {
       const meeting = this.#meeting(wish, claim);
       if (meeting === 'none') continue;
       const isMerging = meeting === 'merge';
-      if (!this.#givesWayTo(car, movement, claim)) continue;
+      if (!this.#givesWayTo(car, wish, claim)) continue;
       // Leave it the time to get going.
       const spare = distance - speed * TIME_TO_START;
       if (!isMerging || !this.#fits(spare, speed, claim.distance, 0)) {
@@ -475,7 +505,11 @@ export class JunctionControl {
   }
 
   /** Whether a car lets the one at the line of another road go first. */
-  #givesWayTo(car: number, movement: Movement, claim: Claim): boolean {
+  #givesWayTo(
+    car: number,
+    { movement, precedence }: Wish,
+    claim: Claim,
+  ): boolean {
     const isImpatient = this.#isImpatient(car);
     const isOtherImpatient = this.#isImpatient(claim.car);
     if (isImpatient !== isOtherImpatient) return isOtherImpatient;
@@ -484,7 +518,7 @@ export class JunctionControl {
       claim.movement.to === movement.to &&
       this.#traffic.speed[car] < JAM_SPEED &&
       !movement.onRing;
-    const lead = claim.movement.precedence - movement.precedence;
+    const lead = claim.precedence - precedence;
     if (!isImpatient && !isTakingTurns && lead !== 0) return lead > 0;
     const delay = this.#waitsSince[claim.car] - this.#waitsSince[car];
     // Neither waits: `Infinity - Infinity`.
@@ -506,7 +540,8 @@ export class JunctionControl {
 
   /** Whether the car could stand behind the junction without blocking it. */
   #hasRoom(car: number, { movement, toLane, distance }: Wish): boolean {
-    if (!movement.keepsClear) return true;
+    // It needs a place behind the whole junction, which it asks for as well.
+    if (!movement.keepsClear || this.#isInside(movement.to)) return true;
     const { carLength, odometer, speed } = this.#traffic;
     const place = carLength + STANDSTILL_GAP;
     let needed = movement.clearance + place;
@@ -514,7 +549,8 @@ export class JunctionControl {
     for (const pass of this.#passes[movement.node]) {
       const other = pass.at - odometer[pass.car];
       if (pass.car === car || pass.toLane !== toLane) continue;
-      if (other > 0 && other < distance) needed += place;
+      const isFirst = other < distance || this.#isInside(pass.movement.from);
+      if (other > 0 && isFirst) needed += place;
     }
     const leader = this.#leaderBehind(car, toLane);
     if (leader === NONE) return true;
@@ -606,8 +642,9 @@ export class JunctionControl {
     while (wishes.length > 0) {
       const { movement, distance } = wishes[wishes.length - 1];
       if (
-        !movement.keepsClear ||
-        stopIn - carLength >= distance + movement.clearance
+        !this.#isInside(movement.to) &&
+        (!movement.keepsClear ||
+          stopIn - carLength >= distance + movement.clearance)
       ) {
         break;
       }

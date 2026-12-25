@@ -60,10 +60,13 @@ interface RouteCandidate {
 /**
  * Fastest routes from every link to one exit: Dijkstra from the exit
  * backwards. It walks links, not nodes, so a forbidden turn stays forbidden.
+ * @param closed - Links that nobody may turn into. Who lives on one of them can
+ * still drive out.
  */
 export function buildRouteTree(
   network: RoadNetwork,
   exit: CityExit,
+  closed: ReadonlySet<number> = new Set(),
 ): RouteTree {
   const { links } = network;
   const nextLink = new Int32Array(links.length).fill(-1);
@@ -85,6 +88,7 @@ export function buildRouteTree(
     // A faster way pushes a new entry; the slower one is skipped here.
     if (isSettled[link]) continue;
     isSettled[link] = 1;
+    if (closed.has(link)) continue;
     for (const previous of links[link].previousLinks) {
       const total = seconds + links[previous].travelSeconds;
       if (total >= secondsToExit[previous]) continue;
@@ -100,8 +104,9 @@ export function buildRouteTree(
 export function buildRouteTrees(
   network: RoadNetwork,
   exits: readonly CityExit[],
+  closed?: ReadonlySet<number>,
 ): RouteTree[] {
-  return exits.map((exit) => buildRouteTree(network, exit));
+  return exits.map((exit) => buildRouteTree(network, exit, closed));
 }
 
 /**

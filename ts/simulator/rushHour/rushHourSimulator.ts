@@ -4,10 +4,18 @@ import { zoomViewBindings } from '../../input/viewShortcuts.js';
 import { Point } from '../../math/primitives/point.js';
 import type { VisibleWorldRect } from '../../math/primitives/rect.js';
 import { mulberry32, parseSeed, scale } from '../../math/utils.js';
-import { SIMULATION_FPS } from '../../math/worldUnits.js';
+import type { XY } from '../../math/serialization.js';
+import { LANE_WIDTH_PX, SIMULATION_FPS } from '../../math/worldUnits.js';
 import { wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
 import type { PlacedCar } from '../../simulation/flow/carPlacement.js';
+import { roadNameOf } from '../../simulation/flow/roadNames.js';
+import { compareRuns } from '../../simulation/flow/runComparison.js';
+import type { RunComparison } from '../../simulation/flow/runComparison.js';
 import { RushHourRun } from '../../simulation/flow/rushHourRun.js';
+import type {
+  RunRecord,
+  RushHourSettings,
+} from '../../simulation/flow/rushHourRun.js';
 import type { JamPlace } from '../../simulation/flow/worstPlaces.js';
 import { SPEED_BANDS } from '../../simulation/flow/speedBands.js';
 import { StoreManager } from '../../store/storeManager.js';
@@ -21,14 +29,22 @@ import type {
   RushHourOverlay,
   RushHourState,
 } from '../../ui/organisms/rushHourPanel.js';
+import { exitLetter } from '../../ui/organisms/rushHourExits.js';
 import { loadWorldOrEmpty } from '../../world/loader/loadWorld.js';
 import { Light } from '../../world/markings/light.js';
 import type { World } from '../../world/world.js';
 import { SimulatorShell } from '../core/simulatorShell.js';
 import type { LayoutArrangement } from '../rendering/layoutManager.js';
 import type { SimulatorPageHost } from '../views/simulatorPageHost.js';
+import { CityPicture } from './cityPicture.js';
 import { drawFlowCars } from './flowCarsRenderer.js';
-import { drawPlacePins, drawRoadSpeeds } from './jamRenderer.js';
+import {
+  drawClosedRoads,
+  drawExitPins,
+  drawPlacePins,
+  drawRoadChanges,
+  drawRoadSpeeds,
+} from './jamRenderer.js';
 
 /** How many times faster than real time the city runs at first. */
 const DEFAULT_SPEED = 10;
@@ -41,6 +57,8 @@ const PLACE_ZOOM = 8;
 const PLACES_LISTED = 8;
 /** Milliseconds between two looks at where the time is lost. */
 const JAMS_INTERVAL = 1000;
+/** Screen pixels by which a press may miss a road. */
+const PICK_REACH = 12;
 
 /**
  * RushHourSimulator — the "Rush Hour" page: every house of a city sends its
@@ -57,6 +75,7 @@ export class RushHourSimulator extends SimulatorShell {
   #world!: World;
   #run!: RushHourRun;
   #lights: Light[] = [];
+  #city!: CityPicture;
   #speed = DEFAULT_SPEED;
   #overlay: RushHourOverlay = 'none';
   #places: JamPlace[] = [];
@@ -64,6 +83,14 @@ export class RushHourSimulator extends SimulatorShell {
   #selectedPlace = -1;
   #jamsShownAt = 0;
   #seed: number;
+  /** Closed roads, each by one of its links. */
+  #closed: number[] = [];
+  /** A press on the map closes or opens a road. */
+  #isPicking = false;
+  #exitPins: { point: XY; letter: string }[] = [];
+  #kept: RunRecord | null = null;
+  /** `null` = no other run was kept. */
+  #comparison: RunComparison | null = null;
 
   constructor(
     gameCanvas: HTMLCanvasElement,
@@ -149,12 +176,14 @@ export class RushHourSimulator extends SimulatorShell {
       panel.setSpeed(factor);
     });
     panel.setSpeed(this.#speed);
-    panel.setOverlayListener((overlay) => {
-      this.#overlay = overlay;
-      panel.setOverlay(overlay);
-    });
+    panel.setOverlayListener((overlay) => this.#setOverlay(overlay));
     panel.setOverlay(this.#overlay);
     panel.setPlaceListener((index) => this.#goToPlace(index));
+    panel.setPickRoadListener(() => this.#setPicking(!this.#isPicking));
+    panel.setOpenRoadListener((index) => this.#toggleRoad(this.#closed[index]));
+    this.gameCanvas.addEventListener('click', (e) => this.#pickRoad(e));
+    panel.setKeepListener(() => this.#keepRun(this.#run.record));
+    panel.setForgetListener(() => this.#keepRun(null));
   }
 
   /** This page has no second view to swap with. */
@@ -162,12 +191,17 @@ export class RushHourSimulator extends SimulatorShell {
 
   #loadWorld(worldInfo: World | null): void {
     this.#world = loadWorldOrEmpty(worldInfo);
-    this.#run = new RushHourRun(this.#world, this.#panel.settings, () =>
+    // All of this belongs to the roads of the city before.
+    this.#closed = [];
+    this.#kept = null;
+    this.#panel.forgetExitShares();
+    this.#run = new RushHourRun(this.#world, this.#settings, () =>
       mulberry32(this.#seed),
     );
     this.#lights = this.#world.markings.filter(
       (marking): marking is Light => marking instanceof Light,
     );
+    this.#city = new CityPicture(this.#world, this.#lights);
     this.openWorldView({
       graph: this.#world.graph,
       zoom: START_ZOOM,
@@ -179,13 +213,24 @@ export class RushHourSimulator extends SimulatorShell {
 
   // ── The run ──────────────────────────────────────────
 
+  get #settings(): RushHourSettings {
+    return { ...this.#panel.settings, closedRoads: this.#closed };
+  }
+
   #restart(): void {
-    this.#run.restart(this.#panel.settings);
+    this.#run.restart(this.#settings);
     this.#showNewRun();
   }
 
   #showNewRun(): void {
-    const { exits, buildingsLeftOut, problem } = this.#run;
+    const { exits, buildingsLeftOut, problem, network } = this.#run;
+    this.#exitPins = this.#run
+      .exitPlans()
+      .map(({ point }, i) => ({ point, letter: exitLetter(i) }));
+    this.#panel.setExits(this.#run.exitPlans());
+    this.#panel.setClosedRoads(
+      this.#closed.map((link) => roadNameOf(network.links[link])),
+    );
     this.setPaused(true);
     this.#selectedPlace = -1;
     this.#showLights();
@@ -205,9 +250,10 @@ export class RushHourSimulator extends SimulatorShell {
     const { problem } = this.#run;
     if (!paused && problem) alert(PROBLEM_TEXT[problem]);
     if (!paused && this.#run.isFinished) {
-      this.#run.restart(this.#panel.settings);
+      this.#run.restart(this.#settings);
     }
     super.setPaused(paused || problem !== null);
+    if (this.#run.hasStarted || !paused) this.#setPicking(false);
     this.#panel.setState(this.#state);
     this.#panel.setCounts(this.#run.counts());
     this.#showJams();
@@ -236,13 +282,74 @@ export class RushHourSimulator extends SimulatorShell {
     this.#lights.forEach((light, index) => (light.state = colors[index]));
   }
 
+  // ── Closed roads ─────────────────────────────────────
+
+  #setPicking(isPicking: boolean): void {
+    this.#isPicking = isPicking;
+    this.#panel.setPickingRoad(isPicking);
+    this.gameCanvas.style.cursor = isPicking ? 'crosshair' : '';
+    // On a phone the panel covers the map.
+    if (isPicking) this.closePhoneSheets();
+  }
+
+  #pickRoad(e: MouseEvent): void {
+    if (!this.#isPicking || !this.viewport) return;
+    const point = this.viewport.getMouse(e);
+    const reach = Math.max(LANE_WIDTH_PX * 2, PICK_REACH * this.viewport.zoom);
+    const link = this.#run.roadAt(point, reach);
+    if (link !== undefined) this.#toggleRoad(link);
+  }
+
+  /** Closes a road, or opens it again. */
+  #toggleRoad(link: number): void {
+    this.#closed = this.#closed.includes(link)
+      ? this.#closed.filter((other) => other !== link)
+      : [...this.#closed, link];
+    this.#restart();
+  }
+
+  // ── Comparing two runs ───────────────────────────────
+
+  #keepRun(record: RunRecord | null): void {
+    this.#kept = record;
+    this.#showJams();
+  }
+
+  #compare(): void {
+    const kept = this.#kept;
+    const current = this.#run.record;
+    this.#comparison =
+      kept && kept.metrics !== current.metrics
+        ? compareRuns(kept, current)
+        : null;
+    this.#panel.setKeptRun(
+      kept && {
+        settings: kept.settings,
+        current: current.settings,
+        comparison: this.#comparison,
+      },
+    );
+    if (!this.#comparison && this.#overlay === 'change') {
+      this.#setOverlay('none');
+    }
+  }
+
+  #setOverlay(overlay: RushHourOverlay): void {
+    this.#overlay = overlay;
+    this.#panel.setOverlay(overlay);
+  }
+
   // ── Jams ─────────────────────────────────────────────
 
   #showJams(): void {
     this.#jamsShownAt = performance.now();
     this.#places = this.#run.worstPlaces(PLACES_LISTED);
     this.#panel.setPlaces(this.#places, this.#selectedIndex);
-    this.#panel.setHistory(this.#run.metrics.history);
+    this.#compare();
+    this.#panel.setHistory(
+      this.#run.metrics.history,
+      this.#comparison && this.#kept!.metrics.history,
+    );
   }
 
   /** The list is sorted anew all the time: the place keeps its mark. */
@@ -261,11 +368,20 @@ export class RushHourSimulator extends SimulatorShell {
   }
 
   #drawOverlay(visible: VisibleWorldRect, zoom: number): void {
-    const { placement, metrics, lostTime } = this.#run;
+    const { placement, metrics, lostTime, network } = this.#run;
     if (this.#overlay === 'speed') {
       drawRoadSpeeds(this.gameCtx, placement, metrics, visible, zoom);
     } else if (this.#overlay === 'lost') {
       new HeatmapRenderer(lostTime, 'lostTime').draw(this.gameCtx, visible);
+    } else if (this.#overlay === 'change' && this.#comparison) {
+      drawRoadChanges(
+        this.gameCtx,
+        placement,
+        network,
+        this.#comparison.change,
+        visible,
+        zoom,
+      );
     }
   }
 
@@ -280,15 +396,21 @@ export class RushHourSimulator extends SimulatorShell {
     // The one visible rectangle of this frame.
     const visible = viewport.getVisibleBounds();
 
-    this.#world.draw(this.gameCtx, {
+    this.#city.draw(this.gameCtx, {
       viewPoint,
-      showStartMarkings: false,
-      layers: this.worldLayers,
-      screenBounds: visible,
+      visible,
+      zoom: viewport.zoom,
       renderRadius: viewport.getRenderRadius(),
+      layers: this.worldLayers,
     });
     this.#drawOverlay(visible, viewport.zoom);
+    drawClosedRoads(
+      this.gameCtx,
+      this.#closed.map((link) => this.#run.network.links[link].points),
+      viewport.zoom,
+    );
     drawFlowCars(this.gameCtx, this.#carsIn(visible), viewport.zoom);
+    drawExitPins(this.gameCtx, this.#exitPins, viewport.zoom);
     drawPlacePins(
       this.gameCtx,
       this.#places.map(({ point }) => point),
@@ -309,6 +431,7 @@ export class RushHourSimulator extends SimulatorShell {
           }),
         ),
         mainViewportZoom: viewport.zoom,
+        drawRoads: (...view) => this.#city.drawRoads(...view),
       });
     }
     this.#panel.setCounts(this.#run.counts());

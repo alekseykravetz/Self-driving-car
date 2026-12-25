@@ -1,15 +1,18 @@
 import type { Graph } from '../../math/graph/graph.js';
 import { HeatmapGrid } from '../../math/heatmapGrid.js';
+import type { XY } from '../../math/serialization.js';
 import type { RandomSource } from '../../math/utils.js';
 import { CarPlacement } from './carPlacement.js';
 import { createDemand, DEFAULT_DEMAND } from './demand.js';
-import type { Demand, DemandBuilding } from './demand.js';
+import type { Demand, DemandBuilding, PeakShape } from './demand.js';
 import { CarState, FlowEngine, TICK_SECONDS } from './flowEngine.js';
 import { FlowMetrics, SAMPLE_SECONDS } from './flowMetrics.js';
 import { compileRoadNetwork } from './roadNetwork.js';
 import type { RoadNetwork } from './roadNetwork.js';
+import { roadNameOf } from './roadNames.js';
+import { RoadPicker } from './roadPicker.js';
 import { buildRouteTrees, findCityExits } from './routing.js';
-import type { RouteTree } from './routing.js';
+import type { CityExit, RouteTree } from './routing.js';
 import type { SignalColor } from './signalPlan.js';
 import { compileTrafficControl } from './trafficControl.js';
 import type { RoadSign, TrafficControl } from './trafficControl.js';
@@ -23,16 +26,24 @@ export interface RushHourSettings {
   /** Seconds since midnight: when the first and the last car leave. */
   windowStart: number;
   windowEnd: number;
+  /** When most cars leave, and how close to that moment. */
+  windowPeak: number;
+  peakShape: PeakShape;
+  /** A weight per city exit; `null` = each car takes the nearest one. */
+  exitShares: readonly number[] | null;
+  /** Roads that nobody may turn into, as `RushHourRun.roadAt` names them. */
+  closedRoads: readonly number[];
 }
 
 export const DEFAULT_RUSH_HOUR: Readonly<RushHourSettings> = {
   areaPerCar: DEFAULT_DEMAND.areaPerCar,
   windowStart: DEFAULT_DEMAND.windowStart,
   windowEnd: DEFAULT_DEMAND.windowEnd,
+  windowPeak: DEFAULT_DEMAND.windowPeak,
+  peakShape: DEFAULT_DEMAND.peakShape,
+  exitShares: null,
+  closedRoads: [],
 };
-
-/** The busiest moment comes after a third of the window (8:20 of 8 to 9). */
-const PEAK_SHARE = 1 / 3;
 
 const STEPS_PER_SAMPLE = Math.round(SAMPLE_SECONDS / TICK_SECONDS);
 /** The map of lost time needs the place of every car, so it is fed less. */
@@ -61,6 +72,23 @@ export interface RushHourCounts {
   freed: number;
 }
 
+/** A way out of the city. */
+export interface ExitPlan {
+  point: XY;
+  /** The road that leads out there. */
+  name: string | undefined;
+  /** Cars of this run that leave there. */
+  cars: number;
+}
+
+/** What is left of a run when the next one starts: enough to compare them. */
+export interface RunRecord {
+  settings: RushHourSettings;
+  /** All cars of the run. */
+  cars: number;
+  metrics: FlowMetrics;
+}
+
 /** What the run reads of a world. */
 export interface RushHourWorld {
   graph: Graph;
@@ -75,14 +103,15 @@ export interface RushHourWorld {
  */
 export class RushHourRun {
   readonly network: RoadNetwork;
-  readonly exits: number;
-  #trees: RouteTree[];
+  #exits: CityExit[];
+  #trees!: RouteTree[];
+  #picker: RoadPicker | undefined;
   #control: TrafficControl;
   #buildings: readonly DemandBuilding[];
   #createRandom: () => RandomSource;
   #demand!: Demand;
   #engine!: FlowEngine;
-  #startTime = 0;
+  #settings!: RushHourSettings;
   #metrics!: FlowMetrics;
   #lostTime!: HeatmapGrid;
   #placement: CarPlacement;
@@ -96,9 +125,7 @@ export class RushHourRun {
     createRandom: () => RandomSource,
   ) {
     this.network = compileRoadNetwork(world.graph);
-    const exits = findCityExits(this.network);
-    this.exits = exits.length;
-    this.#trees = buildRouteTrees(this.network, exits);
+    this.#exits = findCityExits(this.network);
     const signs = (...types: string[]): RoadSign[] =>
       (world.markings ?? []).filter(({ type }) => types.includes(type));
     this.#control = compileTrafficControl(this.network, {
@@ -113,26 +140,22 @@ export class RushHourRun {
 
   /** Puts every car back into its house. */
   restart(settings: RushHourSettings): void {
-    const { areaPerCar, windowStart, windowEnd } = settings;
+    const { closedRoads, ...demandOptions } = settings;
+    const closed = new Set(closedRoads.flatMap((id) => this.#bothWays(id)));
+    this.#trees = buildRouteTrees(this.network, this.#exits, closed);
     this.#demand = createDemand(
       this.network,
       this.#trees,
       this.#buildings,
-      {
-        ...DEFAULT_DEMAND,
-        areaPerCar,
-        windowStart,
-        windowPeak: windowStart + (windowEnd - windowStart) * PEAK_SHARE,
-        windowEnd,
-      },
+      { ...DEFAULT_DEMAND, ...demandOptions },
       this.#createRandom(),
     );
-    this.#startTime = windowStart;
+    this.#settings = settings;
     this.#engine = new FlowEngine(
       this.network,
       this.#trees,
       this.#demand.trips,
-      windowStart,
+      settings.windowStart,
       this.#control,
     );
     this.#metrics = new FlowMetrics(this.network, this.#control);
@@ -140,6 +163,40 @@ export class RushHourRun {
     this.#stepsToSample = 0;
     this.#samplesToMap = 0;
     this.#metrics.sample(this.#engine);
+  }
+
+  #bothWays(link: number): number[] {
+    const { opposite } = this.network.links[link];
+    return opposite < 0 ? [link] : [link, opposite];
+  }
+
+  /**
+   * The road under a point of the map: the id of one of its links.
+   * @param reach - World pixels.
+   */
+  roadAt(point: XY, reach: number): number | undefined {
+    this.#picker ??= new RoadPicker(this.network);
+    return this.#picker.roadAt(point, reach);
+  }
+
+  /** The city exits, in the order of `RushHourSettings.exitShares`. */
+  exitPlans(): ExitPlan[] {
+    const cars = this.#exits.map(() => 0);
+    for (const { route } of this.#demand.trips) cars[route]++;
+    return this.#exits.map(({ node, link }, i) => ({
+      point: this.network.nodes[node].point,
+      name: roadNameOf(this.network.links[link]),
+      cars: cars[i],
+    }));
+  }
+
+  /** This run, to be compared with a later one. It goes on with the run. */
+  get record(): RunRecord {
+    return {
+      settings: this.#settings,
+      cars: this.#demand.trips.length,
+      metrics: this.#metrics,
+    };
   }
 
   /** Where the cars of this run are drawn. */
@@ -166,9 +223,14 @@ export class RushHourRun {
     return this.#engine;
   }
 
+  /** How many ways out the city has. */
+  get exits(): number {
+    return this.#exits.length;
+  }
+
   get problem(): RushHourProblem | null {
     if (this.network.links.length === 0) return 'no-roads';
-    if (this.exits === 0) return 'no-exits';
+    if (this.#exits.length === 0) return 'no-exits';
     if (this.#demand.trips.length === 0) return 'no-cars';
     return null;
   }
@@ -180,7 +242,7 @@ export class RushHourRun {
   }
 
   get hasStarted(): boolean {
-    return this.#engine.time > this.#startTime;
+    return this.#engine.time > this.#settings.windowStart;
   }
 
   get isFinished(): boolean {
@@ -210,6 +272,8 @@ export class RushHourRun {
   /** @param seconds - Model time to let pass. */
   advance(seconds: number): void {
     this.#engine.advance(seconds, () => this.#watch());
+    // Nobody is left to lose time: this only notes when the last one left.
+    if (this.isFinished) this.#metrics.sample(this.#engine);
   }
 
   #watch(): void {

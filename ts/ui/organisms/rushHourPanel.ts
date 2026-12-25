@@ -1,4 +1,7 @@
+import type { PeakShape } from '../../simulation/flow/demand.js';
+import type { RunComparison } from '../../simulation/flow/runComparison.js';
 import type {
+  ExitPlan,
   RushHourCounts,
   RushHourProblem,
   RushHourSettings,
@@ -14,6 +17,13 @@ import { html, setHtml } from '../atoms/html.js';
 import { readNumInput, wireNumInputRows } from '../molecules/numInputRow.js';
 import { PanelTabs } from '../molecules/panelTabs.js';
 import { TimeChartElement } from '../molecules/timeChart.js';
+import type { TimePoint } from '../molecules/timeChart.js';
+import {
+  lostText,
+  settingsText,
+  showComparison,
+} from './rushHourComparison.js';
+import { RushHourExits } from './rushHourExits.js';
 import { RUSH_HOUR_PANEL_TEMPLATE } from './rushHourPanelTemplate.js';
 
 /** `ready` = every car is at home; `impossible` = this world has no run. */
@@ -25,7 +35,17 @@ export type RushHourState =
   | 'impossible';
 
 /** What the map is coloured by, besides the cars. */
-export type RushHourOverlay = 'none' | 'speed' | 'lost';
+export type RushHourOverlay = 'none' | 'speed' | 'lost' | 'change';
+
+/** What the user sets in the panel; roads are closed on the map. */
+export type MorningSettings = Omit<RushHourSettings, 'closedRoads'>;
+
+/** The kept run and the one on screen; `null` = they are the same run. */
+export interface KeptRun {
+  settings: RushHourSettings;
+  current: RushHourSettings;
+  comparison: RunComparison | null;
+}
 
 /** What the cars wait for. */
 const CAUSE_TEXT: Record<JamCause, string> = {
@@ -47,15 +67,6 @@ const MAIN_ACTION: Record<RushHourState, { icon: IconName; label: string }> = {
   impossible: { icon: 'play', label: 'Start' },
 };
 
-/** The time all cars together lost at a place. */
-function lostText(seconds: number): string {
-  const hours = seconds / 3600;
-  if (hours >= 10) return `${countText(Math.round(hours))} h`;
-  return hours >= 1
-    ? `${hours.toFixed(1)} h`
-    : `${Math.round(seconds / 60)} min`;
-}
-
 /** What the user can do about it. */
 export const PROBLEM_TEXT: Record<RushHourProblem, string> = {
   'no-roads': 'This world has no roads. Pick another one at the top left.',
@@ -75,18 +86,28 @@ function readTime(input: HTMLInputElement, fallback: number): number {
   return match ? Number(match[1]) * 3600 + Number(match[2]) * 60 : fallback;
 }
 
+type CarsOnTheRoad = Pick<HistoryPoint, 'time' | 'driving'>;
+
 const countText = (count: number): string => count.toLocaleString('en-US');
 
 /**
  * <rush-hour-panel> — side panel of the Rush Hour page: the city clock and
- * the counters, the settings of the morning, the worst jams, the meaning of the car colours,
- * the speed of time and the Start / Reset buttons.
+ * the counters, the settings of the morning, the worst jams, the comparison with
+ * a kept run, the meaning of the car colours, the speed of time and the Start /
+ * Reset buttons.
  *
  * A view: the simulator owns the run and pushes in what to show; every button
  * only reports through its `set…Listener`.
  */
 export class RushHourPanelElement extends HTMLElement {
-  #settings: RushHourSettings = { ...DEFAULT_RUSH_HOUR };
+  #settings: Omit<MorningSettings, 'exitShares'> = {
+    areaPerCar: DEFAULT_RUSH_HOUR.areaPerCar,
+    windowStart: DEFAULT_RUSH_HOUR.windowStart,
+    windowEnd: DEFAULT_RUSH_HOUR.windowEnd,
+    windowPeak: DEFAULT_RUSH_HOUR.windowPeak,
+    peakShape: DEFAULT_RUSH_HOUR.peakShape,
+  };
+  #exits!: RushHourExits;
   #tabs!: PanelTabs;
   #onTabChange: ((tab: string) => void) | null = null;
   #onMainAction: (() => void) | null = null;
@@ -94,7 +115,11 @@ export class RushHourPanelElement extends HTMLElement {
   #onSpeed: ((factor: number) => void) | null = null;
   #onOverlay: ((overlay: RushHourOverlay) => void) | null = null;
   #onPlace: ((index: number) => void) | null = null;
-  #onSettings: ((settings: RushHourSettings) => void) | null = null;
+  #onSettings: ((settings: MorningSettings) => void) | null = null;
+  #onPickRoad: (() => void) | null = null;
+  #onOpenRoad: ((index: number) => void) | null = null;
+  #onKeep: (() => void) | null = null;
+  #onForget: (() => void) | null = null;
 
   /** Rendered once: a reconnect keeps the DOM, state and listeners. */
   #rendered = false;
@@ -115,26 +140,49 @@ export class RushHourPanelElement extends HTMLElement {
     this.#find('#rushResetBtn').addEventListener('click', () =>
       this.#onReset?.(),
     );
-    this.querySelectorAll<HTMLElement>('.rush-speed').forEach((button) =>
-      button.addEventListener('click', () =>
-        this.#onSpeed?.(Number(button.dataset.speed)),
-      ),
+    this.#wireChoice('speed', (factor) => this.#onSpeed?.(Number(factor)));
+    this.#wireChoice('overlay', (overlay) =>
+      this.#onOverlay?.(overlay as RushHourOverlay),
     );
-
-    this.querySelectorAll<HTMLElement>('.rush-overlay').forEach((button) =>
-      button.addEventListener('click', () =>
-        this.#onOverlay?.(button.dataset.overlay as RushHourOverlay),
-      ),
+    this.#wireChoice('peak', (shape) => {
+      this.#settings.peakShape = shape as PeakShape;
+      this.#reportSettings();
+    });
+    this.#exits = new RushHourExits(this.#find('#rushExits'), () =>
+      this.#reportSettings(),
+    );
+    this.#wireChoice('exits', (mode) => {
+      const isKept = mode === 'shares' && this.#exits.shares !== null;
+      if (isKept) return;
+      // The shares start from what the nearest exits get.
+      this.#exits.shares = mode === 'shares' ? this.#exits.sharesNow : null;
+      this.#reportSettings();
+    });
+    this.#find('#rushPickRoad').addEventListener('click', () =>
+      this.#onPickRoad?.(),
+    );
+    this.#find('#rushClosed').addEventListener('click', (e) => {
+      const row = (e.target as Element).closest<HTMLElement>('[data-road]');
+      if (row) this.#onOpenRoad?.(Number(row.dataset.road));
+    });
+    this.#find('#rushKeepBtn').addEventListener('click', () =>
+      this.#onKeep?.(),
+    );
+    this.#find('#rushForgetBtn').addEventListener('click', () =>
+      this.#onForget?.(),
     );
     this.#find('#rushPlaces').addEventListener('click', (e) => {
       const row = (e.target as Element).closest<HTMLElement>('[data-place]');
       if (row) this.#onPlace?.(Number(row.dataset.place));
     });
     this.setPlaces([], -1);
+    this.setClosedRoads([]);
+    this.setPickingRoad(false);
+    this.setKeptRun(null);
 
     wireNumInputRows(this);
     this.#showSettings();
-    this.querySelectorAll('#rushSettings input').forEach((input) =>
+    this.querySelectorAll('#rushSettings .ctrl input').forEach((input) =>
       input.addEventListener('change', () => this.#readSettings()),
     );
     this.setState('ready');
@@ -142,6 +190,19 @@ export class RushHourPanelElement extends HTMLElement {
 
   #find<T extends HTMLElement = HTMLElement>(selector: string): T {
     return this.querySelector<T>(selector)!;
+  }
+
+  /** The buttons of a `choiceHtml` group. */
+  #wireChoice(group: string, onChoose: (id: string) => void): void {
+    this.querySelectorAll<HTMLElement>(`.rush-${group}`).forEach((button) =>
+      button.addEventListener('click', () => onChoose(button.dataset[group]!)),
+    );
+  }
+
+  #showChoice(group: string, id: string): void {
+    this.querySelectorAll<HTMLElement>(`.rush-${group}`).forEach((button) =>
+      button.setAttribute('aria-pressed', String(button.dataset[group] === id)),
+    );
   }
 
   #renderLegend(): void {
@@ -158,13 +219,26 @@ export class RushHourPanelElement extends HTMLElement {
   }
 
   #showSettings(): void {
-    const { areaPerCar, windowStart, windowEnd } = this.#settings;
+    const { areaPerCar, windowStart, windowEnd, windowPeak, peakShape } =
+      this.#settings;
     const show = (id: string, value: string): void => {
       this.#find<HTMLInputElement>(id).value = value;
     };
     show('#rushAreaPerCar', String(areaPerCar));
     show('#rushWindowStart', clockText(windowStart, false));
     show('#rushWindowEnd', clockText(windowEnd, false));
+    show('#rushWindowPeak', clockText(windowPeak, false));
+    this.#find<HTMLInputElement>('#rushWindowPeak').disabled =
+      peakShape === 'even';
+    this.#showChoice('peak', peakShape);
+    const hasShares = this.#exits.shares !== null;
+    this.#showChoice('exits', hasShares ? 'shares' : 'nearest');
+    this.#find('#rushSharesHint').hidden = !hasShares;
+  }
+
+  #reportSettings(): void {
+    this.#showSettings();
+    this.#onSettings?.(this.settings);
   }
 
   /** Takes the fields over, corrected to what can be simulated. */
@@ -176,21 +250,113 @@ export class RushHourPanelElement extends HTMLElement {
       LAST_MINUTE - MIN_WINDOW,
       readTime(this.#find('#rushWindowStart'), before.windowStart),
     );
+    const windowEnd = Math.max(
+      windowStart + MIN_WINDOW,
+      readTime(this.#find('#rushWindowEnd'), before.windowEnd),
+    );
+    let windowPeak = readTime(this.#find('#rushWindowPeak'), before.windowPeak);
+    if (windowPeak === before.windowPeak) {
+      // It keeps its place in a window that was moved or stretched.
+      const share =
+        (before.windowPeak - before.windowStart) /
+        (before.windowEnd - before.windowStart);
+      const peak = windowStart + share * (windowEnd - windowStart);
+      windowPeak = Math.round(peak / 60) * 60;
+    }
     this.#settings = {
+      ...before,
       areaPerCar: Math.min(Number(area.max), Math.max(Number(area.min), typed)),
       windowStart,
-      windowEnd: Math.max(
-        windowStart + MIN_WINDOW,
-        readTime(this.#find('#rushWindowEnd'), before.windowEnd),
-      ),
+      windowEnd,
+      windowPeak: Math.min(windowEnd, Math.max(windowStart, windowPeak)),
     };
-    this.#showSettings();
-    this.#onSettings?.(this.settings);
+    this.#reportSettings();
   }
 
   /** The settings as the fields show them. */
-  get settings(): RushHourSettings {
-    return { ...this.#settings };
+  get settings(): MorningSettings {
+    return { ...this.#settings, exitShares: this.#exits.shares };
+  }
+
+  /** Another city has other exits: each car takes the nearest one again. */
+  forgetExitShares(): void {
+    this.#exits.shares = null;
+    this.#showSettings();
+  }
+
+  /** In the order of `RushHourSettings.exitShares`. */
+  setExits(exits: readonly Pick<ExitPlan, 'name' | 'cars'>[]): void {
+    this.#exits.setExits(exits);
+  }
+
+  /** The user wants to choose roads on the map, or has finished. */
+  setPickRoadListener(listener: () => void): void {
+    this.#onPickRoad = listener;
+  }
+
+  setPickingRoad(isPicking: boolean): void {
+    this.#find('#rushPickRoad').setAttribute('aria-pressed', String(isPicking));
+    this.#find('#rushPickLabel').textContent = isPicking
+      ? 'Done'
+      : 'Close a road';
+    this.#find('#rushPickHint').textContent = isPicking
+      ? 'Press a road on the map to close it, or a closed one to open it. ' +
+        'The two sides of a divided road are closed one by one.'
+      : 'Nobody drives through a closed road; who lives there can still leave.';
+  }
+
+  /** A closed road was opened again in the list: its index. */
+  setOpenRoadListener(listener: (index: number) => void): void {
+    this.#onOpenRoad = listener;
+  }
+
+  setClosedRoads(names: readonly (string | undefined)[]): void {
+    setHtml(
+      this.#find('#rushClosed'),
+      html`${names.map((name, i) => {
+        const road = name ?? 'Road without a name';
+        return html`<li>
+          <bdi>${road}</bdi>
+          <button
+            type="button"
+            class="btn-sm"
+            data-road="${i}"
+            aria-label="Open ${road} again"
+          >
+            Open
+          </button>
+        </li>`;
+      })}`,
+    );
+  }
+
+  /** The user wants to compare the next runs with this one. */
+  setKeepListener(listener: () => void): void {
+    this.#onKeep = listener;
+  }
+
+  setForgetListener(listener: () => void): void {
+    this.#onForget = listener;
+  }
+
+  /** @param kept - `null` = no run was kept. */
+  setKeptRun(kept: KeptRun | null): void {
+    const comparison = kept?.comparison ?? null;
+    this.#find('#rushForgetBtn').hidden = kept === null;
+    this.#find('#rushCompare').hidden = comparison === null;
+    this.#find('#rushCompareSettings').hidden = comparison === null;
+    this.querySelector<HTMLButtonElement>('[data-overlay="change"]')!.disabled =
+      comparison === null;
+    const hint = this.#find('#rushCompareHint');
+    hint.hidden = comparison !== null;
+    hint.textContent = kept
+      ? 'This run is kept. Press Reset, change the settings and start again: ' +
+        'both runs will stand here side by side.'
+      : 'Keep a run, change something, and see what it did to the city.';
+    if (!kept || !comparison) return;
+    showComparison(this.#find('#rushCompare'), comparison);
+    this.#find('#rushKeptSettings').textContent = settingsText(kept.settings);
+    this.#find('#rushThisSettings').textContent = settingsText(kept.current);
   }
 
   /** The open tab: `morning`, `jams` or `legend`. */
@@ -220,7 +386,7 @@ export class RushHourPanelElement extends HTMLElement {
     this.#onSpeed = listener;
   }
 
-  setSettingsListener(listener: (settings: RushHourSettings) => void): void {
+  setSettingsListener(listener: (settings: MorningSettings) => void): void {
     this.#onSettings = listener;
   }
 
@@ -235,12 +401,8 @@ export class RushHourPanelElement extends HTMLElement {
   }
 
   setOverlay(overlay: RushHourOverlay): void {
-    this.querySelectorAll<HTMLElement>('.rush-overlay').forEach((button) =>
-      button.setAttribute(
-        'aria-pressed',
-        String(button.dataset.overlay === overlay),
-      ),
-    );
+    this.#showChoice('overlay', overlay);
+    this.#find('#rushChangeLegend').hidden = overlay !== 'change';
   }
 
   /**
@@ -300,23 +462,27 @@ export class RushHourPanelElement extends HTMLElement {
     });
   }
 
-  /** The cars on the road since the start of the run. */
-  setHistory(history: readonly HistoryPoint[]): void {
+  /**
+   * The cars on the road since the start of the run.
+   * @param kept - The same of the run it is compared with.
+   */
+  setHistory(
+    history: readonly CarsOnTheRoad[],
+    kept: readonly CarsOnTheRoad[] | null = null,
+  ): void {
     const { windowStart, windowEnd } = this.#settings;
+    const pointsOf = (run: readonly CarsOnTheRoad[]): TimePoint[] =>
+      run.map(({ time, driving }) => ({ time, value: driving }));
     requireElement('time-chart', TimeChartElement, this).setPoints(
-      history.map(({ time, driving }) => ({ time, value: driving })),
-      windowStart,
+      pointsOf(history),
+      Math.min(windowStart, kept?.[0]?.time ?? windowStart),
       windowEnd,
+      kept && { points: pointsOf(kept), name: 'Kept', ownName: 'This run' },
     );
   }
 
   setSpeed(factor: number): void {
-    this.querySelectorAll<HTMLElement>('.rush-speed').forEach((button) =>
-      button.setAttribute(
-        'aria-pressed',
-        String(Number(button.dataset.speed) === factor),
-      ),
-    );
+    this.#showChoice('speed', String(factor));
   }
 
   /** The settings belong to a run, so they are locked until it is reset. */
@@ -328,9 +494,10 @@ export class RushHourPanelElement extends HTMLElement {
     this.#find('#rushStartLabel').textContent = label;
     const isAtHome = state === 'ready' || state === 'impossible';
     this.#find<HTMLButtonElement>('#rushResetBtn').disabled = isAtHome;
+    this.#find<HTMLButtonElement>('#rushKeepBtn').disabled = isAtHome;
     this.#find<HTMLFieldSetElement>('#rushSettings').disabled = !isAtHome;
     this.#find('#rushSettingsHint').textContent = isAtHome
-      ? 'Most cars leave a third of the way through.'
+      ? 'The same settings always give the same morning.'
       : 'Press Reset to change these.';
   }
 
@@ -352,7 +519,10 @@ export class RushHourPanelElement extends HTMLElement {
         ? ` ${countText(buildingsLeftOut)} buildings have no road out and send none.`
         : '';
     plan.textContent =
-      `${countText(cars)} cars leave their houses, each for the nearest of ` +
+      `${countText(cars)} cars leave their houses, ` +
+      (this.#exits.shares
+        ? 'shared out between '
+        : 'each for the nearest of ') +
       `${exits} city exit${exits === 1 ? '' : 's'}.${leftOut}`;
   }
 

@@ -157,6 +157,14 @@ After generation was chunked, the remaining large-OSM freeze (profiled: `Point.e
 
 `Graph.hash()` is `O(n × metadata)`. Every graph-derived cache — the traffic manager's crossroads/control centers, `World.#getDrawOrderedEnvelopes`, and the four `WorldSignageRenderer` placement caches — is keyed by `World.graphRevision`, a number, so `World.draw()` computes no hash at all. The revision changes in exactly two ways: `world.markGraphChanged()` (a caller that edited the graph in place says so), and `world.syncGraphRevision()` — the change detector for a host whose tools edit the graph freely. Only the world editor calls the latter, once per frame at the top of `WorldEditor.draw()`: it hashes the graph, bumps the revision when the hash differs from the previous call, and returns the hash (which the editor also uses to trigger road regeneration). Simulators load a world and only read its graph, so they never hash it. The signage renderer takes the revision as an explicit argument of each `draw*` method (`drawRoadNames(ctx, graph, graphRevision, zoom, screenBounds)`). There is no `WorldDrawOptions.graphHash`, `setFrameHash` or `#frameGraphHash` any more — do not reintroduce hash threading; if new code mutates a graph outside the editor, it must call `markGraphChanged()`.
 
+### Bitmaps for a whole city (`TileCache`)
+
+The Rush Hour page shows a whole city, where culling does not help: stroking every road took up to a second per frame. `TileCache` (`ts/rendering/tileCache.ts`) keeps the picture as square bitmaps of 512 screen px, one set per power of two of the zoom, and copies them. A tile is never enlarged. It makes new tiles for at most 8 ms per frame and shows coarser or finer ones meanwhile; it keeps 120. The owner calls `clear()` when the picture changes. `MiniMap.draw` takes an optional `drawRoads` painter, so the page gives it the same bitmaps; without it the mini-map strokes the roads as before.
+
+`drawFlowCars` puts all cars of a colour into one path without `closePath()`: with it, Chrome spent most of the frame on that path.
+
+Measured with 10,640 cars in `Ashkelon_city`, about 4,400 of them driving, at ×1 (Chrome, Intel graphics, 1920 × 1000): 60 fps at zoom 15, 30, 60 and 90, also while panning; on a busy computer 44 to 52 fps at zoom 60 and 90. Before: 23, 7 and 1 fps at zoom 15, 30 and 90. For about 1.5 s after a jump to another zoom it is slower, while tiles are made.
+
 ### Viewport culling of road rendering (perf)
 
 > Today the borders, segments and asphalt envelopes come from the world's static index; the per-item tests named here still run, on that short list.
