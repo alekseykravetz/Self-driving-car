@@ -290,14 +290,16 @@ Training environments and genetic algorithm orchestration.
 
 ### 5b. Shared Simulation Services (`ts/simulation/`)
 
-DOM-free functions shared by all canvas-based simulators (TrainingSimulator, TrafficSimulator, RaceSimulator) and by the landing preview. They are layer 4 (services), below the UI, so a panel may import them; `ts/simulator/` keeps only page code (layer 6). The genetics modules live in `ts/simulation/genetics/`.
+DOM-free functions shared by all canvas-based simulators (TrainingSimulator, TrafficSimulator, RaceSimulator) and by the landing preview. They are layer 4 (services), below the UI, so a panel may import them; `ts/simulator/` keeps only page code (layer 6). The genetics modules live in `ts/simulation/genetics/`, the traffic flow without neural networks in `ts/simulation/flow/` (notes: `docs/Simulators.md`, "Traffic flow").
 
-| Module                                    | Responsibility                                                                                           |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `types.ts`                                | Shared domain types: `BorderMode` ('none'                                                                | 'damage' | 'collision'), `LayoutMode` ('topview-big' \| 'camera-big') — extracted from UI molecules to prevent upward FSD imports |
-| `spatialGridUtils.ts`                     | `buildRoadBorders()`, `queryBordersNearCar()`, `pointToSegmentDistanceSq()`                              |
-| `trafficControlUtils.ts`                  | `buildTrafficControls(world)` + `queryTrafficControlsNearCar(grid, car)` for AI traffic-light perception |
-| `ts/simulator/rendering/layoutManager.ts` | Where the canvases go: `computeSimulatorLayout` (pure) and the function that applies it (page code)      |
+| Module                                    | Responsibility                                                                                                        |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`                                | Shared domain types: `BorderMode` ('none'                                                                             | 'damage' | 'collision'), `LayoutMode` ('topview-big' \| 'camera-big') — extracted from UI molecules to prevent upward FSD imports |
+| `spatialGridUtils.ts`                     | `buildRoadBorders()`, `queryBordersNearCar()`, `pointToSegmentDistanceSq()`                                           |
+| `trafficControlUtils.ts`                  | `buildTrafficControls(world)` + `queryTrafficControlsNearCar(grid, car)` for AI traffic-light perception              |
+| `flow/roadNetwork.ts`                     | `compileRoadNetwork(graph)`: the drawn graph as directed links between junctions, with lanes, speed and allowed turns |
+| `flow/routing.ts`                         | `findCityExits(network)` and one reverse Dijkstra tree per exit (`buildRouteTrees`)                                   |
+| `ts/simulator/rendering/layoutManager.ts` | Where the canvases go: `computeSimulatorLayout` (pure) and the function that applies it (page code)                   |
 
 ### 5d. Reusable Simulator Core (`ts/simulator/core/`, `ts/simulator/traffic/`, `ts/simulator/racing/`)
 

@@ -1855,6 +1855,18 @@ Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each
 
 `ts/simulation/` is layer 4 — DOM-free services (`genetics/trainingSession.ts`, `genetics/poolManager.ts`, `genetics/storageManager.ts`, `spatialGridUtils.ts`, `trafficControlUtils.ts`, `types.ts`). `ts/simulator/` is page code (layer 6): shells, mode behaviours, page hosts. New DOM-free logic shared by simulators goes in `ts/simulation/`.
 
+### Traffic flow (`ts/simulation/flow/`)
+
+The base of a mode that drives thousands of simple cars from the houses to the city exits. No page uses it yet; the plan is `tasks/city-traffic-flow.md`.
+
+`compileRoadNetwork(graph)` (`ts/simulation/flow/roadNetwork.ts`) turns the drawn segments into `RoadLink`s: one per travel direction between two nodes. A node is a junction, a dead end, or a place where the road type, lanes, speed or roundabout flag changes; a bend is not a node. The network is a snapshot of the graph.
+
+- **Lanes.** Traffic keeps right: a direction owns the rightmost lanes of the road, and `laneOffset(link, lane)` is measured from the centreline of the whole road towards `rightOf(direction)`. `laneGuidesForSegment` is not used, because it alternates directions lane by lane, which is wrong on a two-way road with four lanes. The file holds only the total, so an odd lane goes to the drawn direction, and a single lane serves both.
+- **Speed.** The posted limit, else a default by road type; capped in a roundabout and on a lane shared by both directions.
+- **Turns.** `nextLinks` never turns back while there is another way on: not into the other carriageway of a divided road, and into the same road only at a dead end. OSM turn restrictions are not in the world file.
+
+`ts/simulation/flow/routing.ts` finds the exits (dead ends of `secondary` and larger roads that can be driven out of) and builds one `RouteTree` per exit by free-flow time. A car only looks up `nextLink[link]`; nothing searches for a path per car.
+
 ### Simulation time is stepped in `update()`, never in `draw()`
 
 `World.update()` advances the world by one simulation step (today: `TrafficManager.step()`, the traffic-light clock; a light phase lasts `STEPS_PER_LIGHT_TICK = SIMULATION_FPS` steps). Every host calls it exactly once per step — training world mode, traffic, human-backprop, race, the landing preview, and the world editor's `animate()` — so the render-interval setting and repaints (resize, `pause()`) cannot change how long a light lasts, and a paused simulator freezes lights together with cars. `IWorld.update()` is part of the shared world interface (`SimpleWorld.update()` is a no-op). `World.draw()` must stay free of simulation state changes; lights are `'off'` until the first step.
