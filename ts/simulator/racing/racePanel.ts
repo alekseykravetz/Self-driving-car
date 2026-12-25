@@ -6,6 +6,9 @@ import type { TrackingMode } from '../../simulation/types.js';
 import type { Car } from '../../car/car.js';
 import { beep } from '../../audio/sound.js';
 
+/** What the countdown shows, one second each. */
+const COUNTDOWN = ['3', '2', '1', 'GO!'];
+
 export class RacePanel {
   toolbarPanel: WorldSetupElement;
   statistics: HTMLElement;
@@ -13,6 +16,7 @@ export class RacePanel {
   element!: HTMLElement;
   // The compact list under the map; else the large rows of the other modes.
   #orderList = false;
+  #countdownTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     this.toolbarPanel = requireElement('world-setup', WorldSetupElement);
@@ -144,30 +148,22 @@ export class RacePanel {
     }
   }
 
+  /**
+   * Count down 3, 2, 1, GO! and then call `onStarted`. A new countdown replaces
+   * the running one: left alone, the old one would overwrite the new numbers
+   * and start the cars before the new countdown ends.
+   */
   startCounter(onStarted: () => void): void {
-    if (!this.counter) return;
-
-    this.counter.innerText = '3';
-    beep(400);
-    setTimeout(() => {
-      if (!this.counter) return;
-      this.counter.innerText = '2';
-      beep(400);
-      setTimeout(() => {
-        if (!this.counter) return;
-        this.counter.innerText = '1';
-        beep(400);
-        setTimeout(() => {
-          if (!this.counter) return;
-          this.counter.innerText = 'GO!';
-          beep(700);
-          setTimeout(() => {
-            if (!this.counter) return;
-            this.counter.innerText = '';
-            onStarted();
-          }, 1000);
-        }, 1000);
-      }, 1000);
-    }, 1000);
+    clearTimeout(this.#countdownTimer);
+    const show = (step: number): void => {
+      this.counter.innerText = COUNTDOWN[step] ?? '';
+      if (step >= COUNTDOWN.length) {
+        onStarted();
+        return;
+      }
+      beep(step === COUNTDOWN.length - 1 ? 700 : 400);
+      this.#countdownTimer = setTimeout(() => show(step + 1), 1000);
+    };
+    show(0);
   }
 }

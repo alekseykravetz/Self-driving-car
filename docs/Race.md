@@ -145,6 +145,8 @@ this.racePanel.startCounter(() => {
 - Beep sound at each number (400 Hz)
 - Higher-pitch beep at GO! (600 Hz)
 - Cars' `update()` is only called after `started = true`
+- A restart during a countdown replaces it: the old timer is cancelled, so its
+  numbers and its start signal never reach the new race
 - Sound effects from `ts/audio/sound.ts`
 
 ---
