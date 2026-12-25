@@ -990,8 +990,8 @@ class Osm {
      parkingLeft/parkingRight on the SEGMENT metadata (reverse one-ways swap the
      sides). During road generation these flags widen the collision/asphalt
      envelope (see getSegmentEnvelopeGeometry + Envelope lateralOffset) so the
-     road border sits AFTER the parking lane; the "P" glyphs are drawn from the
-     metadata by World.#drawParkingLanes. No parking markings are emitted.
+     road border sits AFTER the parking lane; the lane line and bay ticks are
+     drawn from the metadata (parkingLaneLines, ts/world/parkingLaneLines.ts). No parking markings are emitted.
    → returns lights / crossings / stops / yields; the editor builds
      the markings
 ```

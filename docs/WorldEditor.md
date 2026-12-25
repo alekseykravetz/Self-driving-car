@@ -566,8 +566,12 @@ collision/asphalt envelope by one `PARKING_LANE_WIDTH_PX` per parking side and
 shifts it (via the `Envelope` `lateralOffset`) toward that side, so the road
 border sits **after** the parking lane — a training car can pull into the
 parking without the sensor crashing on a border. The driving lane guides are
-unchanged (they still use `segment.lanes`), and the white "P" glyphs are drawn
-along the parking-lane centre by `World.#drawParkingLanes()`. This is a separate
+unchanged (they still use `segment.lanes`), and the parking lane is painted
+like a real road by `WorldRoadMarkingsRenderer.drawParkingLanes()`: a solid line
+along the driving lanes plus ticks that divide it into bays. The lines come from
+`parkingLaneLines()` (`ts/world/parkingLaneLines.ts`), which the 3D camera uses too; a lane stops where another road
+meets the segment, so no bay is painted across a junction. `World.parkingLinesOf()`
+caches them per `graphRevision`. This is a separate
 path from the manual `ParkingEditor` (which places one `roadWidth/2` square
 `Parking` marking on a lane guide and does NOT widen the envelope). The panel's
 **Parking (left)** / **Parking (right)** checkboxes stamp the same flags onto

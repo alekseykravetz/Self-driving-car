@@ -183,7 +183,7 @@ const halfW = (canvas.width / 2) * zoom;
 ```
 
 Callers pass the result as `WorldDrawOptions.screenBounds`, and `World.draw()`
-skips any road envelope, border, lane marking, parking glyph, bridge polygon, or
+skips any road envelope, border, lane marking, parking lane, bridge polygon, or
 marking whose bounding box (expanded by `WORLD_CULL_MARGIN_PX = 300`) lies
 off-screen. On large OSM maps this is the single biggest render win — drawing
 drops from "the whole city" to "what's on screen." When `screenBounds` is

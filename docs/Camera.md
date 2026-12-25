@@ -449,6 +449,8 @@ Generated per `world.graph.segments`, matching `World.#drawLaneMarkings`:
 - **Parking lanes** (`parkingRight` / `parkingLeft`) get a solid boundary line at
   the driving-lane edge plus **bay ticks** across the parking lane on the tagged
   side(s) (`+perp` = right, matching the envelope's `lateralOffset` convention).
+  The lines come from `parkingLaneLines()` (`ts/world/parkingLaneLines.ts`), shared
+  with the top view.
 
 Each line is emitted via `Camera#emitRoadLine`, which frustum-clips it to its visible
 range (`CameraFrustum#visibleRange`) and, for dashes, anchors the pattern to the segment's

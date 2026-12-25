@@ -105,6 +105,11 @@ export interface IWorld {
     y: number,
     radius: number,
   ): readonly StaticGeometry[K][];
+  /**
+   * The painted lines of a segment's parking lanes, cut where another road
+   * meets it. Optional — the simple road has no parking and no junctions.
+   */
+  parkingLinesOf?(seg: Segment): readonly (readonly [Point, Point])[];
 }
 
 /**
@@ -160,7 +165,7 @@ export interface WorldDrawOptions {
   /**
    * Visible world rectangle for viewport culling — the ONE rectangle a host
    * computes per frame (`viewport.getVisibleBounds()`). When provided, roads,
-   * envelopes, lane markings, parking glyphs, bridges, markings, item
+   * envelopes, lane markings, parking lanes, bridges, markings, item
    * placeholders and cars that lie fully off-screen are skipped. Omit to draw
    * everything.
    */

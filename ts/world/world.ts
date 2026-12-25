@@ -36,6 +36,7 @@ import { toXY } from '../math/serialization.js';
 import { drawEnvelope } from '../rendering/envelopeRenderer.js';
 import { drawSegment } from '../rendering/segmentRenderer.js';
 import { WorldSignageRenderer } from './worldSignageRenderer.js';
+import { ParkingLaneCache } from './parkingLaneLines.js';
 import { WorldRoadMarkingsRenderer } from './worldRoadMarkingsRenderer.js';
 import { WorldBridgeRenderer } from './worldBridgeRenderer.js';
 import { WorldItemsRenderer } from './worldItemsRenderer.js';
@@ -213,6 +214,7 @@ export class World implements IWorld {
   // Road signage placement caches, keyed by `graphRevision`.
   #signageRenderer = new WorldSignageRenderer();
   #roadMarkingsRenderer = new WorldRoadMarkingsRenderer();
+  #parkingLanes = new ParkingLaneCache();
   #bridgeRenderer = new WorldBridgeRenderer();
   #itemsRenderer = new WorldItemsRenderer();
   #drawOrderCache: {
@@ -555,6 +557,15 @@ export class World implements IWorld {
     return this.#staticLayer(kind).queryNear(x, y, radius);
   }
 
+  /** The painted lines of a segment's parking lanes, cut at the junctions. */
+  parkingLinesOf(seg: Segment): readonly (readonly [Point, Point])[] {
+    return this.#parkingLanes.linesOf(
+      seg,
+      this.graph.segments,
+      this.#graphRevision,
+    );
+  }
+
   /** Back-compat accessor: the primary (first) corridor, or null. */
   get corridor(): Corridor | null {
     return this.corridors[0] ?? null;
@@ -728,8 +739,13 @@ export class World implements IWorld {
     // Draw lane separators or direction arrows
     this.#roadMarkingsRenderer.drawLaneMarkings(ctx, segments, screenBounds);
 
-    // Draw parking-lane 'P' markings (from segment metadata)
-    this.#roadMarkingsRenderer.drawParkingLanes(ctx, segments, screenBounds);
+    // Draw parking lanes divided into bays (from segment metadata)
+    this.#roadMarkingsRenderer.drawParkingLanes(
+      ctx,
+      segments,
+      (seg) => this.parkingLinesOf(seg),
+      screenBounds,
+    );
 
     // Draw one-way arrows
     this.#signageRenderer.drawOneWayArrows(

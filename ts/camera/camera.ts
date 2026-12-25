@@ -17,6 +17,7 @@ import type {
   StaticGeometryKind,
 } from '../world/types.js';
 import type { Corridor } from '../world/corridor.js';
+import { PARKING_LINE_WIDTH_PX } from '../world/parkingLaneLines.js';
 import {
   FLAT_ROOF_FILL,
   FLAT_ROOF_WALL_FILL,
@@ -29,7 +30,7 @@ import {
   add,
   scale,
 } from '../math/utils.js';
-import { LANE_WIDTH_PX, PARKING_LANE_WIDTH_PX } from '../math/worldUnits.js';
+import { LANE_WIDTH_PX } from '../math/worldUnits.js';
 import { drawPolygon } from '../rendering/polygonRenderer.js';
 import {
   extrudePolygons,
@@ -512,31 +513,12 @@ export class Camera implements ICameraPoint {
         }
       }
 
-      if (seg.parkingRight || seg.parkingLeft) {
-        const innerHalf = roadWidth / 2;
-        const outerHalf = innerHalf + PARKING_LANE_WIDTH_PX;
-        const segLen = seg.length();
-        const sides: number[] = [];
-        if (seg.parkingRight) sides.push(1);
-        if (seg.parkingLeft) sides.push(-1);
-        const bays = Math.max(1, Math.floor(segLen / (LANE_WIDTH_PX * 1.5)));
-        for (const s of sides) {
-          this.#emitRoadLine(
-            add(seg.p1, scale(perp, innerHalf * s)),
-            add(seg.p2, scale(perp, innerHalf * s)),
-            out,
-            { color: ROAD_PAINT, width: 2, dashed: false },
-          );
-          for (let i = 0; i <= bays; i++) {
-            const alongPt = add(seg.p1, scale(dir, (i / bays) * segLen));
-            this.#emitRoadLine(
-              add(alongPt, scale(perp, innerHalf * s)),
-              add(alongPt, scale(perp, outerHalf * s)),
-              out,
-              { color: ROAD_PAINT, width: 2, dashed: false },
-            );
-          }
-        }
+      for (const [from, to] of world.parkingLinesOf?.(seg) ?? []) {
+        this.#emitRoadLine(from, to, out, {
+          color: ROAD_PAINT,
+          width: PARKING_LINE_WIDTH_PX,
+          dashed: false,
+        });
       }
     }
     return out;

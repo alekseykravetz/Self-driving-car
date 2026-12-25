@@ -1,21 +1,15 @@
 import { Segment } from '../math/primitives/segment.js';
 import { Point } from '../math/primitives/point.js';
 import { drawSegment } from '../rendering/segmentRenderer.js';
-import {
-  add,
-  scale,
-  normalize,
-  perpendicular,
-  angle,
-  lerp2D,
-} from '../math/utils.js';
-import { LANE_WIDTH_PX, PARKING_LANE_WIDTH_PX } from '../math/worldUnits.js';
+import { add, scale, normalize } from '../math/utils.js';
+import { LANE_WIDTH_PX } from '../math/worldUnits.js';
 import type { VisibleWorldRect } from '../math/primitives/rect.js';
+import { PARKING_LINE_WIDTH_PX } from './parkingLaneLines.js';
 import { segmentInView } from './worldViewCulling.js';
 
 /**
  * Renders per-segment road markings for a {@link World}: lane dividers /
- * one-way dashed centers, and parking-lane 'P' glyphs (from segment
+ * one-way dashed centers, and parking lanes divided into bays (from segment
  * metadata). Mirrors the `WorldSignageRenderer` collaborator pattern.
  */
 export class WorldRoadMarkingsRenderer {
@@ -40,52 +34,36 @@ export class WorldRoadMarkingsRenderer {
   }
 
   /**
-   * Draws spaced 'P' glyphs along each segment's parking lane(s). Parking is a
-   * per-segment property (`parkingLeft`/`parkingRight`) that widens the road
-   * envelope; the glyphs sit at the parking-lane centre
-   * (`drivingWidth/2 + PARKING_LANE_WIDTH_PX/2`) on the tagged side(s).
+   * Draws each segment's parking lane(s) as real road paint: a solid line along
+   * the driving lanes and ticks between the bays, the same lines as in 3D.
+   * `linesOf` gives a segment's lines (`World.parkingLinesOf`). Every line goes
+   * into one path, stroked once.
    */
   drawParkingLanes(
     ctx: CanvasRenderingContext2D,
     segments: readonly Segment[],
+    linesOf: (seg: Segment) => readonly (readonly [Point, Point])[],
     screenBounds?: VisibleWorldRect,
   ): void {
-    const bayLen = LANE_WIDTH_PX;
-    const spacing = bayLen * 1.5;
+    let hasLines = false;
     for (const seg of segments) {
       if (!seg.parkingRight && !seg.parkingLeft) continue;
       if (screenBounds && !segmentInView(seg, screenBounds)) continue;
-      const laneCount = seg.lanes ?? (seg.oneWay ? 1 : 2);
-      const drivingWidth = laneCount * LANE_WIDTH_PX;
-      const laneCenter = drivingWidth / 2 + PARKING_LANE_WIDTH_PX / 2;
-      const dir = seg.directionVector();
-      const perp = perpendicular(dir); // unit; +perp = right of p1→p2
-      const rot = angle(dir);
-      const segLen = seg.length();
-      if (segLen < bayLen) continue;
-      const n = Math.max(1, Math.floor(segLen / spacing));
-
-      const sides: number[] = [];
-      if (seg.parkingRight) sides.push(1);
-      if (seg.parkingLeft) sides.push(-1);
-
-      for (const side of sides) {
-        for (let i = 0; i < n; i++) {
-          const along = lerp2D(seg.p1, seg.p2, (i + 0.5) / n);
-          const center = add(along, scale(perp, laneCenter * side));
-          ctx.save();
-          ctx.translate(center.x, center.y);
-          ctx.rotate(rot);
-          ctx.beginPath();
-          ctx.textBaseline = 'middle';
-          ctx.textAlign = 'center';
-          ctx.fillStyle = 'rgba(255,255,255,0.85)';
-          ctx.font = 'bold ' + PARKING_LANE_WIDTH_PX * 0.8 + 'px Arial';
-          ctx.fillText('P', 0, 0);
-          ctx.restore();
-        }
+      if (!hasLines) {
+        ctx.beginPath();
+        hasLines = true;
+      }
+      for (const [from, to] of linesOf(seg)) {
+        ctx.moveTo(from.x, from.y);
+        ctx.lineTo(to.x, to.y);
       }
     }
+    if (!hasLines) return;
+    ctx.lineWidth = PARKING_LINE_WIDTH_PX;
+    ctx.strokeStyle = 'white';
+    ctx.lineCap = 'butt';
+    ctx.setLineDash([]);
+    ctx.stroke();
   }
 
   #drawSimpleLaneMarkings(
