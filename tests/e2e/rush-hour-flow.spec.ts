@@ -48,8 +48,34 @@ test('a city drives out, stops and starts again', async ({ page }) => {
     .poll(() => count(page, 'rushDriving'), { timeout: 60_000 })
     .toBeGreaterThan(20);
 
+  // The jams: a place in the list takes the map there.
+  await page.locator('[data-tab="jams"]').click();
+  await page.locator('[data-overlay="speed"]').click();
+  await expect(page.locator('[data-overlay="speed"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const worst = page.locator('.rush-place').first();
+  await expect(worst).toBeVisible({ timeout: 60_000 });
   await start.click();
   await expect(page.locator('#rushStartLabel')).toHaveText('Continue');
+  const view = (): Promise<{ x: number; y: number; zoom: number }> =>
+    page.evaluate(() => {
+      const { __sim } = window as unknown as {
+        __sim: {
+          viewport: { offset: { x: number; y: number }; zoom: number };
+        };
+      };
+      const { offset, zoom } = __sim.viewport;
+      return { x: offset.x, y: offset.y, zoom };
+    });
+  const seenBefore = await view();
+  await worst.click();
+  await expect(worst).toHaveAttribute('aria-pressed', 'true');
+  const seen = await view();
+  expect(seen.zoom).toBeLessThan(seenBefore.zoom);
+  expect([seen.x, seen.y]).not.toEqual([seenBefore.x, seenBefore.y]);
+  await expect(page.locator('.time-chart-readout')).toContainText('Most:');
   const clock = await page.locator('#rushClock').innerText();
   await page.waitForTimeout(500);
   await expect(page.locator('#rushClock')).toHaveText(clock);

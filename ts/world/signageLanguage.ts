@@ -8,6 +8,7 @@
  * `worldSignageRenderer.ts` folds it so a language change invalidates the cache.
  */
 
+import type { SegmentRoadMetadata } from '../math/primitives/segment.js';
 import { LS_KEYS, readString, writeString } from '../storage/localStore.js';
 
 export type SignageLanguage = 'native' | 'en' | 'he' | 'ar' | 'ru';
@@ -35,4 +36,18 @@ export function setSignageLanguage(lang: SignageLanguage): void {
   current = lang;
   // A display preference: losing it when storage is unavailable is harmless.
   writeString(LS_KEYS.signageLanguage, lang);
+}
+
+const NAME_FIELD = {
+  native: 'name',
+  en: 'nameEn',
+  he: 'nameHe',
+  ar: 'nameAr',
+  ru: 'nameRu',
+} as const satisfies Record<SignageLanguage, keyof SegmentRoadMetadata>;
+
+/** The name of a road as its signs show it, or in any language it has. */
+export function streetNameOf(road: SegmentRoadMetadata): string | undefined {
+  const fields = [NAME_FIELD[current], ...Object.values(NAME_FIELD)];
+  return fields.map((field) => road[field]).find((name) => name);
 }

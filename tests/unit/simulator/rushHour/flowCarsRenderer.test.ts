@@ -12,9 +12,9 @@ import { drawFlowCars } from '../../../../ts/simulator/rushHour/flowCarsRenderer
 
 const FREE = SPEED_BANDS.length - 1;
 const CARS: PlacedCar[] = [
-  { x: 100, y: 200, angle: 0, band: 0 },
-  { x: 300, y: 200, angle: 1, band: FREE },
-  { x: 500, y: 200, angle: 2, band: FREE },
+  { x: 100, y: 200, angle: 0, band: 0, lost: 1 },
+  { x: 300, y: 200, angle: 1, band: FREE, lost: 0 },
+  { x: 500, y: 200, angle: 2, band: FREE, lost: 0 },
 ];
 
 describe('drawFlowCars', () => {

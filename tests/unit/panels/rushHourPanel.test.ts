@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SPEED_BANDS } from '../../../ts/simulation/flow/speedBands.js';
+import type { JamPlace } from '../../../ts/simulation/flow/worstPlaces.js';
 import { LayoutToolbarElement } from '../../../ts/ui/molecules/layoutToolbar.js';
 import { RushHourPanelElement } from '../../../ts/ui/organisms/rushHourPanel.js';
 
@@ -132,6 +133,97 @@ describe('<rush-hour-panel>', () => {
     expect(find('rushPlan').textContent).toContain('121 buildings');
     panel.setPlan(0, 0, 0, 'no-exits');
     expect(find('rushPlan').textContent).toContain('No way out');
+  });
+
+  const JAM: JamPlace = {
+    link: 7,
+    point: { x: 0, y: 0 },
+    street: 'Main',
+    crossStreet: 'Hill',
+    cause: 'light',
+    lostSeconds: 36000,
+    longestQueue: 1083,
+    longestQueueAt: 8.5 * 3600,
+  };
+  const rows = (): (string | null)[][] =>
+    [...panel.querySelectorAll('.rush-place')].map((row) =>
+      ['rank', 'name', 'lost', 'cause'].map(
+        (part) => row.querySelector(`.rush-place-${part}`)!.textContent,
+      ),
+    );
+
+  it('lists the worst places: where, how much time, and why', () => {
+    expect(find('rushPlacesHint').textContent).toContain('Nobody');
+    panel.setPlaces(
+      [
+        JAM,
+        {
+          ...JAM,
+          street: undefined,
+          cause: 'narrow',
+          lostSeconds: 5400,
+          longestQueue: 0,
+        },
+        { ...JAM, street: undefined, crossStreet: undefined, lostSeconds: 660 },
+      ],
+      0,
+    );
+    expect(rows()).toEqual([
+      [
+        '1',
+        'Main / Hill',
+        '10 h',
+        'Traffic light · queue up to 1,080 m at 08:30',
+      ],
+      ['2', 'Hill', '1.5 h', 'The road gets narrower'],
+      [
+        '3',
+        'Road without a name',
+        '11 min',
+        'Traffic light · queue up to 1,080 m at 08:30',
+      ],
+    ]);
+  });
+
+  it('writes a street name as text, never as markup', () => {
+    panel.setPlaces([{ ...JAM, street: '<img src=x>' }], -1);
+    expect(panel.querySelector('#rushPlaces img')).toBeNull();
+    expect(rows()[0][1]).toBe('<img src=x> / Hill');
+  });
+
+  it('keeps the rows while the list is sorted anew, and reports a press', () => {
+    const listener = vi.fn();
+    panel.setPlaceListener(listener);
+    panel.setPlaces([JAM, JAM], 1);
+    const second = panel.querySelectorAll<HTMLElement>('.rush-place')[1];
+    expect(second.getAttribute('aria-pressed')).toBe('true');
+    panel.setPlaces([JAM, { ...JAM, street: 'Dock' }], 0);
+    expect(panel.querySelectorAll('.rush-place')[1]).toBe(second);
+    expect(second.getAttribute('aria-pressed')).toBe('false');
+    second.click();
+    expect(listener).toHaveBeenCalledExactlyOnceWith(1);
+    panel.setPlaces([JAM], -1);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('reports what to colour the map by, and leaves it to the page', () => {
+    const listener = vi.fn();
+    panel.setOverlayListener(listener);
+    const button = panel.querySelector<HTMLElement>('[data-overlay="lost"]')!;
+    button.click();
+    expect(listener).toHaveBeenCalledExactlyOnceWith('lost');
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    panel.setOverlay('lost');
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('draws the cars on the road over the morning', () => {
+    panel.setHistory([
+      { time: 28800, driving: 0 },
+      { time: 28860, driving: 42 },
+    ]);
+    expect(find('rushChart').textContent).toContain('Most: 42 at 08:01');
+    expect(find('rushChart').textContent).toContain('09:00');
   });
 
   it('explains every colour', () => {

@@ -24,6 +24,19 @@ describe('drawHeatmap', () => {
     expect(mock.ctx.fillStyle).toBe('rgb(255, 0, 0)');
   });
 
+  it('can show lost time instead: empty where all drive freely', () => {
+    const grid = new HeatmapGrid(150);
+    grid.record([
+      { x: 75, y: 75, speed: 9, damaged: false, lost: 0 },
+      { x: 225, y: 75, speed: 0, damaged: false, lost: 1 },
+    ]);
+    const rect: VisibleWorldRect = { minX: 0, minY: 0, maxX: 400, maxY: 200 };
+    const { ctx, calls } = mockCanvas2D();
+    new HeatmapRenderer(grid, 'lostTime').draw(ctx, rect);
+    const cells = calls.filter(({ method }) => method === 'fillRect');
+    expect(cells.map(({ args }) => args)).toEqual([[150, 0, 150, 150]]);
+  });
+
   it('handles empty grid (no cells)', () => {
     const mock = mockCanvas2D();
     const grid = new HeatmapGrid(150);

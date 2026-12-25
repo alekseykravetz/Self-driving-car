@@ -399,6 +399,11 @@ export abstract class SimulatorShell {
     this.#syncNetworkShown();
   }
 
+  /** Uncover the map on a phone, after a choice made in a sheet. */
+  protected closePhoneSheets(): void {
+    this.#phoneSheets?.close();
+  }
+
   /** `#swapViewsBtn` on the small view makes it the large one. */
   protected connectSwapButton(): void {
     const { layoutToolbar } = this;

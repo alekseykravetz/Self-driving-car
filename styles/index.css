@@ -35,6 +35,7 @@
 @import './molecules/_generation-progress.css' layer(molecules);
 @import './molecules/_phone-nav.css' layer(molecules);
 @import './molecules/_swap-views-btn.css' layer(molecules);
+@import './molecules/_time-chart.css' layer(molecules);
 @import './molecules/_preview-simulator.css' layer(molecules);
 
 /* ── Common Organisms (used across multiple pages) ──────────────── */

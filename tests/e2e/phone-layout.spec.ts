@@ -123,7 +123,7 @@ const PAGES: {
   {
     name: 'rush hour',
     open: (page) => page.goto('/html/rush-hour.html'),
-    tabs: ['morning', 'legend'],
+    tabs: ['morning', 'jams', 'legend'],
     panel: 'rush-hour-panel',
   },
   {

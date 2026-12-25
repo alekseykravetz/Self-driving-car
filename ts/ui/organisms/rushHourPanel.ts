@@ -5,10 +5,15 @@ import type {
 } from '../../simulation/flow/rushHourRun.js';
 import { DEFAULT_RUSH_HOUR } from '../../simulation/flow/rushHourRun.js';
 import { SPEED_BANDS } from '../../simulation/flow/speedBands.js';
+import type { HistoryPoint } from '../../simulation/flow/flowMetrics.js';
+import type { JamCause, JamPlace } from '../../simulation/flow/worstPlaces.js';
+import { clockText } from '../atoms/clockText.js';
+import { requireElement } from '../atoms/dom.js';
 import type { IconName } from '../atoms/iconRegistry.js';
 import { html, setHtml } from '../atoms/html.js';
 import { readNumInput, wireNumInputRows } from '../molecules/numInputRow.js';
 import { PanelTabs } from '../molecules/panelTabs.js';
+import { TimeChartElement } from '../molecules/timeChart.js';
 import { RUSH_HOUR_PANEL_TEMPLATE } from './rushHourPanelTemplate.js';
 
 /** `ready` = every car is at home; `impossible` = this world has no run. */
@@ -19,6 +24,20 @@ export type RushHourState =
   | 'finished'
   | 'impossible';
 
+/** What the map is coloured by, besides the cars. */
+export type RushHourOverlay = 'none' | 'speed' | 'lost';
+
+/** What the cars wait for. */
+const CAUSE_TEXT: Record<JamCause, string> = {
+  light: 'Traffic light',
+  ring: 'Entry to a roundabout',
+  narrow: 'The road gets narrower',
+  merge: 'Two roads become one',
+  fork: 'The road forks',
+  junction: 'Junction without a light',
+  road: 'Busy road',
+};
+
 /** The main button in each state. */
 const MAIN_ACTION: Record<RushHourState, { icon: IconName; label: string }> = {
   ready: { icon: 'play', label: 'Start' },
@@ -27,6 +46,15 @@ const MAIN_ACTION: Record<RushHourState, { icon: IconName; label: string }> = {
   finished: { icon: 'restart', label: 'Run again' },
   impossible: { icon: 'play', label: 'Start' },
 };
+
+/** The time all cars together lost at a place. */
+function lostText(seconds: number): string {
+  const hours = seconds / 3600;
+  if (hours >= 10) return `${countText(Math.round(hours))} h`;
+  return hours >= 1
+    ? `${hours.toFixed(1)} h`
+    : `${Math.round(seconds / 60)} min`;
+}
 
 /** What the user can do about it. */
 export const PROBLEM_TEXT: Record<RushHourProblem, string> = {
@@ -41,15 +69,6 @@ export const PROBLEM_TEXT: Record<RushHourProblem, string> = {
 const MIN_WINDOW = 5 * 60;
 const LAST_MINUTE = 24 * 3600 - 60;
 
-/** "08:05:09", or "08:05" without the seconds. */
-function clockText(time: number, withSeconds = true): string {
-  const parts = [time / 3600, (time / 60) % 60, time % 60];
-  return parts
-    .slice(0, withSeconds ? 3 : 2)
-    .map((part) => String(Math.floor(part)).padStart(2, '0'))
-    .join(':');
-}
-
 /** Seconds since midnight, or `fallback` for a field without a time. */
 function readTime(input: HTMLInputElement, fallback: number): number {
   const match = /^(\d\d):(\d\d)/.exec(input.value);
@@ -60,7 +79,7 @@ const countText = (count: number): string => count.toLocaleString('en-US');
 
 /**
  * <rush-hour-panel> — side panel of the Rush Hour page: the city clock and
- * the counters, the settings of the morning, the meaning of the car colours,
+ * the counters, the settings of the morning, the worst jams, the meaning of the car colours,
  * the speed of time and the Start / Reset buttons.
  *
  * A view: the simulator owns the run and pushes in what to show; every button
@@ -73,6 +92,8 @@ export class RushHourPanelElement extends HTMLElement {
   #onMainAction: (() => void) | null = null;
   #onReset: (() => void) | null = null;
   #onSpeed: ((factor: number) => void) | null = null;
+  #onOverlay: ((overlay: RushHourOverlay) => void) | null = null;
+  #onPlace: ((index: number) => void) | null = null;
   #onSettings: ((settings: RushHourSettings) => void) | null = null;
 
   /** Rendered once: a reconnect keeps the DOM, state and listeners. */
@@ -99,6 +120,17 @@ export class RushHourPanelElement extends HTMLElement {
         this.#onSpeed?.(Number(button.dataset.speed)),
       ),
     );
+
+    this.querySelectorAll<HTMLElement>('.rush-overlay').forEach((button) =>
+      button.addEventListener('click', () =>
+        this.#onOverlay?.(button.dataset.overlay as RushHourOverlay),
+      ),
+    );
+    this.#find('#rushPlaces').addEventListener('click', (e) => {
+      const row = (e.target as Element).closest<HTMLElement>('[data-place]');
+      if (row) this.#onPlace?.(Number(row.dataset.place));
+    });
+    this.setPlaces([], -1);
 
     wireNumInputRows(this);
     this.#showSettings();
@@ -161,7 +193,7 @@ export class RushHourPanelElement extends HTMLElement {
     return { ...this.#settings };
   }
 
-  /** The open tab: `morning` or `legend`. */
+  /** The open tab: `morning`, `jams` or `legend`. */
   get selectedTab(): string {
     return this.#tabs.selected;
   }
@@ -190,6 +222,92 @@ export class RushHourPanelElement extends HTMLElement {
 
   setSettingsListener(listener: (settings: RushHourSettings) => void): void {
     this.#onSettings = listener;
+  }
+
+  /** The user chose what to colour the map by. */
+  setOverlayListener(listener: (overlay: RushHourOverlay) => void): void {
+    this.#onOverlay = listener;
+  }
+
+  /** A row of the list of worst places was pressed: its index. */
+  setPlaceListener(listener: (index: number) => void): void {
+    this.#onPlace = listener;
+  }
+
+  setOverlay(overlay: RushHourOverlay): void {
+    this.querySelectorAll<HTMLElement>('.rush-overlay').forEach((button) =>
+      button.setAttribute(
+        'aria-pressed',
+        String(button.dataset.overlay === overlay),
+      ),
+    );
+  }
+
+  /**
+   * @param places - Worst first.
+   * @param selected - Index of the one the map shows; -1 = none.
+   */
+  setPlaces(places: readonly JamPlace[], selected: number): void {
+    this.#find('#rushPlacesHint').textContent = places.length
+      ? 'Time lost there by all cars. Press one to go there.'
+      : 'Nobody has lost much time yet.';
+    const list = this.#find('#rushPlaces');
+    // The rows stay: a list that is rebuilt every second swallows clicks.
+    while (list.childElementCount > places.length) list.lastChild?.remove();
+    while (list.childElementCount < places.length) {
+      const row = document.createElement('li');
+      setHtml(
+        row,
+        html`<button
+          type="button"
+          class="rush-place"
+          data-place="${list.childElementCount}"
+        >
+          <span class="rush-place-rank">${list.childElementCount + 1}</span>
+          <bdi class="rush-place-name"></bdi>
+          <span class="rush-place-lost"></span>
+          <span class="rush-place-cause"></span>
+        </button>`,
+      );
+      list.append(row);
+    }
+    places.forEach((place, i) => {
+      const row = list.children[i];
+      const show = (part: string, text: string): void => {
+        const cell = row.querySelector(`.rush-place-${part}`)!;
+        if (cell.textContent !== text) cell.textContent = text;
+      };
+      const { street, crossStreet, cause, longestQueue, longestQueueAt } =
+        place;
+      show(
+        'name',
+        [street ?? (crossStreet ? null : 'Road without a name'), crossStreet]
+          .filter((name) => name)
+          .join(' / '),
+      );
+      show('lost', lostText(place.lostSeconds));
+      const queue = Math.round(longestQueue / 10) * 10;
+      show(
+        'cause',
+        CAUSE_TEXT[cause] +
+          (queue > 0
+            ? ` · queue up to ${countText(queue)} m at ${clockText(longestQueueAt, false)}`
+            : ''),
+      );
+      row
+        .querySelector('button')!
+        .setAttribute('aria-pressed', String(i === selected));
+    });
+  }
+
+  /** The cars on the road since the start of the run. */
+  setHistory(history: readonly HistoryPoint[]): void {
+    const { windowStart, windowEnd } = this.#settings;
+    requireElement('time-chart', TimeChartElement, this).setPoints(
+      history.map(({ time, driving }) => ({ time, value: driving })),
+      windowStart,
+      windowEnd,
+    );
   }
 
   setSpeed(factor: number): void {

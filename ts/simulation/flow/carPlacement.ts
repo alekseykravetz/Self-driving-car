@@ -18,6 +18,8 @@ export interface PlacedCar {
   angle: number;
   /** Index into `SPEED_BANDS`. */
   band: number;
+  /** The share of the road's speed that it does not reach: 1 = it stands. */
+  lost: number;
 }
 
 /** A car starts and ends its turn at most this far (px) from the junction. */
@@ -30,6 +32,7 @@ const MIN_MITER = 0.3;
 
 /** The middle of one lane of a link. */
 interface Lane {
+  link: number;
   /** One more than there are pieces of road. */
   points: XY[];
   /** Per piece: unit vector along the road. */
@@ -60,6 +63,11 @@ export class CarPlacement {
     );
   }
 
+  /** The lanes that can be seen in `visible`, each with the id of its link. */
+  lanesIn(visible: VisibleWorldRect): { link: number; points: XY[] }[] {
+    return this.#lanes.filter((lane) => isSeen(lane, visible));
+  }
+
   /** The cars on the road that can be seen in `visible`. */
   carsIn(engine: FlowEngine, visible: VisibleWorldRect): PlacedCar[] {
     const cars: PlacedCar[] = [];
@@ -67,14 +75,7 @@ export class CarPlacement {
     for (let car = 0; car < engine.state.length; car++) {
       if (engine.state[car] !== CarState.Driving) continue;
       const lane = this.#lanes[engine.lane[car]];
-      if (
-        lane.maxX < visible.minX ||
-        lane.minX > visible.maxX ||
-        lane.maxY < visible.minY ||
-        lane.minY > visible.maxY
-      ) {
-        continue;
-      }
+      if (!isSeen(lane, visible)) continue;
       const front = engine.position[car] - engine.moved[car] * back;
       cars.push(this.#place(engine, car, front, lane));
     }
@@ -100,6 +101,7 @@ export class CarPlacement {
       y: (head.y + tail.y) / 2,
       angle: carAngleFromDirection(direction),
       band: speedBand(engine.speed[car], lane.speed),
+      lost: Math.max(0, 1 - engine.speed[car] / lane.speed),
     };
   }
 
@@ -160,6 +162,12 @@ function pointInTurn(from: Lane, to: Lane, progress: number): Heading {
   };
 }
 
+const isSeen = (lane: Lane, visible: VisibleWorldRect): boolean =>
+  lane.maxX >= visible.minX &&
+  lane.minX <= visible.maxX &&
+  lane.maxY >= visible.minY &&
+  lane.minY <= visible.maxY;
+
 const lengthOf = (lane: Lane): number =>
   lane.distances[lane.distances.length - 1];
 
@@ -191,6 +199,7 @@ function laneOf(link: RoadLink, lane: number): Lane {
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
   return {
+    link: link.id,
     points,
     directions,
     distances,

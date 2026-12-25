@@ -16,6 +16,11 @@ const speedButtonHtml = (factor: number, title: string): string => `
       ×${factor}
     </button>`;
 
+const overlayButtonHtml = (id: string, name: string, title: string): string => `
+    <button type="button" class="btn-sm rush-overlay" data-overlay="${id}" aria-pressed="false" title="${title}">
+      ${name}
+    </button>`;
+
 export const RUSH_HOUR_PANEL_TEMPLATE = `
 <!-- ── Statistics ──────────────────────────────────── -->
 <div class="stat-grid rush-stats">
@@ -27,6 +32,7 @@ export const RUSH_HOUR_PANEL_TEMPLATE = `
 
 <div class="panel-tabs">
   ${panelTabHtml('morning', 'building', 'Settings')}
+  ${panelTabHtml('jams', 'heatmap', 'Jams')}
   ${panelTabHtml('legend', 'car', 'Colours')}
 </div>
 ${SHEET_CLOSE_HTML}
@@ -41,6 +47,20 @@ ${SHEET_CLOSE_HTML}
     ${timeRowHtml('rushWindowEnd', 'Last car leaves', 'When the last cars leave their houses')}
   </fieldset>
   <p class="panel-hint" id="rushSettingsHint"></p>
+</section>
+
+<!-- ── Where the time is lost ──────────────────────── -->
+<section class="panel-tab-body" data-tab-panel="jams">
+  <h3 class="rush-heading" id="rushOverlayName">Colour the map by</h3>
+  <div class="panel-actions-row" role="group" aria-labelledby="rushOverlayName">
+    ${overlayButtonHtml('none', 'Nothing', 'Only the cars')}
+    ${overlayButtonHtml('speed', 'Speed', 'The average speed on every road since the start')}
+    ${overlayButtonHtml('lost', 'Lost time', 'Where the cars lost the most time since the start')}
+  </div>
+  <h3 class="rush-heading">Worst places</h3>
+  <p class="panel-hint" id="rushPlacesHint"></p>
+  <ol class="rush-places" id="rushPlaces"></ol>
+  <time-chart id="rushChart" label="Cars on the road"></time-chart>
 </section>
 
 <!-- ── What the colours mean ───────────────────────── -->

@@ -1,8 +1,11 @@
 import type { Graph } from '../../math/graph/graph.js';
+import { HeatmapGrid } from '../../math/heatmapGrid.js';
 import type { RandomSource } from '../../math/utils.js';
+import { CarPlacement } from './carPlacement.js';
 import { createDemand, DEFAULT_DEMAND } from './demand.js';
 import type { Demand, DemandBuilding } from './demand.js';
-import { CarState, FlowEngine } from './flowEngine.js';
+import { CarState, FlowEngine, TICK_SECONDS } from './flowEngine.js';
+import { FlowMetrics, SAMPLE_SECONDS } from './flowMetrics.js';
 import { compileRoadNetwork } from './roadNetwork.js';
 import type { RoadNetwork } from './roadNetwork.js';
 import { buildRouteTrees, findCityExits } from './routing.js';
@@ -10,6 +13,8 @@ import type { RouteTree } from './routing.js';
 import type { SignalColor } from './signalPlan.js';
 import { compileTrafficControl } from './trafficControl.js';
 import type { RoadSign, TrafficControl } from './trafficControl.js';
+import { findWorstPlaces } from './worstPlaces.js';
+import type { JamPlace } from './worstPlaces.js';
 
 /** What the user chooses before a rush hour starts. */
 export interface RushHourSettings {
@@ -28,6 +33,16 @@ export const DEFAULT_RUSH_HOUR: Readonly<RushHourSettings> = {
 
 /** The busiest moment comes after a third of the window (8:20 of 8 to 9). */
 const PEAK_SHARE = 1 / 3;
+
+const STEPS_PER_SAMPLE = Math.round(SAMPLE_SECONDS / TICK_SECONDS);
+/** The map of lost time needs the place of every car, so it is fed less. */
+const SAMPLES_PER_MAP = 5;
+const EVERYWHERE = {
+  minX: -Infinity,
+  minY: -Infinity,
+  maxX: Infinity,
+  maxY: Infinity,
+};
 
 /** Why a world cannot have a rush hour. */
 export type RushHourProblem = 'no-roads' | 'no-exits' | 'no-cars';
@@ -68,6 +83,11 @@ export class RushHourRun {
   #demand!: Demand;
   #engine!: FlowEngine;
   #startTime = 0;
+  #metrics!: FlowMetrics;
+  #lostTime!: HeatmapGrid;
+  #placement: CarPlacement;
+  #stepsToSample = 0;
+  #samplesToMap = 0;
 
   /** @param createRandom - A fresh source for every restart. */
   constructor(
@@ -86,6 +106,7 @@ export class RushHourRun {
       givesWay: signs('yield', 'stop'),
     });
     this.#buildings = world.buildings;
+    this.#placement = new CarPlacement(this.network);
     this.#createRandom = createRandom;
     this.restart(settings);
   }
@@ -114,6 +135,31 @@ export class RushHourRun {
       windowStart,
       this.#control,
     );
+    this.#metrics = new FlowMetrics(this.network, this.#control);
+    this.#lostTime = new HeatmapGrid();
+    this.#stepsToSample = 0;
+    this.#samplesToMap = 0;
+    this.#metrics.sample(this.#engine);
+  }
+
+  /** Where the cars of this run are drawn. */
+  get placement(): CarPlacement {
+    return this.#placement;
+  }
+
+  /** How much time was lost so far, and on which roads. */
+  get metrics(): FlowMetrics {
+    return this.#metrics;
+  }
+
+  /** How much time was lost so far, on a grid over the map. */
+  get lostTime(): HeatmapGrid {
+    return this.#lostTime;
+  }
+
+  /** The places that cost the most time so far, worst first. */
+  worstPlaces(count: number): JamPlace[] {
+    return findWorstPlaces(this.network, this.#metrics, this.#control, count);
   }
 
   get engine(): FlowEngine {
@@ -163,6 +209,19 @@ export class RushHourRun {
 
   /** @param seconds - Model time to let pass. */
   advance(seconds: number): void {
-    this.#engine.advance(seconds);
+    this.#engine.advance(seconds, () => this.#watch());
+  }
+
+  #watch(): void {
+    if (++this.#stepsToSample < STEPS_PER_SAMPLE) return;
+    this.#stepsToSample = 0;
+    this.#metrics.sample(this.#engine);
+    if (++this.#samplesToMap < SAMPLES_PER_MAP) return;
+    this.#samplesToMap = 0;
+    this.#lostTime.record(
+      this.#placement
+        .carsIn(this.#engine, EVERYWHERE)
+        .map(({ x, y, lost }) => ({ x, y, lost, speed: 0, damaged: false })),
+    );
   }
 }

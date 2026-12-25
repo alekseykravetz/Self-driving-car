@@ -81,3 +81,75 @@
   opacity: 0.45;
   cursor: default;
 }
+
+.rush-heading {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.rush-heading:first-child {
+  margin-top: var(--space-1);
+}
+
+.rush-overlay[aria-pressed='true'] {
+  background: var(--color-accent-green-bg);
+}
+
+.rush-places {
+  margin: var(--space-2) 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+/* The rank, the streets and the lost time; under them what holds the cars. */
+.rush-place {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  width: 100%;
+  min-height: var(--size-touch-target);
+  padding: var(--space-1\.5) var(--space-1);
+  border: none;
+  border-top: 1px solid var(--color-bg-hover);
+  background: none;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rush-place:hover {
+  background: var(--color-bg-hover);
+}
+
+.rush-place[aria-pressed='true'] {
+  background: var(--color-bg-active);
+}
+
+.rush-place-rank {
+  display: grid;
+  grid-row: 1 / 3;
+  place-items: center;
+  width: var(--size-btn-num);
+  height: var(--size-btn-num);
+  border: 1px solid var(--color-bg-active-outline);
+  border-radius: 50%;
+}
+
+.rush-place-name {
+  overflow-wrap: anywhere;
+}
+
+.rush-place-lost {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rush-place-cause {
+  grid-column: 2 / 4;
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+}

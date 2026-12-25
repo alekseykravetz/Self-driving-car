@@ -302,6 +302,21 @@ export class FlowEngine {
     return cars;
   }
 
+  /** The car nearest the end of a lane, by lane id; `NONE` = an empty lane. */
+  firstIn(lane: number): number {
+    return this.#first[lane];
+  }
+
+  /** The car nearest the start of a lane. */
+  lastIn(lane: number): number {
+    return this.#last[lane];
+  }
+
+  /** The next car behind one in its lane. */
+  carBehind(car: number): number {
+    return this.#behind[car];
+  }
+
   /**
    * How far beside the middle of its lane a car is, `behind` metres behind
    * its front bumper: in lane widths, positive = to the right. A car that
@@ -318,13 +333,15 @@ export class FlowEngine {
   /**
    * Lets model time pass, in whole steps; what is left over counts towards
    * the next call. The result does not depend on how time is cut into calls.
+   * @param afterStep - For who watches the traffic: called after every step.
    */
-  advance(seconds: number): void {
+  advance(seconds: number, afterStep?: () => void): void {
     this.#carry += seconds;
     // The tolerance keeps 5 × 0.04 s from falling a rounding error short.
     while (this.#carry >= TICK_SECONDS - 1e-9) {
       this.#carry -= TICK_SECONDS;
       this.step();
+      afterStep?.();
     }
   }
 

@@ -923,6 +923,7 @@ class HeatmapCell {
   row: number;
   occupancyFrames: number; // frames where >=1 car was in this cell
   idleFrames: number; // frames where a car in the cell was near-stationary
+  lostFrames: number; // speed lost there, for cars that report `lost` (Rush Hour)
 }
 
 class HeatmapGrid {
@@ -950,6 +951,9 @@ class HeatmapGrid {
 - Translucent (`globalAlpha = 0.35`) so cars stay visible through the overlay.
 - `occupancyColor(ratio)` lerps `occupancyFrames / totalFrames` through the
   four-stop gradient and returns an `rgb(...)` string.
+- `new HeatmapRenderer(grid, 'lostTime')` shows `lostFrames` instead, as one
+  colour that gets stronger. Only the Rush Hour page uses it; the default is the
+  occupancy above.
 
 **Shell integration (`SimulatorShell`):**
 
@@ -1893,6 +1897,13 @@ The model behind the Rush Hour page (`html/rush-hour.html`): thousands of simple
 
 `RushHourRun` (`ts/simulation/flow/rushHourRun.ts`) holds these parts together for one world. `restart(settings)` keeps the network and the routes and makes new trips from a new random source, so the same settings and seed give the same morning (`?seed=<n>`, 1 by default). `problem` says why a world has no rush hour: a hand-drawn world has no road types, so it has no exits.
 
+**Where the time is lost.** `FlowMetrics` (`flowMetrics.ts`) looks at all cars once per model second. A car loses the share of its road's speed that it does not reach, so a standing car loses the whole second. That includes waiting at a red light and speeding up after it.
+
+- **Two sums per road.** `lost` is where the cars were; it colours the roads. `blamed` is the road whose END held them up: from a full road the search goes on to the road its first car waits for, up to the head of the queue. Without that, the streets full of a queue would outrank the junction that causes it. Cars that cannot leave their houses count for the head too.
+- **A queue** is a row of cars below 45 % of the road's speed with gaps under 20 m, whose first car stands within 40 m of the light or the end of its road, or right behind the queue of the next one. The blame goes on to the next road while both are full, even if their cars happen to move; the length is measured only while they stand.
+- **Places** (`worstPlaces.ts`). Roads that end within 60 m of each other are one place. Its cause is read from the map: a light, the entry to a ring, fewer lanes, two roads into one, a fork, or another junction. Street names follow the signage language (`streetNameOf`).
+- **Cost.** One look takes about 0.13 ms on `Ashkelon_city`, a few per cent of the five steps it covers. The grid of lost time needs the place of every car, so it is fed every fifth second.
+
 ### Rush Hour page (`ts/simulator/rushHour/`)
 
 `RushHourSimulator extends SimulatorShell`. It calls `useRealTimePacing()`, so ×1 is real time on every screen, and passes `speed / SIMULATION_FPS` seconds to the run in every `update()`.
@@ -1902,7 +1913,8 @@ The model behind the Rush Hour page (`html/rush-hour.html`): thousands of simple
 - **Drawing.** `CarPlacement` puts each car in the middle of its lane, or between two lanes while it changes, between its front and rear bumper, so a long bend and a turn at a junction (a curve of up to 8 m on each side) both look right. A car is drawn between its last two steps, because a step is 0.2 s long. From zoom 4 on, cars are rectangles of at least 4 × 7 screen px, with one `fill` per colour and the jams on top.
 - **Colours compare a car with the speed of its road** (`speedBands.ts`): 30 km/h is free on a 30 street and a jam on a motorway.
 - **Lights.** After `world.update()` the page writes the colours of the run into `light.state`, so the picture shows what the cars obey.
-- **Not on this page:** the 3D view, the heatmap (its speed-loss mode is stage 6) and saving.
+- **Jams tab.** Once a second the page asks for `run.worstPlaces(8)` and `metrics.history`. The rows of the list are reused, so a list that is sorted anew does not swallow a click. A row takes the map to its place, and the same numbers are pins on the map. "Speed" colours each road by the average speed since the start; "Lost time" is the heatmap in its `'lostTime'` measure.
+- **Not on this page:** the 3D view, the occupancy heatmap and saving.
 
 ### Simulation time is stepped in `update()`, never in `draw()`
 

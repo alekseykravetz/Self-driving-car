@@ -294,26 +294,28 @@ Training environments and genetic algorithm orchestration.
 
 DOM-free functions shared by all canvas-based simulators (TrainingSimulator, TrafficSimulator, RaceSimulator) and by the landing preview. They are layer 4 (services), below the UI, so a panel may import them; `ts/simulator/` keeps only page code (layer 6). The genetics modules live in `ts/simulation/genetics/`, the traffic flow without neural networks in `ts/simulation/flow/` (notes: `docs/Simulators.md`, "Traffic flow").
 
-| Module                                    | Responsibility                                                                                                        |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `types.ts`                                | Shared domain types: `BorderMode` ('none'                                                                             | 'damage' | 'collision'), `LayoutMode` ('topview-big' \| 'camera-big') — extracted from UI molecules to prevent upward FSD imports |
-| `spatialGridUtils.ts`                     | `buildRoadBorders()`, `queryBordersNearCar()`, `pointToSegmentDistanceSq()`                                           |
-| `trafficControlUtils.ts`                  | `buildTrafficControls(world)` + `queryTrafficControlsNearCar(grid, car)` for AI traffic-light perception              |
-| `flow/roadNetwork.ts`                     | `compileRoadNetwork(graph)`: the drawn graph as directed links between junctions, with lanes, speed and allowed turns |
-| `flow/routing.ts`                         | `findCityExits(network)` and one reverse Dijkstra tree per exit (`buildRouteTrees`)                                   |
-| `flow/demand.ts`                          | `createDemand(...)`: buildings → trips (start, exit, departure time), from a `RandomSource`                           |
-| `flow/carFollowing.ts`                    | The pedals: Intelligent Driver Model as pure functions                                                                |
-| `flow/flowEngine.ts`                      | `FlowEngine`: moves all cars in fixed steps of model time; state in typed arrays                                      |
-| `flow/lanePlan.ts`                        | `compileLanes(network)`: which lane leads where; `planRouteLanes(...)`: the good lanes of one route                   |
-| `flow/laneChange.ts`                      | `LaneChanges`: who changes lanes, for a turn, a lane that ends, or to overtake                                        |
-| `flow/trafficControl.ts`                  | `compileTrafficControl(network, signs)`: lights and signs of a world as the rules the engine obeys                    |
-| `flow/junctions.ts`                       | `compileJunctions(...)`: every way through a junction, whom it crosses and who goes first                             |
-| `flow/signalPlan.ts`                      | `compileSignals(...)`: which light stops which road, in which phase; `Signals`: the running lights                    |
-| `flow/junctionControl.ts`                 | `JunctionControl`: gives cars the right to cross, one step at a time                                                  |
-| `flow/rushHourRun.ts`                     | `RushHourRun`: network, routes, demand and engine of one world as one run that can be restarted; its counters         |
-| `flow/carPlacement.ts`                    | `CarPlacement.carsIn(engine, rect)`: where the visible cars are in the world, smooth between two steps                |
-| `flow/speedBands.ts`                      | The four colours of a car, by its share of the speed of its road                                                      |
-| `ts/simulator/rendering/layoutManager.ts` | Where the canvases go: `computeSimulatorLayout` (pure) and the function that applies it (page code)                   |
+| Module                                    | Responsibility                                                                                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`                                | Shared domain types: `BorderMode` ('none'                                                                               | 'damage' | 'collision'), `LayoutMode` ('topview-big' \| 'camera-big') — extracted from UI molecules to prevent upward FSD imports |
+| `spatialGridUtils.ts`                     | `buildRoadBorders()`, `queryBordersNearCar()`, `pointToSegmentDistanceSq()`                                             |
+| `trafficControlUtils.ts`                  | `buildTrafficControls(world)` + `queryTrafficControlsNearCar(grid, car)` for AI traffic-light perception                |
+| `flow/roadNetwork.ts`                     | `compileRoadNetwork(graph)`: the drawn graph as directed links between junctions, with lanes, speed and allowed turns   |
+| `flow/routing.ts`                         | `findCityExits(network)` and one reverse Dijkstra tree per exit (`buildRouteTrees`)                                     |
+| `flow/demand.ts`                          | `createDemand(...)`: buildings → trips (start, exit, departure time), from a `RandomSource`                             |
+| `flow/carFollowing.ts`                    | The pedals: Intelligent Driver Model as pure functions                                                                  |
+| `flow/flowEngine.ts`                      | `FlowEngine`: moves all cars in fixed steps of model time; state in typed arrays                                        |
+| `flow/lanePlan.ts`                        | `compileLanes(network)`: which lane leads where; `planRouteLanes(...)`: the good lanes of one route                     |
+| `flow/laneChange.ts`                      | `LaneChanges`: who changes lanes, for a turn, a lane that ends, or to overtake                                          |
+| `flow/trafficControl.ts`                  | `compileTrafficControl(network, signs)`: lights and signs of a world as the rules the engine obeys                      |
+| `flow/junctions.ts`                       | `compileJunctions(...)`: every way through a junction, whom it crosses and who goes first                               |
+| `flow/signalPlan.ts`                      | `compileSignals(...)`: which light stops which road, in which phase; `Signals`: the running lights                      |
+| `flow/junctionControl.ts`                 | `JunctionControl`: gives cars the right to cross, one step at a time                                                    |
+| `flow/rushHourRun.ts`                     | `RushHourRun`: network, routes, demand and engine of one world as one run that can be restarted; its counters           |
+| `flow/carPlacement.ts`                    | `CarPlacement.carsIn(engine, rect)`: where the visible cars are in the world, smooth between two steps                  |
+| `flow/speedBands.ts`                      | The four colours of a car, by its share of the speed of its road                                                        |
+| `flow/flowMetrics.ts`                     | `FlowMetrics.sample(engine)`: time lost per road, the longest queue before its end, and the cars on the road per minute |
+| `flow/worstPlaces.ts`                     | `findWorstPlaces(...)`: the junctions that cost the most time, with street names and a cause                            |
+| `ts/simulator/rendering/layoutManager.ts` | Where the canvases go: `computeSimulatorLayout` (pure) and the function that applies it (page code)                     |
 
 ### 5d. Reusable Simulator Core (`ts/simulator/core/`, `ts/simulator/traffic/`, `ts/simulator/racing/`)
 
@@ -329,6 +331,7 @@ built on it (Live Traffic Jam, Racing).
 | `ts/ui/organisms/trafficPanelTemplate.ts` | HTML template string for the traffic panel (lives beside `trafficPanel.ts`)                                                                                                                          |
 | `rushHour/rushHourSimulator.ts`           | Rush Hour: gives `RushHourRun` time, draws its cars and connects `<rush-hour-panel>`                                                                                                                 |
 | `rushHour/flowCarsRenderer.ts`            | `drawFlowCars(ctx, cars, zoom)`: the car sprite close by, plain rectangles with one fill per colour from far away                                                                                    |
+| `rushHour/jamRenderer.ts`                 | `drawRoadSpeeds(...)`: roads in the colour of their average speed; `drawPlacePins(...)`: the numbers of the worst places                                                                             |
 | `racing/raceSimulator.ts`                 | Racing mode: competitive race from Start to Target markings with AI opponents, corridor progress tracking, countdown                                                                                 |
 | `racing/racePanel.ts`                     | Race-specific DOM construction, statistics panel, restart button, countdown UI                                                                                                                       |
 
@@ -413,6 +416,7 @@ into three layers under `ts/ui/`:
 | `slots.ts`        | `takeChildren`, `fillSlots` — put an element's page-HTML children into its own markup               |
 | `dom.ts`          | Checked page lookups: `requireElement(tag, Class)`, `optionalElement`, `requireById(id, Class)`     |
 | `breakpoint.ts`   | `PHONE_MAX_WIDTH` (899), `isPhoneLayout()`, `onPhoneLayoutChange(cb)` — the one phone breakpoint    |
+| `clockText.ts`    | `clockText(seconds)`: seconds since midnight as "08:05:09"                                          |
 | `bootPage.ts`     | `bootPage(start)` — runs a page entry's start-up and shows a banner if it throws                    |
 | `pageError.ts`    | `showPageError(title, error)` — the visible page-level failure banner                               |
 
@@ -445,6 +449,7 @@ into three layers under `ts/ui/`:
 | `shortcutsToolbarTemplate.ts`     | —                          | HTML template for the shortcuts toolbar                                                                                               |
 | `editorToolbar.ts`                | `<editor-toolbar>`         | Editor-mode buttons (Graph, Marking, Stop, Start, Light, etc.)                                                                        |
 | `phoneNav.ts`                     | `<phone-nav>`              | The bottom navigation of a phone; its height is what the map leaves free                                                              |
+| `timeChart.ts`                    | `<time-chart>`             | One number over the hours of a day, as a line that can be read point by point                                                         |
 | `editorToolbarTemplate.ts`        | —                          | HTML template for the editor toolbar                                                                                                  |
 
 **Organism-level panels:**
@@ -461,7 +466,7 @@ into three layers under `ts/ui/`:
 | `humanTrainingConfigModalTemplate.ts` | —                               | HTML template for the config modal                                                                             |
 | `trafficPanel.ts`                     | `<traffic-panel>`               | Live Traffic side panel: spawn, per-car list, brain                                                            |
 | `trafficPanelTemplate.ts`             | —                               | HTML template for the traffic panel                                                                            |
-| `rushHourPanel.ts`                    | `<rush-hour-panel>`             | Rush Hour side panel: clock and counters, settings, colours, speed of time, actions                            |
+| `rushHourPanel.ts`                    | `<rush-hour-panel>`             | Rush Hour side panel: clock and counters, settings, worst places, colours, speed of time, actions              |
 | `rushHourPanelTemplate.ts`            | —                               | HTML template for the Rush Hour panel                                                                          |
 | `storePanel.ts`                       | `<store-panel>`                 | Landing-page read-only viewer/manager                                                                          |
 | `storePanelTemplate.ts`               | —                               | HTML template for the store panel                                                                              |
@@ -886,11 +891,12 @@ ts/
   │                         pointerGestures.ts, simulatorShortcuts.ts, viewShortcuts.ts
   ui/
     atoms/                ← smallest building blocks: appIcon.ts, iconRegistry.ts, tooltip.ts, html.ts,
-    │                         dom.ts (checked page lookups), breakpoint.ts, slots.ts, bootPage.ts, pageError.ts
+    │                         dom.ts (checked page lookups), breakpoint.ts, slots.ts, bootPage.ts, pageError.ts,
+    │                         clockText.ts
     molecules/            ← compound components: toolRail, panelTabs, sidePanelParts, resizableCard, menuRow, shortcutsToolbar,
     │                         worldLayersToolbar, editorToolbar, phoneNav, layoutToolbar, animationLoopToolbar,
     │                         modeControls, numInputRow, carConfigForm, carConfigPanel,
-    │                         generationProgress, previewSimulator
+    │                         generationProgress, previewSimulator, timeChart
     organisms/            ← full feature panels: trainingPanel (+ poolTable), trainingInitModal,
                              humanTrainingPanel, humanTrainingConfigModal, trafficPanel, rushHourPanel, storePanel,
                              worldEditorPanel, worldSetup (+ assetSelectors), phoneSheets

@@ -42,6 +42,17 @@ describe('HeatmapGrid', () => {
       expect(data).toHaveLength(2);
     });
 
+    it('sums up the lost speed only where a car reports it', () => {
+      const grid = new HeatmapGrid(150);
+      grid.record([{ x: 50, y: 50, speed: 5, damaged: false }]);
+      expect(grid.getHeatmapData()[0].lostFrames).toBe(0);
+      grid.record([
+        { x: 50, y: 50, speed: 5, damaged: false, lost: 0.25 },
+        { x: 60, y: 50, speed: 0, damaged: false, lost: 1 },
+      ]);
+      expect(grid.getHeatmapData()[0].lostFrames).toBe(1.25);
+    });
+
     it('does not record damaged vehicles', () => {
       const grid = new HeatmapGrid(100);
       grid.record([{ x: 50, y: 50, speed: 0, damaged: true }]);

@@ -15,6 +15,7 @@ import {
 import { PhoneNavElement } from '../ui/molecules/phoneNav.js';
 import { PreviewSimulatorElement } from '../ui/molecules/previewSimulator.js';
 import { ShortcutsToolbarElement } from '../ui/molecules/shortcutsToolbar.js';
+import { TimeChartElement } from '../ui/molecules/timeChart.js';
 import { WorldLayersToolbarElement } from '../ui/molecules/worldLayersToolbar.js';
 import { HumanTrainingConfigModalElement } from '../ui/organisms/humanTrainingConfigModal.js';
 import { HumanTrainingPanelElement } from '../ui/organisms/humanTrainingPanel.js';
@@ -40,6 +41,12 @@ function place<T extends HTMLElement>(
   stage.append(box);
   return element;
 }
+
+/** Cars on the road from 8:00 to 8:30, one point a minute. */
+const SAMPLE_MORNING = Array.from({ length: 31 }, (_, minute) => ({
+  time: 8 * 3600 + minute * 60,
+  value: Math.round(3300 * Math.sin((minute / 30) * 1.4) ** 2),
+}));
 
 /** A button under a dialog that shows it again after it was closed. */
 function addReopenButton(stage: HTMLElement, open: () => void): void {
@@ -126,6 +133,19 @@ const MOLECULES: Exhibit[] = [
     note: 'The world editor’s tools with their names, and a line that says what the pointer does with the active one.',
     mount(stage) {
       place(stage, new EditorToolbarElement(), 'gallery-float');
+    },
+  },
+  {
+    id: 'time-chart',
+    group: 'Molecules',
+    title: 'Time chart',
+    tag: 'time-chart',
+    note: 'One number over the hours of a day. Move the mouse or a finger along it, or use the arrow keys, to read a point; otherwise it names the highest one.',
+    mount(stage) {
+      const chart = new TimeChartElement();
+      chart.setAttribute('label', 'Cars on the road');
+      place(stage, chart, 'gallery-panel');
+      chart.setPoints(SAMPLE_MORNING, 8 * 3600, 9 * 3600);
     },
   },
   {
@@ -364,6 +384,35 @@ const ORGANISMS: Exhibit[] = [
         arrived: 2542,
         freed: 0,
       });
+      const sample = {
+        link: 0,
+        point: { x: 0, y: 0 },
+        crossStreet: undefined,
+        longestQueue: 1080,
+        longestQueueAt: 8.4 * 3600,
+      };
+      panel.setPlaces(
+        [
+          {
+            ...sample,
+            street: 'Harbour Street',
+            crossStreet: 'Station Road',
+            cause: 'light',
+            lostSeconds: 236 * 3600,
+          },
+          {
+            ...sample,
+            street: 'Ring Road',
+            cause: 'narrow',
+            lostSeconds: 5.5 * 3600,
+          },
+        ],
+        0,
+      );
+      panel.setOverlay('speed');
+      panel.setHistory(
+        SAMPLE_MORNING.map(({ time, value }) => ({ time, driving: value })),
+      );
     },
   },
   {
