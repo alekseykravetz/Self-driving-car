@@ -221,7 +221,13 @@ describe('CarLearningManager with an injected random source', () => {
   });
 });
 
-describe('CarLearningManager over a drive', () => {
+// A minute of driving trains on almost half a million examples: 0.5 s on a fast
+// core, but over 5 s when the whole suite runs and the test gets a slow, shared
+// core. The default limit would measure the machine; this one is only for a
+// test that hangs.
+const DRIVE_TIMEOUT = 60_000;
+
+describe('CarLearningManager over a drive', { timeout: DRIVE_TIMEOUT }, () => {
   const RIGHT = { forward: true, left: false, right: true, reverse: false };
   const STRAIGHT = forwardControls();
   /** A wall ahead and on the left, with some variety. */
