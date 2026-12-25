@@ -1181,11 +1181,39 @@ test.describe('Race', () => {
       y: viewport.offset.y,
     }));
 
-  /** Restart and wait until the cars may drive. */
+  /**
+   * Restart and wait until the cars may drive. The page records every value of
+   * the countdown from the click on, so a slow poll cannot miss one, and a
+   * countdown that is still running must not mix into the new one.
+   */
   const restart = async (page: Page): Promise<void> => {
+    await counter(page).evaluate((el) => {
+      const w = window as unknown as { __countdown: string[] };
+      const shown: string[] = [];
+      w.__countdown = shown;
+      const observer = new MutationObserver(() =>
+        shown.push(el.textContent ?? ''),
+      );
+      document.addEventListener(
+        'click',
+        function record(e) {
+          if (!(e.target as Element).closest('#restartRaceBtn')) return;
+          document.removeEventListener('click', record, true);
+          observer.observe(el, { childList: true });
+        },
+        true,
+      );
+    });
     await press(page, 'restartRaceBtn');
-    await expect(counter(page)).toHaveText('3');
-    await expect(counter(page)).toHaveText('GO!');
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => (window as unknown as { __countdown: string[] }).__countdown,
+          ),
+        { timeout: 15000 },
+      )
+      .toEqual(['3', '2', '1', 'GO!', '']);
     await expect(counter(page)).toHaveText('');
   };
 
