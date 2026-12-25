@@ -362,6 +362,7 @@ const ORGANISMS: Exhibit[] = [
         driving: 3286,
         waiting: 29,
         arrived: 2542,
+        freed: 0,
       });
     },
   },

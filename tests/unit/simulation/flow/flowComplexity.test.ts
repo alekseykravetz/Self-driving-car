@@ -18,6 +18,7 @@ import {
   buildRouteTree,
   findCityExits,
 } from '../../../../ts/simulation/flow/routing.js';
+import { compileTrafficControl } from '../../../../ts/simulation/flow/trafficControl.js';
 import type { TestRoad, Vertex } from './flowTestGraph.js';
 import { graphOf } from './flowTestGraph.js';
 
@@ -102,6 +103,41 @@ describe('complexity: the flow set-up stays near-linear', () => {
     const small = work(SMALL);
     expect(small).toBeGreaterThan(0);
     expect(work(LARGE) / small).toBeLessThanOrEqual(sizeRatio * 1.5);
+  });
+
+  it('compileTrafficControl', () => {
+    const work = (k: number): [ofLights: number, ofLinks: number] => {
+      const network = compileRoadNetwork(makeCity(k));
+      // Every fourth junction has lights, so each is a junction of its own.
+      const lights = network.links
+        .map(({ points }) => points.slice(-2))
+        .filter(([, { x, y }]) => x % 1600 === 0 && y % 1600 === 0)
+        .map(([from, to]) => {
+          const length = Math.hypot(to.x - from.x, to.y - from.y);
+          const x = (to.x - from.x) / length;
+          const y = (to.y - from.y) / length;
+          return {
+            center: { x: to.x - x * 60, y: to.y - y * 60 },
+            directionVector: { x, y },
+          };
+        });
+      let ofLights = 0;
+      const ofLinks = countReads(network.links, 'points', () => {
+        ofLights = countReads(lights, 'center', () => {
+          const { signals } = compileTrafficControl(network, {
+            lights,
+            givesWay: [],
+          });
+          expect(signals.junctions.length).toBe((k / 4) ** 2);
+        });
+      });
+      return [ofLights, ofLinks];
+    };
+    const large = work(LARGE);
+    work(SMALL).forEach((small, i) => {
+      expect(small).toBeGreaterThan(0);
+      expect(large[i] / small).toBeLessThanOrEqual(sizeRatio * 1.5);
+    });
   });
 
   it('createDemand', () => {

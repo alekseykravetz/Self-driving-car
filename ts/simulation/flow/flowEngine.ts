@@ -6,8 +6,13 @@ import {
   STANDSTILL_GAP,
 } from './carFollowing.js';
 import type { Trip } from './demand.js';
+import { JunctionControl } from './junctionControl.js';
 import type { RoadLink, RoadNetwork } from './roadNetwork.js';
 import type { RouteTree } from './routing.js';
+import { Signals } from './signalPlan.js';
+import type { SignalColor } from './signalPlan.js';
+import { compileTrafficControl } from './trafficControl.js';
+import type { TrafficControl } from './trafficControl.js';
 
 /** Model seconds per step. Playing faster means more steps, not longer ones. */
 export const TICK_SECONDS = 0.2;
@@ -25,7 +30,7 @@ export const CarState = {
 
 /** A car stops this far (m) before a line it may not cross. */
 const LINE_MARGIN = 0.01;
-/** Junctions are watched from this much (m) before braking has to start. */
+/** The end of a link is watched from this much (m) before braking has to start. */
 const JUNCTION_MARGIN = 10;
 /** "No link", in `previousLink` and `nextLinkOf`. */
 export const NONE = -1;
@@ -34,9 +39,8 @@ export const NONE = -1;
  * Moves the cars of the traffic flow. Every car drives its trip's route,
  * keeps its distance to the car ahead and has no other decision to make.
  *
- * One lane per direction. Junctions have no rules yet: roads that lead into
- * the same link take turns by distance ("zipper"), and crossing streams do
- * not see each other.
+ * One lane per direction. Who may cross a junction is decided by
+ * `JunctionControl`; the engine only obeys.
  *
  * Lengths are in metres, times in seconds. Cars are indices into `trips`;
  * the state lives in typed arrays, so a step allocates next to nothing.
@@ -64,8 +68,6 @@ export class FlowEngine {
   // Per link.
   #length: Float64Array;
   #wantedSpeed: Float64Array;
-  /** Distance before the end from which merging cars line up; 0 = never. */
-  #mergeZone: Float64Array;
   /** Cars on a link form a list from the first (nearest its end) to the last. */
   #first: Int32Array;
   #last: Int32Array;
@@ -80,14 +82,9 @@ export class FlowEngine {
   #acceleration: Float64Array;
   /** Metres the car may move in this step without touching anything. */
   #room: Float64Array;
-  /** The car to let into the next link first. */
-  #mergeAfter: Int32Array;
 
-  // Merging queues of one step: cars by distance to the shared link.
-  #queueFirst: Int32Array;
-  #queueNext: Int32Array;
-  #queuedLinks: number[] = [];
-
+  #junctions: JunctionControl;
+  #signals: Signals;
   #nextLinkByRoute: Int32Array[];
   #startTime: number;
   #ticks = 0;
@@ -96,12 +93,17 @@ export class FlowEngine {
   #waiting: number[] = [];
   #crossing: number[] = [];
 
-  /** @param startTime - Seconds since midnight. */
+  /**
+   * @param startTime - Seconds since midnight.
+   * @param control - Who goes first at the junctions; without it, no junction
+   *   has a light or a sign.
+   */
   constructor(
     network: RoadNetwork,
     trees: readonly RouteTree[],
     trips: readonly Trip[],
     startTime = 0,
+    { rules, signals }: TrafficControl = compileTrafficControl(network),
   ) {
     this.trips = trips;
     this.#startTime = startTime;
@@ -113,24 +115,22 @@ export class FlowEngine {
       worldPixelsToMeters(link.length),
     );
     this.#wantedSpeed = Float64Array.from(links, (link) => link.speedKmh / 3.6);
-    this.#mergeZone = Float64Array.from(links, (link) =>
-      link.nextLinks.some((next) => links[next].previousLinks.length > 1)
-        ? brakingDistance(link.speedKmh / 3.6) + JUNCTION_MARGIN
-        : 0,
-    );
     this.#first = new Int32Array(links.length).fill(NONE);
     this.#last = new Int32Array(links.length).fill(NONE);
     this.#lastOut = new Int32Array(links.length).fill(NONE);
     this.#lastOutOdometer = new Float64Array(links.length);
-    this.#queueFirst = new Int32Array(links.length).fill(NONE);
 
     const count = trips.length;
     this.state = new Uint8Array(count);
     this.link = Int32Array.from(trips, (trip) => trip.link);
-    // A house at the very end of a street starts just before the junction.
-    this.position = Float64Array.from(trips, (trip) =>
-      Math.min(trip.position, this.#length[trip.link] - LINE_MARGIN),
-    );
+    // A house at the very end of a street starts in front of the junction.
+    this.position = Float64Array.from(trips, ({ link, position }) => {
+      const setbacks = rules.movementsFrom[link].map(
+        (movement) => movement?.setback ?? 0,
+      );
+      const line = this.#length[link] - Math.max(0, ...setbacks);
+      return Math.min(position, line - LINE_MARGIN);
+    });
     this.speed = new Float64Array(count);
     this.moved = new Float64Array(count);
     this.previousLink = new Int32Array(count).fill(NONE);
@@ -141,8 +141,29 @@ export class FlowEngine {
     this.#odometer = new Float64Array(count);
     this.#acceleration = new Float64Array(count);
     this.#room = new Float64Array(count);
-    this.#mergeAfter = new Int32Array(count).fill(NONE);
-    this.#queueNext = new Int32Array(count).fill(NONE);
+    this.#signals = new Signals(signals);
+    this.#junctions = new JunctionControl(
+      {
+        carLength: CAR_LENGTH,
+        linkLength: this.#length,
+        link: this.link,
+        position: this.position,
+        speed: this.speed,
+        odometer: this.#odometer,
+        isDriving: (car) => this.state[car] === CarState.Driving,
+        ahead: this.#ahead,
+        behind: this.#behind,
+        first: this.#first,
+        last: this.#last,
+        nextLink: (car, link) =>
+          this.#nextLinkByRoute[this.trips[car].route][link],
+      },
+      rules,
+      this.#signals,
+      links.map((link) => link.nextLinks),
+      network.nodes.length,
+      TICK_SECONDS,
+    );
   }
 
   /** Model time, in seconds since midnight. */
@@ -156,6 +177,16 @@ export class FlowEngine {
    */
   get stepProgress(): number {
     return Math.min(1, Math.max(0, this.#carry / TICK_SECONDS));
+  }
+
+  /** Cars that the junction rules had locked in, and that were let go. */
+  get freedCars(): number {
+    return this.#junctions.freedCars;
+  }
+
+  /** What a light of the list given to `compileTrafficControl` shows. */
+  colorOfLight(index: number): SignalColor {
+    return this.#signals.colorOfLight(index);
   }
 
   /** How many cars are in each state, indexed by `CarState`. */
@@ -189,7 +220,7 @@ export class FlowEngine {
 
   step(): void {
     this.#ticks++;
-    this.#queueMerges();
+    this.#junctions.step();
     this.#decide();
     this.#move();
     this.#letCarsIn();
@@ -198,61 +229,6 @@ export class FlowEngine {
   /** The link the car turns into after its own; `NONE` = out of the city. */
   nextLinkOf(car: number): number {
     return this.#nextLinkByRoute[this.trips[car].route][this.link[car]];
-  }
-
-  /**
-   * Lines up, for every link that several roads lead into, the cars about to
-   * enter it: the nearest goes first. A car behind one that turns elsewhere
-   * is not in line yet, or both roads could wait for each other.
-   */
-  #queueMerges(): void {
-    for (let link = 0; link < this.#first.length; link++) {
-      const zone = this.#mergeZone[link];
-      if (zone === 0) continue;
-      let car = this.#first[link];
-      if (car === NONE) continue;
-      const target = this.nextLinkOf(car);
-      if (target === NONE) continue;
-      while (
-        car !== NONE &&
-        this.#length[link] - this.position[car] < zone &&
-        this.nextLinkOf(car) === target
-      ) {
-        this.#enqueue(target, car);
-        car = this.#behind[car];
-      }
-    }
-    for (const target of this.#queuedLinks) {
-      let previous = this.#queueFirst[target];
-      this.#queueFirst[target] = NONE;
-      while (previous !== NONE) {
-        const car = this.#queueNext[previous];
-        // On the same road it is simply the car ahead.
-        if (car !== NONE && this.link[car] !== this.link[previous]) {
-          this.#mergeAfter[car] = previous;
-        }
-        previous = car;
-      }
-    }
-    this.#queuedLinks.length = 0;
-  }
-
-  #enqueue(target: number, car: number): void {
-    const distance = this.#distanceToEnd(car);
-    let previous = NONE;
-    let next = this.#queueFirst[target];
-    if (next === NONE) this.#queuedLinks.push(target);
-    while (next !== NONE && this.#distanceToEnd(next) <= distance) {
-      previous = next;
-      next = this.#queueNext[next];
-    }
-    this.#queueNext[car] = next;
-    if (previous === NONE) this.#queueFirst[target] = car;
-    else this.#queueNext[previous] = car;
-  }
-
-  #distanceToEnd(car: number): number {
-    return this.#length[this.link[car]] - this.position[car];
   }
 
   /** Sets every car's acceleration and room from where all cars are now. */
@@ -273,7 +249,7 @@ export class FlowEngine {
             this.speed[leader],
           );
         }
-        if (this.#mergeAfter[car] !== NONE) this.#decideMerge(car, link);
+        this.#obeyJunctions(car, link);
       }
     }
   }
@@ -342,27 +318,37 @@ export class FlowEngine {
       : Infinity;
   }
 
-  /** Keeps a car behind the one that enters the next link before it. */
-  #decideMerge(car: number, link: number): void {
-    const before = this.#mergeAfter[car];
-    this.#mergeAfter[car] = NONE;
-    const toEnd = this.#length[link] - this.position[car];
-    const gap = toEnd - this.#distanceToEnd(before) - CAR_LENGTH;
-    // Side by side there is no gap to keep: brake for the end of the road.
-    const isBeside = gap < STANDSTILL_GAP;
-    this.#room[car] = Math.min(
-      this.#room[car],
-      Math.max(gap, toEnd - LINE_MARGIN),
-    );
-    this.#acceleration[car] = Math.min(
-      this.#acceleration[car],
-      followingAcceleration(
-        this.speed[car],
-        this.#wantedSpeed[link],
-        isBeside ? toEnd : gap,
-        isBeside ? 0 : this.speed[before],
-      ),
-    );
+  /** Obeys the junctions: a line to stop at, or a car to merge behind. */
+  #obeyJunctions(car: number, link: number): void {
+    const { stopIn, mergeAfter, mergeGap } = this.#junctions;
+    const speed = this.speed[car];
+    const wantedSpeed = this.#wantedSpeed[link];
+    if (stopIn[car] < Infinity) {
+      this.#keepBehind(
+        car,
+        stopIn[car] - LINE_MARGIN,
+        // Up to the line itself, not a car's distance before it.
+        followingAcceleration(speed, wantedSpeed, stopIn[car] + 1, 0),
+      );
+    }
+    const before = mergeAfter[car];
+    if (before !== NONE) {
+      this.#keepBehind(
+        car,
+        mergeGap[car],
+        followingAcceleration(
+          speed,
+          wantedSpeed,
+          mergeGap[car],
+          this.speed[before],
+        ),
+      );
+    }
+  }
+
+  #keepBehind(car: number, room: number, acceleration: number): void {
+    this.#room[car] = Math.min(this.#room[car], room);
+    this.#acceleration[car] = Math.min(this.#acceleration[car], acceleration);
   }
 
   #move(): void {

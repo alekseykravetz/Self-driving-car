@@ -1,0 +1,596 @@
+import { brakingDistance, STANDSTILL_GAP } from './carFollowing.js';
+import type { JunctionRules, Movement } from './junctions.js';
+import type { Signals } from './signalPlan.js';
+
+/** What the junctions see of the traffic. Lengths are in metres. */
+export interface TrafficView {
+  readonly carLength: number;
+  readonly linkLength: Float64Array;
+  /** Per car. */
+  readonly link: Int32Array;
+  readonly position: Float64Array;
+  readonly speed: Float64Array;
+  readonly odometer: Float64Array;
+  readonly isDriving: (car: number) => boolean;
+  /** The neighbours on the same link; -1 = none. */
+  readonly ahead: Int32Array;
+  readonly behind: Int32Array;
+  /** Per link: the car nearest its end, and the one nearest its start. */
+  readonly first: Int32Array;
+  readonly last: Int32Array;
+  /** The link after `link` on the car's route; -1 = out of the city. */
+  readonly nextLink: (car: number, link: number) => number;
+}
+
+const NONE = -1;
+/** After this long (s) in front of a junction the others let a car in. */
+const PATIENCE = 40;
+/** After this long (s) the rules must be wrong: the car simply goes. */
+const DEADLOCK = 120;
+/** Slower than this (m/s), a car waits; and lets others in by turns. */
+const JAM_SPEED = 3;
+/** Drivers look this much further than they need for braking: m, and s. */
+const EXTRA_REACH = 10;
+const EXTRA_REACH_SECONDS = 1.5;
+/** A car this close (m) to its line is waiting there. */
+const LINE_REACH = 8;
+/** A car this close (m) to a light keeps its green alive. */
+const DETECTOR_LENGTH = 35;
+/** Slower than this (m/s), a queue stands. */
+const MOVING_SPEED = 0.5;
+/** Seconds a standing car needs to be on its way. */
+const TIME_TO_START = 3;
+/** Free road this long (m) behind a junction is enough for anybody. */
+const PLENTY_OF_ROOM = 60;
+/** Order of asking: impatient cars, then by precedence, then by distance. */
+const IMPATIENT_TIER = 1000;
+const TIER = 10_000;
+
+/** The right of a car to cross a junction, until its rear has left it. */
+interface Pass {
+  car: number;
+  movement: Movement;
+  /** Odometer of the car at the middle of the junction. */
+  at: number;
+  /** Whether its front is past the middle. */
+  isCrossed: boolean;
+}
+
+/** A car at its line that wants to be the next one to cross. */
+interface Claim {
+  car: number;
+  movement: Movement;
+  distance: number;
+  madeAt: number;
+}
+
+type Answer = 'yes' | 'occupied' | 'no-room' | 'too-early';
+
+/** A junction a car would like to cross, seen from the car. */
+interface Wish {
+  movement: Movement;
+  /** Metres to the middle of the junction. */
+  distance: number;
+}
+
+/**
+ * Who may cross which junction, and when. A car asks for a pass while it can
+ * still brake comfortably. It gets one when no crossing car holds one, when
+ * the cars it merges with leave a gap, and when there is room behind the
+ * junction. Drivers with precedence ask first, which is all that precedence
+ * means here. So crossing cars never meet, whatever the rules say.
+ *
+ * Junctions too close together to stop between are asked for together.
+ */
+export class JunctionControl {
+  /** Per car: metres to the line where it has to stop; `Infinity` = go. */
+  readonly stopIn: Float64Array;
+  /** Per car: the car of another road to follow into the next link, or -1. */
+  readonly mergeAfter: Int32Array;
+  /** Per car with `mergeAfter`: metres to the rear of that car. */
+  readonly mergeGap: Float64Array;
+  /** Cars that were let go because the rules had locked them in. */
+  freedCars = 0;
+
+  #traffic: TrafficView;
+  #rules: JunctionRules;
+  #signals: Signals;
+  #nextLinks: readonly (readonly number[])[];
+  /** Per junction. */
+  #passes: Pass[][];
+  #claims: Claim[][];
+  #claimedNodes: number[] = [];
+  /** Junctions that may have a pass, each once. */
+  #busyNodes: number[] = [];
+  #isBusy: Uint8Array;
+  /** Per car: the passes it has. */
+  #passesOf: Pass[][];
+  /** Per car: the step in which it began to wait at a line, since it crossed
+   * the last junction; `Infinity` = it does not wait. */
+  #waitsSince: Float64Array;
+  /** Per car: seconds of waiting without a break in front of a free road. */
+  #locked: Float64Array;
+  #tickSeconds: number;
+  #stepCount = 0;
+
+  // One step.
+  #asking: number[] = [];
+  #order: Float64Array;
+  #leaderRear = 0;
+  #wishes: Wish[] = [];
+
+  constructor(
+    traffic: TrafficView,
+    rules: JunctionRules,
+    signals: Signals,
+    nextLinks: readonly (readonly number[])[],
+    nodeCount: number,
+    tickSeconds: number,
+  ) {
+    const cars = traffic.link.length;
+    this.#traffic = traffic;
+    this.#rules = rules;
+    this.#signals = signals;
+    this.#nextLinks = nextLinks;
+    this.#tickSeconds = tickSeconds;
+    this.#passes = Array.from({ length: nodeCount }, () => []);
+    this.#claims = Array.from({ length: nodeCount }, () => []);
+    this.#isBusy = new Uint8Array(nodeCount);
+    this.#passesOf = Array.from({ length: cars }, () => []);
+    this.#waitsSince = new Float64Array(cars).fill(Infinity);
+    this.#locked = new Float64Array(cars);
+    this.#order = new Float64Array(cars);
+    this.stopIn = new Float64Array(cars).fill(Infinity);
+    this.mergeAfter = new Int32Array(cars).fill(NONE);
+    this.mergeGap = new Float64Array(cars);
+  }
+
+  /** Decides for every car near a junction or a light. */
+  step(): void {
+    this.stopIn.fill(Infinity);
+    this.mergeAfter.fill(NONE);
+    this.#signals.step(this.#tickSeconds, (link) => this.#isWaitedFor(link));
+    this.#dropUsedPasses();
+    this.#collectAsking();
+    for (const car of this.#asking) this.#ask(car);
+    this.#dropOldClaims();
+    this.#lineUpMerges();
+  }
+
+  #isWaitedFor(link: number): boolean {
+    const { first, behind, position } = this.#traffic;
+    const light = this.#signals.layout.stopAt[link];
+    for (let car = first[link]; car !== NONE; car = behind[car]) {
+      if (position[car] < light - DETECTOR_LENGTH) return false;
+      if (position[car] <= light) return true;
+    }
+    return false;
+  }
+
+  #dropUsedPasses(): void {
+    const { odometer, carLength, isDriving } = this.#traffic;
+    let kept = 0;
+    for (const node of this.#busyNodes) {
+      const passes = this.#passes[node];
+      for (let i = passes.length - 1; i >= 0; i--) {
+        const pass = passes[i];
+        const { car, movement, at } = pass;
+        // Not when it gets the pass: it may have to give it back.
+        if (!pass.isCrossed && odometer[car] >= at) {
+          pass.isCrossed = true;
+          this.#waitsSince[car] = Infinity;
+        }
+        const isInUse =
+          isDriving(car) && odometer[car] < at + movement.clearance + carLength;
+        if (!isInUse) this.#drop(pass);
+      }
+      if (passes.length > 0) this.#busyNodes[kept++] = node;
+      else this.#isBusy[node] = 0;
+    }
+    this.#busyNodes.length = kept;
+  }
+
+  /** A claim is made again in every step, and seen until the next one ends. */
+  #dropOldClaims(): void {
+    let kept = 0;
+    for (const node of this.#claimedNodes) {
+      const claims = this.#claims[node].filter(
+        (claim) => claim.madeAt === this.#stepCount,
+      );
+      this.#claims[node] = claims;
+      if (claims.length > 0) this.#claimedNodes[kept++] = node;
+    }
+    this.#claimedNodes.length = kept;
+    this.#stepCount++;
+  }
+
+  #drop(pass: Pass): void {
+    const atNode = this.#passes[pass.movement.node];
+    atNode.splice(atNode.indexOf(pass), 1);
+    const ofCar = this.#passesOf[pass.car];
+    ofCar.splice(ofCar.indexOf(pass), 1);
+  }
+
+  // ── Who asks, in which order ─────────────────────────
+
+  #reach(car: number): number {
+    const speed = this.#traffic.speed[car];
+    return brakingDistance(speed) + speed * EXTRA_REACH_SECONDS + EXTRA_REACH;
+  }
+
+  #collectAsking(): void {
+    const { first, behind, position, linkLength } = this.#traffic;
+    const { stopAt } = this.#signals.layout;
+    this.#asking.length = 0;
+    for (let link = 0; link < first.length; link++) {
+      let car = first[link];
+      if (car === NONE) continue;
+      // A light far from the junction stops cars long before its end.
+      const target = Math.min(linkLength[link], stopAt[link] || Infinity);
+      for (; car !== NONE; car = behind[car]) {
+        const distance = linkLength[link] - position[car];
+        const isNear =
+          target - position[car] < this.#reach(car) + PLENTY_OF_ROOM / 4;
+        if (!isNear) {
+          // It fell back behind a jam: what it was promised is free again.
+          if (this.#passesOf[car].length === 0) break;
+          this.#dropBeyond(car, distance - 1);
+          continue;
+        }
+        this.#order[car] = this.#urgencyOf(car, link, distance);
+        this.#asking.push(car);
+      }
+    }
+    const order = this.#order;
+    this.#asking.sort((a, b) => order[b] - order[a] || a - b);
+  }
+
+  #urgencyOf(car: number, link: number, distance: number): number {
+    const next = this.#traffic.nextLink(car, link);
+    const movement = this.#movementOf(link, next);
+    const tier = this.#isImpatient(car)
+      ? IMPATIENT_TIER
+      : (movement?.precedence ?? 0);
+    return tier * TIER - distance;
+  }
+
+  #movementOf(link: number, next: number): Movement | null {
+    if (next === NONE) return null;
+    return this.#rules.movementsFrom[link][this.#nextLinks[link].indexOf(next)];
+  }
+
+  // ── One car asks ─────────────────────────────────────
+
+  /**
+   * Walks along the car's route as far as it has to look, and settles how far
+   * it may drive: `stopIn`, and a pass for every junction before that.
+   */
+  #ask(car: number): void {
+    const { link: linkOf, position, speed, linkLength } = this.#traffic;
+    const { nextLink, carLength, ahead, last: lastOn } = this.#traffic;
+    const reach = this.#reach(car);
+    const braking = brakingDistance(speed[car]);
+    const wishes = this.#wishes;
+    wishes.length = 0;
+    let link = linkOf[car];
+    let start = -position[car];
+    let leader = ahead[car];
+    for (;;) {
+      const next = nextLink(car, link);
+      const movement = this.#movementOf(link, next);
+      const distance = start + linkLength[link];
+      const line = distance - (movement?.setback ?? 0);
+      const toLight = start + this.#signals.layout.stopAt[link];
+      if (toLight >= 0 && toLight >= braking && this.#isStopped(link)) {
+        // A light may hang beyond the place where a car is out of the way.
+        const isLineFirst = line >= braking && line < toLight;
+        this.#stop(car, isLineFirst ? line : toLight);
+        return;
+      }
+      const last = wishes[wishes.length - 1];
+      const hasPlaceToStop =
+        !last ||
+        distance > last.distance + last.movement.clearance + carLength * 2;
+      if (line > reach && hasPlaceToStop) {
+        this.#dropBeyond(car, distance - 1);
+        break;
+      }
+      if (next === NONE) break;
+      if (movement) {
+        const isBehindStopped = leader !== NONE && !this.#isGoing(leader);
+        if (this.#passOf(car, movement)) {
+          // Give it back while there is time, if the way is not free any more.
+          const isUseless =
+            isBehindStopped ||
+            !this.#hasRoom(car, movement, distance) ||
+            // In a jam a pass is soon in the way of those who take turns.
+            (speed[car] < JAM_SPEED &&
+              this.#isClaimed(car, movement, distance));
+          if (isUseless && line > 0 && line >= braking) {
+            this.#stop(car, line);
+            return;
+          }
+        } else {
+          const answer: Answer = isBehindStopped
+            ? 'too-early'
+            : this.#answer(car, movement, distance, wishes);
+          if (answer !== 'yes') {
+            if (!this.#insist(car, movement, distance, answer)) {
+              this.#stop(car, line);
+              return;
+            }
+          }
+          wishes.push({ movement, distance });
+        }
+      }
+      start += linkLength[link];
+      link = next;
+      if (leader === NONE && lastOn[link] !== car) leader = lastOn[link];
+    }
+    this.#grant(car, wishes);
+  }
+
+  #isStopped(link: number): boolean {
+    const color = this.#signals.colorOf(link);
+    return color === 'red' || color === 'yellow';
+  }
+
+  /** Whether a car is on the move, and allowed over the end of its link. */
+  #isGoing(car: number): boolean {
+    const { link: linkOf, speed, nextLink } = this.#traffic;
+    if (speed[car] < MOVING_SPEED) return false;
+    const link = linkOf[car];
+    const movement = this.#movementOf(link, nextLink(car, link));
+    return !movement || this.#passOf(car, movement) !== undefined;
+  }
+
+  #passOf(car: number, movement: Movement): Pass | undefined {
+    return this.#passesOf[car].find((pass) => pass.movement === movement);
+  }
+
+  #answer(
+    car: number,
+    movement: Movement,
+    distance: number,
+    wishes: readonly Wish[],
+  ): Answer {
+    const { odometer, speed } = this.#traffic;
+    const first = wishes[0];
+    const line = first
+      ? first.distance - first.movement.setback
+      : distance - movement.setback;
+    if (line > movement.lookAhead) return 'too-early';
+    if (!this.#hasRoom(car, movement, distance)) return 'no-room';
+    for (const pass of this.#passes[movement.node]) {
+      const other = pass.car;
+      if (other === car || pass.movement.from === movement.from) continue;
+      if (movement.crosses.includes(pass.movement.id)) return 'occupied';
+      if (pass.movement.to !== movement.to) continue;
+      const otherDistance = pass.at - odometer[other];
+      // Past the junction it is simply the car ahead.
+      if (otherDistance <= 0) continue;
+      if (
+        !this.#fits(distance, speed[car], otherDistance, speed[other]) &&
+        !this.#fits(otherDistance, speed[other], distance, speed[car])
+      ) {
+        return 'occupied';
+      }
+    }
+    if (this.#isClaimed(car, movement, distance)) return 'occupied';
+    return 'yes';
+  }
+
+  /** Whether another car goes first that is waiting at its line. */
+  #isClaimed(car: number, movement: Movement, distance: number): boolean {
+    const speed = this.#traffic.speed[car];
+    for (const claim of this.#claims[movement.node]) {
+      if (claim.car === car || claim.movement.from === movement.from) continue;
+      const isMerging = claim.movement.to === movement.to;
+      if (!isMerging && !movement.crosses.includes(claim.movement.id)) continue;
+      if (!this.#givesWayTo(car, movement, claim)) continue;
+      // Leave it the time to get going.
+      const spare = distance - speed * TIME_TO_START;
+      if (!isMerging || !this.#fits(spare, speed, claim.distance, 0)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  #isImpatient(car: number): boolean {
+    const steps = this.#stepCount - this.#waitsSince[car];
+    return steps * this.#tickSeconds > PATIENCE;
+  }
+
+  /** Whether a car lets the one at the line of another road go first. */
+  #givesWayTo(car: number, movement: Movement, claim: Claim): boolean {
+    const isImpatient = this.#isImpatient(car);
+    const isOtherImpatient = this.#isImpatient(claim.car);
+    if (isImpatient !== isOtherImpatient) return isOtherImpatient;
+    // Where two roads become one, slow cars take turns.
+    const isTakingTurns =
+      claim.movement.to === movement.to &&
+      this.#traffic.speed[car] < JAM_SPEED &&
+      !movement.onRing;
+    const lead = claim.movement.precedence - movement.precedence;
+    if (!isImpatient && !isTakingTurns && lead !== 0) return lead > 0;
+    const delay = this.#waitsSince[claim.car] - this.#waitsSince[car];
+    // Neither waits: `Infinity - Infinity`.
+    return delay < 0 || (!(delay > 0) && claim.car < car);
+  }
+
+  /** Whether a car can follow another one, both seen from the same place. */
+  #fits(
+    distance: number,
+    speed: number,
+    leaderDistance: number,
+    leaderSpeed: number,
+  ): boolean {
+    const gap = distance - leaderDistance - this.#traffic.carLength;
+    return (
+      gap >= STANDSTILL_GAP + speed * 0.5 + brakingDistance(speed, leaderSpeed)
+    );
+  }
+
+  /** Whether the car could stand behind the junction without blocking it. */
+  #hasRoom(car: number, movement: Movement, distance: number): boolean {
+    if (!movement.keepsClear) return true;
+    const { carLength, odometer, speed } = this.#traffic;
+    const place = carLength + STANDSTILL_GAP;
+    let needed = movement.clearance + place;
+    // Those who go in before this car need a place as well.
+    for (const pass of this.#passes[movement.node]) {
+      const other = pass.at - odometer[pass.car];
+      if (pass.car === car || pass.movement.to !== movement.to) continue;
+      if (other > 0 && other < distance) needed += place;
+    }
+    const leader = this.#leaderBehind(car, movement);
+    if (leader === NONE) return true;
+    // Where its rear would be if it braked now.
+    return this.#leaderRear + brakingDistance(speed[leader]) >= needed;
+  }
+
+  /**
+   * The first car behind the junction on the way of `car`, or -1 when the road
+   * is empty; `#leaderRear` tells how far behind (m) its rear is.
+   */
+  #leaderBehind(car: number, movement: Movement): number {
+    const { carLength, last, position, linkLength, nextLink } = this.#traffic;
+    let free = 0;
+    for (
+      let link = movement.to;
+      link !== NONE && free < PLENTY_OF_ROOM;
+      link = nextLink(car, link)
+    ) {
+      const leader = last[link];
+      if (leader === car) break;
+      if (leader !== NONE) {
+        this.#leaderRear = free + position[leader] - carLength;
+        return leader;
+      }
+      free += linkLength[link];
+    }
+    return NONE;
+  }
+
+  /** Counts the waiting; true when the car goes against all rules. */
+  #insist(
+    car: number,
+    movement: Movement,
+    distance: number,
+    answer: Answer,
+  ): boolean {
+    const { speed, carLength } = this.#traffic;
+    const leader = this.#leaderBehind(car, movement);
+    // A full road that moves will have a place soon. One that stands will not,
+    // and whoever cannot go must not keep the others waiting.
+    const willHaveRoom =
+      answer === 'no-room' &&
+      movement.crosses.length === 0 &&
+      speed[leader] > MOVING_SPEED;
+    if (answer !== 'occupied' && !willHaveRoom) return false;
+    const first = this.#wishes[0] ?? { movement, distance };
+    const line = first.distance - first.movement.setback;
+    if (speed[car] >= JAM_SPEED || line > LINE_REACH) return false;
+    this.#waitsSince[car] = Math.min(this.#waitsSince[car], this.#stepCount);
+    const isRoadFree =
+      leader === NONE ||
+      this.#leaderRear > movement.clearance + carLength + STANDSTILL_GAP;
+    const isLocked = answer === 'occupied' && isRoadFree;
+    this.#locked[car] = isLocked ? this.#locked[car] + this.#tickSeconds : 0;
+    if (this.#locked[car] > DEADLOCK) {
+      this.freedCars++;
+      this.#locked[car] = 0;
+      return true;
+    }
+    for (const wish of this.#wishes) this.#claim(car, wish);
+    this.#claim(car, { movement, distance });
+    return false;
+  }
+
+  #claim(car: number, { movement, distance }: Wish): void {
+    const claims = this.#claims[movement.node];
+    if (claims.length === 0) this.#claimedNodes.push(movement.node);
+    claims.push({ car, movement, distance, madeAt: this.#stepCount });
+  }
+
+  /**
+   * The car has to stop in `line` metres. Junctions before that are crossed
+   * only if it can wait behind them.
+   */
+  #stop(car: number, line: number): void {
+    const { carLength } = this.#traffic;
+    const wishes = this.#wishes;
+    let stopIn = line;
+    while (wishes.length > 0) {
+      const { movement, distance } = wishes[wishes.length - 1];
+      if (
+        !movement.keepsClear ||
+        stopIn - carLength >= distance + movement.clearance
+      ) {
+        break;
+      }
+      stopIn = distance - movement.setback;
+      wishes.pop();
+    }
+    this.stopIn[car] = Math.max(0, stopIn);
+    this.#grant(car, wishes);
+    this.#dropBeyond(car, stopIn);
+  }
+
+  /** Gives back the passes for what lies more than `distance` (m) ahead. */
+  #dropBeyond(car: number, distance: number): void {
+    const passes = this.#passesOf[car];
+    for (let i = passes.length - 1; i >= 0; i--) {
+      if (passes[i].at - this.#traffic.odometer[car] > distance) {
+        this.#drop(passes[i]);
+      }
+    }
+  }
+
+  #grant(car: number, wishes: readonly Wish[]): void {
+    for (const { movement, distance } of wishes) {
+      const { node } = movement;
+      if (!this.#isBusy[node]) {
+        this.#isBusy[node] = 1;
+        this.#busyNodes.push(node);
+      }
+      const at = this.#traffic.odometer[car] + distance;
+      const pass: Pass = { car, movement, at, isCrossed: false };
+      this.#passes[node].push(pass);
+      this.#passesOf[car].push(pass);
+    }
+  }
+
+  /** Lets every car follow the one that enters the same link before it. */
+  #lineUpMerges(): void {
+    const { odometer, carLength } = this.#traffic;
+    for (const node of this.#busyNodes) {
+      const passes = this.#passes[node];
+      if (passes.length < 2) continue;
+      for (const { car, movement, at } of passes) {
+        const distance = at - odometer[car];
+        if (distance <= 0) continue;
+        let leader: Pass | undefined;
+        let leaderDistance = -Infinity;
+        for (const other of passes) {
+          const otherDistance = other.at - odometer[other.car];
+          if (other.movement.to !== movement.to || other.car === car) continue;
+          if (otherDistance <= 0 || otherDistance > distance) continue;
+          if (otherDistance > leaderDistance) {
+            leader = other;
+            leaderDistance = otherDistance;
+          }
+        }
+        if (leader && leader.movement.from !== movement.from) {
+          const gap = distance - leaderDistance - carLength;
+          // The nearest one counts when a car merges twice in a row.
+          if (this.mergeAfter[car] === NONE || gap < this.mergeGap[car]) {
+            this.mergeAfter[car] = leader.car;
+            this.mergeGap[car] = gap;
+          }
+        }
+      }
+    }
+  }
+}

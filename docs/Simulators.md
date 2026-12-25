@@ -1874,8 +1874,15 @@ The model behind the Rush Hour page (`html/rush-hour.html`): thousands of simple
 
 - **No overlap.** The formula keeps the distance by itself; `#room` is the guarantee for the cases it cannot foresee (two cars side by side at a merge). Every step first decides for all cars from the same moment, then moves them.
 - **Across links.** The first car of a link looks along its own route for the next car and for slower roads. A car that turned off still blocks its old link until its rear is clear.
-- **Merges.** Cars about to enter a link that several roads lead into line up by distance and take turns. There are no other junction rules yet: crossing streams do not see each other, so jams at junctions are not to be trusted.
 - **Houses.** A car waits at home (`CarState.Waiting`) until the street has a gap that the next car can still brake for.
+
+**Junctions.** `compileTrafficControl(network, { lights, givesWay })` (`trafficControl.ts`) works out the rules once per city, and the engine takes them as an optional argument.
+
+- **Movements** (`junctions.ts`). A `Movement` is one way through a junction, from one link into the next. Two of them cross when their ends alternate around the junction. `precedence` says who goes first: a light, then a ring, then the bigger road; a "give way" or "stop" sign puts a road below all without one, and a left turn comes after the oncoming cars. A car that can meet nobody has no movement and asks for nothing.
+- **Passes** (`junctionControl.ts`). A car asks for a pass while it can still brake comfortably. It gets one when no crossing car holds one, when the cars it merges with leave a gap, and when there is room behind the junction. Cars with precedence ask first; that is all precedence does, so crossing cars never meet, whatever the rules say. A car gives its pass back when it cannot use it: the car ahead stands, or the road behind the junction has filled up.
+- **Waiting.** A car at its line makes a claim that others respect. Where two roads merge in a jam they take turns, and after 40 s of waiting a car is let in by everybody. The waiting time starts again only when the car has crossed, not when it gets a pass: otherwise two cars can hand the pass to each other forever.
+- **Nobody is locked in.** A car that waits 120 s in front of a free road simply goes, and `freedCars` counts it. The panel shows the count as an error of the simulation. It is 0 on `Ashkelon_city`; `bundledCityRun.test.ts` and "a town full of cars" keep it there.
+- **Lights** (`signalPlan.ts`). A light belongs to the road that runs its way below it; one that faces against a one-way road (an import error) stays off. Lights within 45 m are one junction, and roads that meet head-on share a phase. A green lasts 7 to 40 s, as long as cars keep coming; then 3 s of yellow and 2 s of red for all. A junction with a single phase gets a second one for pedestrians. `TrafficManager` is not used, because a light that stands alone never turns red there.
 
 `RushHourRun` (`ts/simulation/flow/rushHourRun.ts`) holds these parts together for one world. `restart(settings)` keeps the network and the routes and makes new trips from a new random source, so the same settings and seed give the same morning (`?seed=<n>`, 1 by default). `problem` says why a world has no rush hour: a hand-drawn world has no road types, so it has no exits.
 
@@ -1887,6 +1894,7 @@ The model behind the Rush Hour page (`html/rush-hour.html`): thousands of simple
 - **Settings are locked while a run is on.** They would change cars that have already left. Reset unlocks them.
 - **Drawing.** `CarPlacement` puts each car in the middle of the rightmost lane, between its front and rear bumper, so a long bend and a turn at a junction (a curve of up to 8 m on each side) both look right. A car is drawn between its last two steps, because a step is 0.2 s long. From zoom 4 on, cars are rectangles of at least 4 × 7 screen px, with one `fill` per colour and the jams on top.
 - **Colours compare a car with the speed of its road** (`speedBands.ts`): 30 km/h is free on a 30 street and a jam on a motorway.
+- **Lights.** After `world.update()` the page writes the colours of the run into `light.state`, so the picture shows what the cars obey.
 - **Not on this page:** the 3D view, the heatmap (its speed-loss mode is stage 6) and saving.
 
 ### Simulation time is stepped in `update()`, never in `draw()`

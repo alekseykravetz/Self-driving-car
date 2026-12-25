@@ -108,12 +108,22 @@ describe('<rush-hour-panel>', () => {
       driving: 1234,
       waiting: 5,
       arrived: 67,
+      freed: 0,
     });
     expect(
       ['rushClock', 'rushDriving', 'rushWaiting', 'rushArrived'].map(
         (id) => find(id).textContent,
       ),
     ).toEqual(['08:05:09', '1,234', '5', '67']);
+  });
+
+  it('owns up to cars it had to let go, and only then', () => {
+    const counts = { time: 0, total: 9, driving: 9, waiting: 0, arrived: 0 };
+    panel.setCounts({ ...counts, freed: 0 });
+    expect(find('rushFreed').hidden).toBe(true);
+    panel.setCounts({ ...counts, freed: 3 });
+    expect(find('rushFreed').hidden).toBe(false);
+    expect(find('rushFreed').textContent).toContain('let go: 3.');
   });
 
   it('says what will happen, or why nothing can', () => {

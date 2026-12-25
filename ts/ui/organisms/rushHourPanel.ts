@@ -238,7 +238,7 @@ export class RushHourPanelElement extends HTMLElement {
       `${exits} city exit${exits === 1 ? '' : 's'}.${leftOut}`;
   }
 
-  setCounts({ time, driving, waiting, arrived }: RushHourCounts): void {
+  setCounts({ time, driving, waiting, arrived, freed }: RushHourCounts): void {
     const show = (id: string, text: string): void => {
       const cell = this.#find(id);
       if (cell.textContent !== text) cell.textContent = text;
@@ -247,6 +247,13 @@ export class RushHourPanelElement extends HTMLElement {
     show('#rushDriving', countText(driving));
     show('#rushWaiting', countText(waiting));
     show('#rushArrived', countText(arrived));
+    // Silent as long as the junction rules work.
+    this.#find('#rushFreed').hidden = freed === 0;
+    show(
+      '#rushFreed',
+      `Cars locked in at a junction and let go: ${countText(freed)}. ` +
+        'This is an error of the simulation, not a jam.',
+    );
   }
 }
 

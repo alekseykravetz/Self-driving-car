@@ -23,13 +23,8 @@ import {
 } from '../../../../ts/simulation/flow/routing.js';
 import { Building } from '../../../../ts/world/items/building.js';
 import type { BuildingFootprint } from '../../../../ts/world/types.js';
-import type { TestRoad, Vertex } from './flowTestGraph.js';
-import { graphOf, linkBetween } from './flowTestGraph.js';
-
-/** Road vertices in metres (14 px each). */
-function at(x: number, y: number): Vertex {
-  return [x * 14, y * 14];
-}
+import type { TestRoad } from './flowTestGraph.js';
+import { graphOf, linkBetween, metres as at } from './flowTestGraph.js';
 
 function townOf(...roads: TestRoad[]): {
   network: RoadNetwork;

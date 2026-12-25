@@ -34,6 +34,7 @@ ${SHEET_CLOSE_HTML}
 <!-- ── Settings: how many cars, and when ───────────── -->
 <section class="panel-tab-body" data-tab-panel="morning">
   <p class="rush-plan" id="rushPlan" role="status"></p>
+  <p class="rush-plan rush-plan--problem" id="rushFreed" hidden></p>
   <fieldset class="rush-settings" id="rushSettings">
     ${numInputRowHtml({ id: 'rushAreaPerCar', label: 'm² per car', icon: 'building', min: 50, max: 5000, step: 20, title: 'Square metres of building that send one car. Fewer = more cars' })}
     ${timeRowHtml('rushWindowStart', 'First car leaves', 'When the first cars leave their houses')}
@@ -50,8 +51,8 @@ ${SHEET_CLOSE_HTML}
     30 in a 30 street is driving freely.
   </p>
   <p class="panel-hint">
-    Cars do not obey traffic lights or give way at junctions yet, and use one
-    lane in each direction. Do not trust the jams you see here until they do.
+    Cars obey traffic lights and give way at junctions, but use only one lane in
+    each direction. On wide roads the jams are longer than in real life.
   </p>
 </section>
 

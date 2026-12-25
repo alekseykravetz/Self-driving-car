@@ -9,6 +9,11 @@ import type {
 
 export type Vertex = readonly [x: number, y: number];
 
+/** A vertex in metres (14 px each). */
+export function metres(x: number, y: number): Vertex {
+  return [x * 14, y * 14];
+}
+
 /** A road drawn through the given vertices, in the drawn direction. */
 export interface TestRoad extends SegmentRoadMetadata {
   through: readonly Vertex[];

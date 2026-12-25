@@ -60,6 +60,7 @@ describe('RushHourRun', () => {
       waiting: 0,
       driving: 0,
       arrived: 0,
+      freed: 0,
     });
     run.advance(1);
     expect(run.hasStarted).toBe(true);
@@ -109,6 +110,31 @@ describe('RushHourRun', () => {
     const empty = runOf({ ...TOWN, buildings: [] });
     expect(empty.problem).toBe('no-cars');
     expect(empty.isFinished).toBe(false);
+  });
+
+  it('obeys the lights of the world and tells what they show', () => {
+    const light = (x: number, y: number, direction: number) => ({
+      type: 'light',
+      center: { x: x * 14, y },
+      directionVector: { x: direction, y: 0 },
+    });
+    // The second one looks against the one-way road, so it stops nobody.
+    const markings = [
+      { ...light(200, 0, 1), type: 'crossing' },
+      light(600, 0, 1),
+      light(700, 0, -1),
+    ];
+    const run = runOf({ ...TOWN, markings });
+    expect(run.lightColors()).toEqual(['green', 'off']);
+    const seen = new Set<string>();
+    while (!run.isFinished && run.counts().time < 10 * 3600) {
+      run.advance(1);
+      seen.add(run.lightColors()[0]);
+    }
+    expect(run.isFinished).toBe(true);
+    expect([...seen].sort()).toEqual(['green', 'red', 'yellow']);
+    run.restart(DEFAULT_RUSH_HOUR);
+    expect(run.lightColors()).toEqual(['green', 'off']);
   });
 
   it('counts the buildings that cannot send a car', () => {

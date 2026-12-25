@@ -18,6 +18,7 @@ import {
 } from '../../ui/organisms/rushHourPanel.js';
 import type { RushHourState } from '../../ui/organisms/rushHourPanel.js';
 import { loadWorldOrEmpty } from '../../world/loader/loadWorld.js';
+import { Light } from '../../world/markings/light.js';
 import type { World } from '../../world/world.js';
 import { SimulatorShell } from '../core/simulatorShell.js';
 import type { LayoutArrangement } from '../rendering/layoutManager.js';
@@ -46,6 +47,7 @@ export class RushHourSimulator extends SimulatorShell {
   #world!: World;
   #run!: RushHourRun;
   #placement!: CarPlacement;
+  #lights: Light[] = [];
   #speed = DEFAULT_SPEED;
   #seed: number;
 
@@ -143,6 +145,9 @@ export class RushHourSimulator extends SimulatorShell {
       mulberry32(this.#seed),
     );
     this.#placement = new CarPlacement(this.#run.network);
+    this.#lights = this.#world.markings.filter(
+      (marking): marking is Light => marking instanceof Light,
+    );
     this.openWorldView({
       graph: this.#world.graph,
       zoom: START_ZOOM,
@@ -162,6 +167,7 @@ export class RushHourSimulator extends SimulatorShell {
   #showNewRun(): void {
     const { exits, buildingsLeftOut, problem } = this.#run;
     this.setPaused(true);
+    this.#showLights();
     this.#panel.setPlan(
       this.#run.counts().total,
       exits,
@@ -195,7 +201,17 @@ export class RushHourSimulator extends SimulatorShell {
   protected update(): void {
     this.#world.update();
     this.#run.advance(this.#speed / SIMULATION_FPS);
+    this.#showLights();
     if (this.#run.isFinished) this.setPaused(true);
+  }
+
+  /**
+   * The lights of the run replace those of `TrafficManager`, where a light
+   * that stands alone never turns red. After `world.update()`, which sets them.
+   */
+  #showLights(): void {
+    const colors = this.#run.lightColors();
+    this.#lights.forEach((light, index) => (light.state = colors[index]));
   }
 
   // ── Drawing ──────────────────────────────────────────

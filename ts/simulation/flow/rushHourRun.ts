@@ -7,6 +7,9 @@ import { compileRoadNetwork } from './roadNetwork.js';
 import type { RoadNetwork } from './roadNetwork.js';
 import { buildRouteTrees, findCityExits } from './routing.js';
 import type { RouteTree } from './routing.js';
+import type { SignalColor } from './signalPlan.js';
+import { compileTrafficControl } from './trafficControl.js';
+import type { RoadSign, TrafficControl } from './trafficControl.js';
 
 /** What the user chooses before a rush hour starts. */
 export interface RushHourSettings {
@@ -38,12 +41,17 @@ export interface RushHourCounts {
   waiting: number;
   driving: number;
   arrived: number;
+  /** Cars that the junction rules had locked in: more than a few mean that
+   * the rules are wrong, not that the city is full. */
+  freed: number;
 }
 
 /** What the run reads of a world. */
 export interface RushHourWorld {
   graph: Graph;
   buildings: readonly DemandBuilding[];
+  /** Traffic lights and signs; the other markings are passed over. */
+  markings?: readonly (RoadSign & { type: string })[];
 }
 
 /**
@@ -54,6 +62,7 @@ export class RushHourRun {
   readonly network: RoadNetwork;
   readonly exits: number;
   #trees: RouteTree[];
+  #control: TrafficControl;
   #buildings: readonly DemandBuilding[];
   #createRandom: () => RandomSource;
   #demand!: Demand;
@@ -70,6 +79,12 @@ export class RushHourRun {
     const exits = findCityExits(this.network);
     this.exits = exits.length;
     this.#trees = buildRouteTrees(this.network, exits);
+    const signs = (...types: string[]): RoadSign[] =>
+      (world.markings ?? []).filter(({ type }) => types.includes(type));
+    this.#control = compileTrafficControl(this.network, {
+      lights: signs('light'),
+      givesWay: signs('yield', 'stop'),
+    });
     this.#buildings = world.buildings;
     this.#createRandom = createRandom;
     this.restart(settings);
@@ -97,6 +112,7 @@ export class RushHourRun {
       this.#trees,
       this.#demand.trips,
       windowStart,
+      this.#control,
     );
   }
 
@@ -126,6 +142,13 @@ export class RushHourRun {
     return total > 0 && arrived === total;
   }
 
+  /** What the lights of the world show, in the order of its markings. */
+  lightColors(): SignalColor[] {
+    return this.#control.signals.linkOfLight.map((_, index) =>
+      this.#engine.colorOfLight(index),
+    );
+  }
+
   counts(): RushHourCounts {
     const states = this.#engine.countStates();
     return {
@@ -134,6 +157,7 @@ export class RushHourRun {
       waiting: states[CarState.Waiting],
       driving: states[CarState.Driving],
       arrived: states[CarState.Arrived],
+      freed: this.#engine.freedCars,
     };
   }
 
