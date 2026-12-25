@@ -153,7 +153,7 @@ export class GraphEditor {
         id: 'keyS',
         key: 's',
         label: 'S',
-        title: 'S — Set path start point (hover a point)',
+        title: 'S — Start the path at the road point nearest to the pointer',
         group: 'Graph',
         kind: 'momentary',
         handler: {
@@ -167,7 +167,7 @@ export class GraphEditor {
         id: 'keyE',
         key: 'e',
         label: 'E',
-        title: 'E — Set path end point (hover a point)',
+        title: 'E — End the path at the road point nearest to the pointer',
         group: 'Graph',
         kind: 'momentary',
         handler: {
@@ -181,7 +181,7 @@ export class GraphEditor {
         id: 'keyC',
         key: 'c',
         label: 'C',
-        title: 'C — Clear computed path and start/end points',
+        title: 'C — Clear the path with its start and end',
         group: 'Graph',
         kind: 'momentary',
         handler: {
@@ -197,10 +197,9 @@ export class GraphEditor {
         key: 'o',
         label: 'O',
         title:
-          'O — One-way road mode. Hold while creating a segment, or click to latch it on permanently.',
+          'O — One-way roads: hold while you draw, or click here to keep it on',
         group: 'Graph',
         kind: 'toggle',
-        hidden: true,
         toggle: {
           onActivate: () => {
             this.#isOneWay = true;
@@ -217,10 +216,9 @@ export class GraphEditor {
         key: 'h',
         label: 'H',
         title:
-          'H — Hard-separation road mode (solid centre line). Hold while creating a segment, or click to latch it on permanently.',
+          'H — Roads with a hard separation: hold while you draw, or click here to keep it on',
         group: 'Graph',
         kind: 'toggle',
-        hidden: true,
         toggle: {
           onActivate: () => {
             this.#isSeparated = true;

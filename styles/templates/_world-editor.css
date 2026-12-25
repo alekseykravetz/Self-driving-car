@@ -58,8 +58,8 @@
     outline: 1px solid var(--color-border-default);
   }
 
-  /* The tools: in the middle of the map, or right of the mini-map where the
-     map is too narrow for that. Only the buttons take the pointer. */
+  /* The tools: in the middle of the map, or right of the mini-map and the
+     scale label where the map is too narrow for that. Only the buttons take the pointer. */
   #editorDock {
     position: absolute;
     right: var(--size-side-panel);
@@ -68,7 +68,13 @@
     z-index: 10;
     display: grid;
     grid-template-columns:
-      minmax(calc(var(--size-panel-view) + var(--size-edge-gap)), 1fr)
+      minmax(
+        calc(
+          var(--size-panel-view) + 2 * var(--size-edge-gap) +
+            var(--size-scale-label)
+        ),
+        1fr
+      )
       minmax(0, auto)
       minmax(0, 1fr);
     gap: var(--size-edge-gap);
@@ -96,7 +102,7 @@
   }
 
   /* No room for the names; the tooltips have them. */
-  @media (max-width: 1240px) {
+  @media (max-width: 1270px) {
     #editorDock .editor-mode-btn {
       min-width: var(--size-touch-target);
     }

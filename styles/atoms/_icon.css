@@ -252,6 +252,24 @@ app-icon:hover .app-icon-svg {
   }
 }
 
+@keyframes ic-save-write {
+  from {
+    stroke-dashoffset: 4;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ic-shield-slash {
+  from {
+    stroke-dashoffset: 23;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 @keyframes ic-write {
   0%,
   100% {
@@ -518,6 +536,21 @@ app-icon:hover .app-icon-svg {
   transform: translateY(-1.5px) rotate(-6deg);
 }
 
+/* Save: the shutter opens and a line is written on the label, once */
+.app-icon-svg .ic-save-line {
+  stroke-dasharray: 4;
+  opacity: 0;
+}
+:is(button, .toolbar-btn, .card, app-icon):hover
+  .app-icon-svg
+  .ic-save-shutter {
+  transform: translateX(2px);
+}
+:is(button, .toolbar-btn, .card, app-icon):hover .app-icon-svg .ic-save-line {
+  opacity: 1;
+  animation: ic-save-write 0.5s ease-out 0.1s backwards;
+}
+
 /* Export arrow bounce */
 :is(button, .toolbar-btn, .card, app-icon):hover
   .app-icon-svg
@@ -550,6 +583,14 @@ app-icon:hover .app-icon-svg {
   .app-icon-svg
   .ic-shield-check {
   animation: ic-pulse 0.7s ease-in-out infinite;
+}
+
+/* Shield off: the slash is drawn once */
+:is(button, .toolbar-btn, .card, app-icon):hover
+  .app-icon-svg
+  .ic-shield-slash {
+  stroke-dasharray: 23;
+  animation: ic-shield-slash 0.35s ease-out;
 }
 
 /* Close / plus / minus / check / cross pop */

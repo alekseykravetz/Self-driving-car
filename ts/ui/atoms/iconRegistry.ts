@@ -70,6 +70,7 @@ export type IconName =
   | 'crash'
   | 'frozen'
   | 'shield'
+  | 'shield-off'
   | 'trophy'
   | 'heatmap'
   | 'graduation'
@@ -305,7 +306,9 @@ export const ICON_REGISTRY: Record<IconName, string> = {
   save: `
     <g class="ic-save" ${S}>
       <path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
-      <path d="M8 3v5h6V3M8 21v-6h8v6" />
+      <path class="ic-save-shutter" d="M8 3v5h6V3" />
+      <path d="M8 21v-6h8v6" />
+      <path class="ic-save-line" d="M10 18h4" />
     </g>`,
 
   trash: `
@@ -409,6 +412,12 @@ export const ICON_REGISTRY: Record<IconName, string> = {
     <g class="ic-shield" ${S}>
       <path d="M12 3 5 6v5c0 4.5 3 8 7 9.5 4-1.5 7-5 7-9.5V6l-7-3z" />
       <path class="ic-shield-check" d="M9 12l2 2 4-4" />
+    </g>`,
+
+  'shield-off': `
+    <g class="ic-shield-off" ${S}>
+      <path d="M9 4.3 12 3l7 3v5c0 1.5-.3 2.8-.9 4M5 7v4c0 4.5 3 8 7 9.5 1.9-.7 3.5-1.8 4.7-3.3" />
+      <path class="ic-shield-slash" d="M4 4l16 16" />
     </g>`,
 
   trophy: `

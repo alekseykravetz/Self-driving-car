@@ -69,12 +69,6 @@ export interface ShortcutBinding extends ShortcutDef {
    * keydown sets physical hold, keyup releases it.
    */
   latchOnly?: boolean;
-  /**
-   * When true, the binding is active (key events routed, toggle state managed)
-   * but NOT rendered in the shortcuts toolbar. Used by the world
-   * editor for O/H/T: they are buttons in <tool-options>.
-   */
-  hidden?: boolean;
 }
 
 /**

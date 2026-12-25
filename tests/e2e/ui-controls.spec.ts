@@ -714,6 +714,24 @@ test.describe('Training', () => {
   });
 });
 
+test('only the training page offers the camera debug overlay', async ({
+  page,
+}) => {
+  for (const [path, hidden] of [
+    ['simulator.html', false],
+    ['simulator.html?mode=simple', true],
+    ['traffic.html', true],
+    ['human-training.html', true],
+    ['human-training.html?mode=simple', true],
+  ] as const) {
+    await page.goto(`/html/${path}`);
+    await page.locator('#showCameraDebug').waitFor({ state: 'attached' });
+    await expect
+      .poll(() => groupIsHidden(page, 'showCameraDebug'), { message: path })
+      .toBe(hidden);
+  }
+});
+
 test('Simple road has no world or borders and shows 3D large', async ({
   page,
 }) => {

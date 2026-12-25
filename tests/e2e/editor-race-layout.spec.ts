@@ -68,20 +68,34 @@ test.describe('World editor', () => {
     await boxOf(page, 'myCanvas');
   });
 
-  for (const width of [900, 1024, 1280, 1918]) {
-    test(`the tools cover neither mini-map nor panel at ${width} px`, async ({
+  for (const width of [900, 1024, 1280, 1500, 1918]) {
+    test(`the tools cover neither mini-map, scale label nor panel at ${width} px`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 });
       const mini = (await page.locator('#miniMapCanvas').boundingBox())!;
+      await press(page, 'corridorBtn');
       for (const part of ['.editor-tools', '.tool-options']) {
         const box = (await page.locator(part).boundingBox())!;
-        expect(box.x, part).toBeGreaterThanOrEqual(mini.x + mini.width);
+        // The scale label is about 80 px wide, 16 px from the mini-map.
+        expect(box.x, part).toBeGreaterThanOrEqual(mini.x + mini.width + 96);
         expect(box.x + box.width, part).toBeLessThanOrEqual(width - 320);
         expect(box.y + box.height, part).toBeLessThanOrEqual(800);
       }
     });
   }
+
+  test('the save icon moves under the pointer', async ({ page }) => {
+    const line = page.locator('#saveBtn .ic-save-line');
+    await expect(line).toHaveCSS('opacity', '0');
+    await page.locator('#saveBtn').hover();
+    await expect(line).toHaveCSS('opacity', '1');
+    await expect(line).toHaveCSS('animation-name', 'ic-save-write');
+    await expect(page.locator('#saveBtn .ic-save-shutter')).not.toHaveCSS(
+      'transform',
+      'none',
+    );
+  });
 
   test('a click on the hint line reaches the map', async ({ page }) => {
     const box = (await hint(page).boundingBox())!;
@@ -89,7 +103,7 @@ test.describe('World editor', () => {
     expect((await savedGraph(page)).points).toHaveLength(1);
   });
 
-  test('a path is marked with the mouse alone, and no point is added', async ({
+  test('S and E take the road point nearest to the pointer, C clears the path', async ({
     page,
   }) => {
     /** The path is the only red thing on this map. */
@@ -106,49 +120,91 @@ test.describe('World editor', () => {
         return count;
       });
     await drawRoad(page, MIDDLE);
-    const drawing = await hint(page).textContent();
-
-    await option(page, 'keyS').click();
-    await expect(option(page, 'keyS')).toHaveClass(/active/);
-    await expect(hint(page)).toHaveText('Click where the path starts');
-    await page.mouse.click(400, MIDDLE);
-    await expect(option(page, 'keyS')).not.toHaveClass(/active/);
-    await expect(hint(page)).toHaveText(drawing!);
-    await option(page, 'keyE').click();
-    await page.mouse.click(700, MIDDLE);
+    // Beside the road and away from its ends: no point is under the pointer.
+    await page.mouse.move(450, MIDDLE + 40);
+    await page.keyboard.press('s');
+    await page.mouse.move(650, MIDDLE - 40);
+    await page.keyboard.press('e');
     await page.mouse.move(700, 200);
     await expect.poll(red).toBeGreaterThan(500);
-    await option(page, 'keyC').click();
+    await page.keyboard.press('c');
     await expect.poll(red).toBe(0);
     expect((await savedGraph(page)).points).toHaveLength(2);
-
-    // Pressed twice, or left for another tool: the click draws again.
-    await option(page, 'keyS').click();
-    await option(page, 'keyS').click();
-    await page.mouse.click(550, 200);
-    expect((await savedGraph(page)).points).toHaveLength(3);
   });
 
-  test('one-way is one setting, in the panel, above the bar and on O', async ({
+  test('Draw has no buttons above the tools; the Keys menu explains the path', async ({
+    page,
+  }) => {
+    await expect(page.locator('.tool-option')).toHaveCount(0);
+    await expect(page.locator('tool-options')).toBeHidden();
+    await expect(hint(page)).toBeVisible();
+    await page.locator('.rail-btn[data-menu="keys"]').click();
+    for (const [key, text] of [
+      ['keyS', 'nearest to the pointer'],
+      ['keyE', 'nearest to the pointer'],
+      ['keyC', 'Clear the path'],
+      ['keyO', 'One-way roads'],
+      ['keyH', 'hard separation'],
+    ]) {
+      await expect(
+        page.locator('.menu-row', { has: page.locator(`#${key}`) }),
+      ).toContainText(text);
+    }
+    // The row of a mode switches it, together with the panel.
+    const row = (key: string) =>
+      page.locator('.menu-row', { has: page.locator(`#${key}`) });
+    await row('keyO').click();
+    await expect(page.locator('#keyO')).toHaveClass(/active/);
+    await expect(page.locator('#wepOneWay')).toBeChecked();
+    await page.locator('#wepOneWay').uncheck();
+    await expect(page.locator('#keyO')).not.toHaveClass(/active/);
+
+    await page.locator('#corridorBtn').click();
+    await expect(option(page, 'keyT')).toBeVisible();
+    await expect(page.locator('#keyO')).toHaveCount(0);
+    // The click on the tool closed the menu.
+    await page.locator('.rail-btn[data-menu="keys"]').click();
+    await row('keyT').click();
+    await expect(option(page, 'keyT')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('the panel shows the keys O and H while Draw answers them', async ({
+    page,
+  }) => {
+    const key = (id: string) =>
+      page.locator('.menu-row', { has: page.locator(`#${id}`) }).locator('kbd');
+    await expect(key('wepOneWay')).toHaveText('O');
+    await expect(key('wepSeparated')).toHaveText('H');
+    await expect(key('wepOneWay')).toBeVisible();
+    await expect(key('wepBridge')).toHaveCount(0);
+    await press(page, 'inspectBtn');
+    await expect(key('wepOneWay')).toBeHidden();
+    await press(page, 'graphBtn');
+    await expect(key('wepSeparated')).toBeVisible();
+  });
+
+  test('one-way is one setting, in the panel and on O, and another tool ends it', async ({
     page,
   }) => {
     const oneWay = async (): Promise<boolean> =>
       !!(await savedGraph(page)).segments.at(-1)!.oneWay;
-    await page.locator('#wepOneWay').check();
-    await expect(option(page, 'keyO')).toHaveAttribute('aria-pressed', 'true');
+    const control = page.locator('#wepOneWay');
+    await control.check();
     await drawRoad(page, 200);
     expect(await oneWay()).toBe(true);
-    await option(page, 'keyO').click();
-    await expect(page.locator('#wepOneWay')).not.toBeChecked();
+    await control.uncheck();
     await drawRoad(page, 300);
     expect(await oneWay()).toBe(false);
+    await page.keyboard.down('o');
+    await expect(control).toBeChecked();
+    await page.keyboard.up('o');
+    await expect(control).not.toBeChecked();
 
-    // Another tool and back: off in the buttons and off on the map.
-    await option(page, 'keyO').click();
+    // Another tool and back: off in the panel and off on the map.
+    await control.check();
     await press(page, 'inspectBtn');
-    await expect(option(page, 'keyO')).toHaveCount(0);
     await press(page, 'graphBtn');
-    await expect(option(page, 'keyO')).toHaveAttribute('aria-pressed', 'false');
+    await expect(control).not.toBeChecked();
     await drawRoad(page, 400);
     expect(await oneWay()).toBe(false);
   });

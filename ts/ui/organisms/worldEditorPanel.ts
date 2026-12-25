@@ -494,6 +494,13 @@ export class WorldEditorPanelElement extends HTMLElement {
     this.#onSignageLanguageChange = cb;
   }
 
+  /** The keys beside One-way and Hard separation; only Draw answers them. */
+  setKeysShown(shown: boolean): void {
+    this.querySelectorAll<HTMLElement>('.menu-row-name > kbd').forEach(
+      (kbd) => (kbd.hidden = !shown),
+    );
+  }
+
   resetToDefaults(): void {
     this.#inspectMode = false;
     this.#brushState = {

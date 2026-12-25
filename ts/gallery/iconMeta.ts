@@ -202,7 +202,12 @@ export const ICON_META: Partial<Record<IconName, IconMeta>> = {
   cube: { category: MEDIA, desc: '3D cube / mesh', idle: null, hover: null },
 
   // ── Actions ──────────────────────────────────────────────────────
-  save: { category: ACTION, desc: 'Floppy / save', idle: null, hover: null },
+  save: {
+    category: ACTION,
+    desc: 'Floppy / save',
+    idle: null,
+    hover: 'Shutter opens, a line is written',
+  },
   trash: {
     category: ACTION,
     desc: 'Trash can',
@@ -307,6 +312,12 @@ export const ICON_META: Partial<Record<IconName, IconMeta>> = {
     desc: 'Shield with check',
     idle: null,
     hover: 'Check pulse',
+  },
+  'shield-off': {
+    category: STATUS,
+    desc: 'Shield crossed out / no borders',
+    idle: null,
+    hover: 'Slash is drawn',
   },
   trophy: { category: STATUS, desc: 'Trophy', idle: null, hover: null },
   heatmap: {

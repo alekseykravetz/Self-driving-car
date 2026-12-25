@@ -143,6 +143,31 @@ describe('KeyboardManager', () => {
       expect(handler).not.toHaveBeenCalled();
     });
 
+    it('works with the focus on a switch, which takes no text', () => {
+      const onKeyDown = vi.fn();
+      km.setBindings([
+        createBinding({
+          id: 'm',
+          key: 'm',
+          kind: 'momentary',
+          handler: { onKeyDown },
+        }),
+      ]);
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      const press = (): boolean =>
+        input.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'm', bubbles: true }),
+        );
+      input.type = 'number';
+      press();
+      expect(onKeyDown).not.toHaveBeenCalled();
+      input.type = 'checkbox';
+      press();
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+      input.remove();
+    });
+
     it('keydown is ignored when target is INPUT element', () => {
       const handler = vi.fn();
       km.setBindings([
@@ -368,36 +393,6 @@ describe('KeyboardManager', () => {
 
     it('no-op for non-existent binding id', () => {
       expect(() => km.setToggleActive('nonexistent', true)).not.toThrow();
-    });
-  });
-
-  describe('trigger', () => {
-    it('runs a momentary binding as its key does', () => {
-      const onKeyDown = vi.fn();
-      km.pushBindings([
-        createBinding({ id: 'm', kind: 'momentary', handler: { onKeyDown } }),
-      ]);
-      km.trigger('m');
-      expect(onKeyDown).toHaveBeenCalledTimes(1);
-      expect(toolbar.flash).toHaveBeenCalledWith('m');
-
-      km.popBindings();
-      km.trigger('m');
-      expect(onKeyDown, 'gone with its tool').toHaveBeenCalledTimes(1);
-    });
-
-    it('does nothing for a toggle', () => {
-      const onActivate = vi.fn();
-      km.setBindings([
-        createBinding({
-          id: 't',
-          kind: 'toggle',
-          toggle: { onActivate, onDeactivate: vi.fn() },
-        }),
-      ]);
-      km.trigger('t');
-      expect(onActivate).not.toHaveBeenCalled();
-      expect(toolbar.flash).not.toHaveBeenCalled();
     });
   });
 

@@ -276,7 +276,7 @@ const localPlugin = {
 
 export default defineConfig([
   {
-    ignores: ['js/**', 'coverage/**'],
+    ignores: ['js/**', 'coverage/**', '.claude/worktrees/**'],
   },
   {
     files: ['scripts/**/*.{js,mjs,cjs}'],

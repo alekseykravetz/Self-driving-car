@@ -162,6 +162,7 @@ export class TrafficSimulator extends SimulatorShell {
     // Tracking is driven by the stats-panel selection, not the training pool,
     // so the toolbar's pool-tracking group is irrelevant here.
     this.toolbarPanel.hideGroups('tracking-sep', 'tracking');
+    this.toolbarPanel.hideCameraDebug();
 
     // Shortcuts toolbar: spawn-heading flip ('r'), green wave ('g'), and
     // viewport zoom modifier. All key routing is handled by KeyboardManager.

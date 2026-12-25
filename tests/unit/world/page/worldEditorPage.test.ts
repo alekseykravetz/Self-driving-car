@@ -157,6 +157,7 @@ const toolbarMocks = {
     getVisibility: vi.fn(() => ({})),
   }),
   worldEditorPanel: makeMockElement({
+    setKeysShown: vi.fn(),
     setBrushChangeListener: vi.fn(),
     setToggleOListener: vi.fn(),
     setToggleHListener: vi.fn(),
@@ -1031,6 +1032,20 @@ describe('WorldEditor', () => {
     it('draw does not throw', () => {
       const editor = createEditor();
       expect(() => editor.draw()).not.toThrow();
+    });
+
+    it('the scale label is at the bottom, right of the mini-map', () => {
+      createEditor().draw();
+      const viewport = viewportTracker.instances.at(-1) as unknown as {
+        drawScaleIndicator: ReturnType<typeof vi.fn>;
+      };
+      // Mini-map: 180 px with a gap of 16 on both sides.
+      expect(viewport.drawScaleIndicator).toHaveBeenLastCalledWith(
+        expect.anything(),
+        800,
+        600,
+        212,
+      );
     });
   });
 

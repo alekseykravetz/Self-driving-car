@@ -585,7 +585,8 @@
       font-size: var(--text-md);
       line-height: var(--size-phone-hint);
     }
-    .tool-option > kbd {
+    .tool-option > kbd,
+    .menu-row-name > kbd {
       display: none;
     }
   }

@@ -106,10 +106,9 @@ export class CorridorEditor {
         key: 't',
         label: 'T',
         title:
-          'T — Tunnel (open-ended) corridor mode. Hold or click to latch; the next corridor you draw has open ends.',
+          'T — Corridors with open ends: hold while you draw, or click here to keep it on',
         group: 'Corridor',
         kind: 'toggle',
-        hidden: true,
         toggle: {
           onActivate: () => {
             this.#isOpen = true;

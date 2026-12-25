@@ -100,10 +100,8 @@ Example — a toggle key:
 
 ## Pressing a shortcut from a button
 
-`KeyboardManager.trigger(id)` runs a momentary binding as its key would and
-flashes its indicator; for a toggle or an unknown id it does nothing.
-`setToggleActive(id, on)` is the call for a toggle. The world editor's
-`<tool-options>` buttons use both.
+`setToggleActive(id, on)` latches a toggle on or off, for a button or switch that
+offers the same mode. The world editor's `<tool-options>` and its panel use it.
 
 ---
 
@@ -148,12 +146,9 @@ GraphEditor.disable():
 
 The `CorridorEditor` follows the same pattern with its own `[keyT]` bindings.
 
-The `keyO` / `keyH` / `keyT` bindings are marked `hidden: true`, so they are
-routed and toggled by `KeyboardManager` but are **not rendered** in the
-`<shortcuts-toolbar>` — their visual state lives in the `<world-editor-panel>`
-Path Tools section instead. `#rebuild()` filters `hidden` bindings out of the
-`defs` passed to `setShortcuts()` while still creating their `LatchedToggle`s and
-routing key events.
+`keyO`, `keyH` and `keyT` are toggles: the Keys menu shows them with the other
+keys of the tool, and the page keeps them in step with the switches of
+`<world-editor-panel>` and the button in `<tool-options>`.
 
 ### Training Simulator (static set)
 
