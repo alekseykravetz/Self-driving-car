@@ -163,6 +163,8 @@ test.describe('Training', () => {
   });
 
   test('the border modes damage, ignore and bump cars', async ({ page }) => {
+    // Three generations have to drive until cars crash: 30 s on a busy machine.
+    test.slow();
     const anyDamaged = (): Promise<boolean> =>
       readSim(page, (sim) => sim.session.cars.some((c) => c.damaged));
 
@@ -850,6 +852,31 @@ test.describe('Traffic', () => {
     await press(page, 'keyR');
     await clickMap(page);
     expect((await selectedCar(page))!.angle - ahead.angle).toBeCloseTo(Math.PI);
+  });
+
+  test('a new car faces the way of the lane it is put on', async ({ page }) => {
+    await pickCar(page, CAR);
+    await press(page, 'loopPauseBtn');
+    // The view is on the Start marking: in the right lane of a road that goes
+    // straight up, so the lane beside it on the left comes down.
+    await clickMap(page);
+    const up = (await selectedCar(page))!;
+    expect(Math.cos(up.angle)).toBeCloseTo(1, 1);
+
+    const zoom = await page.evaluate(
+      () =>
+        (window as unknown as { __sim: { viewport: { zoom: number } } }).__sim
+          .viewport.zoom,
+    );
+    const map = page.locator('#gameCanvas');
+    const { width, height } = (await map.boundingBox())!;
+    const LANE_WIDTH = 50;
+    await map.click({
+      position: { x: width / 2 - LANE_WIDTH / zoom, y: height / 2 },
+    });
+    const down = (await selectedCar(page))!;
+    expect(down.name).toBe('2');
+    expect(Math.cos(down.angle - up.angle)).toBeCloseTo(-1);
   });
 
   test('G turns every light green while it is held', async ({ page }) => {

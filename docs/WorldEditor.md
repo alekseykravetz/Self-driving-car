@@ -218,15 +218,16 @@ for each segment in graph.segments:
     if segment.oneWay:
       guide = Segment(p1, p2)  // ALL lanes point WITH traffic flow
     else:
-      guide = even(k) ? Segment(p2, p1) : Segment(p1, p2)  // alternate
+      guide = k < max(1, floor(lanes / 2)) ? Segment(p2, p1) : Segment(p1, p2)
 ```
 
 Canonical convention: `directionVector()` is the lane's true travel direction —
 cars face ALONG the guide (via `carAngleFromDirection`):
 
-- **Two-way roads**: even-indexed lanes (from the left) point p2→p1,
-  odd-indexed lanes point p1→p2. This preserves which physical lane travels
-  which way; only the stored orientation flips.
+- **Two-way roads**: traffic keeps right, so the left half of the lanes points
+  p2→p1 and the right half p1→p2. An odd lane goes to p1→p2, as in the Rush
+  Hour network; a single lane points p2→p1. `laneDirectionAt(segment, point)`
+  gives the direction of the lane under a point.
 - **One-way roads**: ALL lanes point p1→p2 (the traffic flow direction).
 
 The old half-width envelope union placed guides at ±¼-road-width — only correct

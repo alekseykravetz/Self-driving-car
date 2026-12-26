@@ -19,7 +19,7 @@ import type { Tree } from '../items/tree.js';
 import { type TreePrototype, buildTreePrototypes } from '../items/tree.js';
 import type { Marking } from '../markings/marking.js';
 import { Corridor } from '../corridor.js';
-import { add, scale, normalize } from '../../math/utils.js';
+import { add, getNearestSegment, normalize, scale } from '../../math/utils.js';
 import { LANE_WIDTH_PX } from '../../math/worldUnits.js';
 import {
   type GenerationProgress,
@@ -70,9 +70,9 @@ export interface WorldGeneratable {
  * Canonical convention: `directionVector()` is the lane's true travel
  * direction — cars face ALONG the guide (via `carAngleFromDirection`).
  *   - One-way roads: ALL lanes point p1→p2 (the traffic flow direction).
- *   - Two-way roads: even-indexed lanes (from the left) point p2→p1,
- *     odd-indexed lanes point p1→p2. This preserves which physical lane
- *     travels which way; only the stored orientation flips.
+ *   - Two-way roads: traffic keeps right, so the left half of the lanes points
+ *     p2→p1 and the right half p1→p2. An odd lane goes to p1→p2, as in the
+ *     Rush Hour network (`compileRoadNetwork`); a single lane points p2→p1.
  */
 export function laneGuidesForSegment(segment: Segment): Segment[] {
   const guides: Segment[] = [];
@@ -81,6 +81,9 @@ export function laneGuidesForSegment(segment: Segment): Segment[] {
   const perpDir = normalize(new Point(-dir.y, dir.x));
   const laneWidth = LANE_WIDTH_PX;
   const halfRoadWidth = (laneCount * laneWidth) / 2;
+  const backwardLanes = segment.oneWay
+    ? 0
+    : Math.max(1, Math.floor(laneCount / 2));
 
   for (let k = 0; k < laneCount; k++) {
     // Lane center offset from road center (leftmost lane = most negative)
@@ -88,19 +91,15 @@ export function laneGuidesForSegment(segment: Segment): Segment[] {
     const p1 = add(segment.p1, scale(perpDir, offset));
     const p2 = add(segment.p2, scale(perpDir, offset));
 
-    if (segment.oneWay) {
-      // All lanes point p1→p2 (the traffic flow direction).
-      guides.push(new Segment(p1, p2));
-    } else {
-      // Two-way: even k = backward (p2→p1), odd k = forward (p1→p2)
-      if (k % 2 === 0) {
-        guides.push(new Segment(p2, p1));
-      } else {
-        guides.push(new Segment(p1, p2));
-      }
-    }
+    guides.push(k < backwardLanes ? new Segment(p2, p1) : new Segment(p1, p2));
   }
   return guides;
+}
+
+/** The travel direction of the lane of `segment` that is nearest to `point`. */
+export function laneDirectionAt(segment: Segment, point: Point): Point {
+  const lane = getNearestSegment(point, laneGuidesForSegment(segment));
+  return (lane ?? segment).directionVector();
 }
 
 function wgGenerateLaneGuides(graph: Graph): Segment[] {

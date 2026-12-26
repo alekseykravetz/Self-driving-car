@@ -20,6 +20,7 @@ import { Car } from '../../car/car.js';
 import type { SensorTrafficControl } from '../../car/sensors/sensor.js';
 import { wireMiniMapWheelZoom } from '../../mini-map/miniMap.js';
 import { StoreManager } from '../../store/storeManager.js';
+import { laneDirectionAt } from '../../world/generation/worldGenerator.js';
 import { loadWorldOrEmpty } from '../../world/loader/loadWorld.js';
 import { getRandomColor } from '../../math/color.js';
 import {
@@ -322,12 +323,7 @@ export class TrafficSimulator extends SimulatorShell {
     this.#statsPanel.selectCar(car);
   }
 
-  /** Angle that faces the nearest road segment to `point` (start convention).
-   *
-   * For one-way roads the car faces in the direction of traffic flow (p1→p2).
-   * For two-way roads the car faces opposite to the segment's directionVector
-   * (the training convention — car travels from start toward target).
-   */
+  /** Angle that faces along the lane under `point`, on the nearest road. */
   #headingAt(point: Point): number {
     if (!this.#world) return 0;
     const segment = getNearestSegment(
@@ -336,10 +332,13 @@ export class TrafficSimulator extends SimulatorShell {
       SEGMENT_SEARCH_RADIUS,
     );
     if (!segment) return 0;
-    return this.#headingForSegment(segment);
+    return carAngleFromDirection(laneDirectionAt(segment, point));
   }
 
-  /** Angle that faces along `segment`'s direction of travel (see #headingAt). */
+  /**
+   * Angle that faces along `segment`: with the traffic on a one-way road, and
+   * against the drawn direction on a two-way one, where the caller picks a side.
+   */
   #headingForSegment(segment: Segment): number {
     const segDir = segment.directionVector();
     const dir = segment.oneWay ? segDir : new Point(-segDir.x, -segDir.y);

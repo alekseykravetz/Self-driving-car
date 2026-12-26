@@ -1866,7 +1866,7 @@ The model behind the Rush Hour page (`html/rush-hour.html`): thousands of simple
 
 `compileRoadNetwork(graph)` (`ts/simulation/flow/roadNetwork.ts`) turns the drawn segments into `RoadLink`s: one per travel direction between two nodes. A node is a junction, a dead end, or a place where the road type, lanes, speed or roundabout flag changes; a bend is not a node. The network is a snapshot of the graph.
 
-- **Lanes.** Traffic keeps right: a direction owns the rightmost lanes of the road, and `laneOffset(link, lane)` is measured from the centreline of the whole road towards `rightOf(direction)`. `laneGuidesForSegment` is not used, because it alternates directions lane by lane, which is wrong on a two-way road with four lanes. The file holds only the total, so an odd lane goes to the drawn direction, and a single lane serves both.
+- **Lanes.** Traffic keeps right: a direction owns the rightmost lanes of the road, and `laneOffset(link, lane)` is measured from the centreline of the whole road towards `rightOf(direction)`. The painted lanes of the editor (`laneGuidesForSegment`) run the same way. The file holds only the total, so an odd lane goes to the drawn direction, and a single lane serves both.
 - **Speed.** The posted limit, else a default by road type; capped in a roundabout and on a lane shared by both directions.
 - **Turns.** `nextLinks` never turns back while there is another way on: not into the other carriageway of a divided road, and into the same road only at a dead end. OSM turn restrictions are not in the world file.
 
@@ -1942,9 +1942,9 @@ The model behind the Rush Hour page (`html/rush-hour.html`): thousands of simple
 
 `HumanBackpropSimulator` delegates two pieces of bookkeeping to DOM-free classes in `ts/simulator/humanTraining/`. `AccuracyTracker` (`accuracyTracker.ts`) owns the rolling `ACCURACY_WINDOW_SIZE = 120` non-idle-sample window, the per-channel match flags (`currentMatch`, fed to the network visualizer's match rings) and returns an `AccuracyPanelUpdate | null` per frame; the simulator calls `resetWindow()` on new brain / autopilot change / crash / restart drive. `BrainAutoSave` (`brainAutoSave.ts`) owns the every-60-updates save cadence and the `HUMAN_TRAINED_CAR_KEY = 'humanTrainedCar'` key; it takes `{ getCarInfo, storage, onSaved, onSaveFailed? }` (storage is injected, so it is unit-testable without `localStorage`), `tick()` runs once per update, a refused write (quota exceeded / storage blocked) is caught and reported through `onSaveFailed` instead of throwing into the frame loop, and `saveNow()` (manual Save, crash, `beforeunload`) does not reset the cadence counter. Both are unit-tested in `tests/unit/simulator/humanTraining/`.
 
-### One-way car heading in traffic simulator
+### Heading of a new car in the traffic simulator
 
-`TrafficSimulator.#headingAt()` computes the segment's travel direction (one-way → `segDir`; two-way → the reverse, `-segDir`, matching legacy behavior) and converts it to a heading via `carAngleFromDirection()` (`ts/math/direction.ts`), so the car faces IN the traffic-flow direction. This matches the car spawn to the one-way road's intended direction.
+`TrafficSimulator.#headingAt()` takes the direction of the lane under the click (`laneDirectionAt()`, `ts/world/generation/worldGenerator.ts`) and converts it to a heading via `carAngleFromDirection()` (`ts/math/direction.ts`), so a new car drives with its lane on both sides of a two-way road; holding R turns it around. "Add cars" still puts cars on the centreline of a two-way road, each with a random direction.
 
 ### Tracking car drives viewport/camera/sensors/NN viz
 

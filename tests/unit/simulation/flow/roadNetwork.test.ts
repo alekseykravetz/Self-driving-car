@@ -200,16 +200,21 @@ describe('compileRoadNetwork: lanes', () => {
     expect(rightOf({ x: 0, y: 1 }).x).toBe(-1);
   });
 
-  it('matches the lanes the world paints on a two-lane road', () => {
-    const graph = graphOf({ through: [WEST, [300, 400]] });
+  it.each([2, 3, 4])('matches the %i lanes the world paints', (lanes) => {
+    const graph = graphOf({ through: [WEST, [300, 400]], lanes });
     const guides = laneGuidesForSegment(graph.segments[0]);
-    for (const link of compileRoadNetwork(graph).links) {
+    const { links } = compileRoadNetwork(graph);
+    const all = links.flatMap((link) =>
+      Array.from({ length: link.lanes }, (_, lane) => ({ link, lane })),
+    );
+    expect(all).toHaveLength(guides.length);
+    for (const { link, lane } of all) {
       const [start, end] = link.points;
       const right = rightOf({
         x: (end.x - start.x) / link.length,
         y: (end.y - start.y) / link.length,
       });
-      const offset = laneOffset(link, 0);
+      const offset = laneOffset(link, lane);
       const laneStart = {
         x: start.x + right.x * offset,
         y: start.y + right.y * offset,

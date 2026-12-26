@@ -327,5 +327,6 @@ describe('FlowEngine: the bundled city', () => {
     expect(fast.countStates()[CarState.Driving]).toBeGreaterThan(1000);
     expect(fast.countStates()[CarState.Arrived]).toBeGreaterThan(1000);
     expectAllCarsAccountedFor(fast, network);
-  }, 60_000);
+    // Half a minute on an idle core, over one on a busy one: only for a hang.
+  }, 240_000);
 });

@@ -47,4 +47,5 @@ it('everybody gets out, and the rules lock nobody in', () => {
   expect(most).toBeGreaterThan(3000);
   // One or two are chance; many are an error in the rules, not a jam.
   expect(freed).toBeLessThanOrEqual(2);
-}, 120_000);
+  // Half a minute on an idle core, two on a busy one: only for a hang.
+}, 360_000);

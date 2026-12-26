@@ -3,10 +3,14 @@ import { Graph } from '../../../../ts/math/graph/graph.js';
 import { Point } from '../../../../ts/math/primitives/point.js';
 import { Segment } from '../../../../ts/math/primitives/segment.js';
 import { WorldGenerator } from '../../../../ts/world/generation/worldGenerator.js';
-import { laneGuidesForSegment } from '../../../../ts/world/generation/worldGenerator.js';
+import {
+  laneDirectionAt,
+  laneGuidesForSegment,
+} from '../../../../ts/world/generation/worldGenerator.js';
 import type { WorldGeneratable } from '../../../../ts/world/generation/worldGenerator.js';
 import { carAngleFromDirection } from '../../../../ts/math/direction.js';
 import { normalize } from '../../../../ts/math/utils.js';
+import { LANE_WIDTH_PX } from '../../../../ts/math/worldUnits.js';
 
 function createEmptyWorld(): WorldGeneratable {
   return {
@@ -495,5 +499,46 @@ describe('laneGuidesForSegment', () => {
       lanes: 4,
     });
     expect(laneGuidesForSegment(seg).length).toBe(4);
+  });
+
+  // Seen along the road, from its left edge to its right one.
+  it.each([
+    [1, '←'],
+    [2, '←→'],
+    [3, '←→→'],
+    [4, '←←→→'],
+    [6, '←←←→→→'],
+  ])('two-way with %i lanes: traffic keeps right (%s)', (lanes, expected) => {
+    const seg = new Segment(new Point(0, 0), new Point(200, 0), false, false, {
+      lanes,
+    });
+    const guides = laneGuidesForSegment(seg);
+    expect(guides.map((g) => g.p1.y)).toEqual(
+      guides.map((_, k) => (k + 0.5 - lanes / 2) * LANE_WIDTH_PX),
+    );
+    expect(guides.map((g) => (g.p2.x > g.p1.x ? '→' : '←')).join('')).toBe(
+      expected,
+    );
+  });
+});
+
+describe('laneDirectionAt', () => {
+  const road = (oneWay: boolean, lanes: number): Segment =>
+    new Segment(new Point(0, 0), new Point(200, 0), oneWay, false, { lanes });
+  const at = (segment: Segment, lanesRight: number): number =>
+    laneDirectionAt(segment, new Point(100, lanesRight * LANE_WIDTH_PX)).x;
+
+  it('follows the side of a two-way road', () => {
+    for (const lanes of [2, 4]) {
+      expect(at(road(false, lanes), 0.4)).toBeCloseTo(1);
+      expect(at(road(false, lanes), lanes / 2 - 0.1)).toBeCloseTo(1);
+      expect(at(road(false, lanes), -0.4)).toBeCloseTo(-1);
+      expect(at(road(false, lanes), 0.1 - lanes / 2)).toBeCloseTo(-1);
+    }
+  });
+
+  it('is the traffic direction everywhere on a one-way road', () => {
+    expect(at(road(true, 2), 0.5)).toBeCloseTo(1);
+    expect(at(road(true, 2), -0.5)).toBeCloseTo(1);
   });
 });
