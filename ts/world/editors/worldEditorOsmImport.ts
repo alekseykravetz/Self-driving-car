@@ -174,8 +174,8 @@ export class WorldEditorOsmImporter {
       // Import OSM node markings (traffic signals, pedestrian crossings, stop
       // and give-way signs) as their corresponding Light/Crossing/Stop/Yield
       // markings, anchored to the graph so they follow later road edits.
-      // Mutate the array in place: the world's TrafficManager holds this exact
-      // reference and re-reads it to build control centers.
+      // Mutate the array in place: the world's TrafficLights holds this exact
+      // reference and reads the lights from it.
       overlay?.update({
         stage: 'roads',
         label: 'Placing traffic signs…',

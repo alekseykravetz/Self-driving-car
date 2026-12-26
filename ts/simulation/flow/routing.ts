@@ -1,5 +1,5 @@
 import { MinHeap } from '../../math/minHeap.js';
-import type { RoadNetwork } from './roadNetwork.js';
+import type { RoadNetwork } from '../../world/traffic/roadNetwork.js';
 
 /** A place where cars leave the city: the cut end of a major road. */
 export interface CityExit {

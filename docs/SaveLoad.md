@@ -303,7 +303,7 @@ when a file is picked, when a bundled asset is fetched, and when `StoreManager`
 starts (an unusable stored entry is skipped, not deleted, so it can still be
 exported or removed in the Store panel).
 
-**Versions.** `World.toJSON()` writes `version: WORLD_SCHEMA_VERSION` (3). On
+**Versions.** `World.toJSON()` writes `version: WORLD_SCHEMA_VERSION` (4). On
 load, each step in `WORLD_MIGRATIONS` (`ts/world/world.ts`) newer than the
 file's version runs in order; a file from a newer build is refused.
 
@@ -540,7 +540,7 @@ Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each
 
 ### World file version + migrations
 
-`WORLD_SCHEMA_VERSION` (`ts/world/worldSchema.ts`, currently 3) is what `World.toJSON()` writes. `World.load` runs every step of `WORLD_MIGRATIONS` (in `world.ts`, ordered by `toVersion`) whose `toVersion` is above the file's version (absent = 1), and refuses a file with a HIGHER version instead of treating it as legacy. To change the format: bump the constant and append a step — never edit an existing one.
+`WORLD_SCHEMA_VERSION` (`ts/world/worldSchema.ts`, currently 4) is what `World.toJSON()` writes. `World.load` runs every step of `WORLD_MIGRATIONS` (in `world.ts`, ordered by `toVersion`) whose `toVersion` is above the file's version (absent = 1), and refuses a file with a HIGHER version instead of treating it as legacy. To change the format: bump the constant and append a step — never edit an existing one.
 
 ### One `localStorage` module
 

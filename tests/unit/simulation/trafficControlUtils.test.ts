@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { carAngleFromDirection } from '../../../ts/math/direction.js';
 import { Point } from '../../../ts/math/primitives/point.js';
 import { Light } from '../../../ts/world/markings/light.js';
 import { TrafficControlGrid } from '../../../ts/math/trafficControlGrid.js';
@@ -20,6 +21,7 @@ function makeMockCar(
     y: number;
     width: number;
     height: number;
+    angle: number;
     sensor: { rayLength: number } | null;
   }>,
 ) {
@@ -28,6 +30,7 @@ function makeMockCar(
     y: overrides.y ?? 0,
     width: overrides.width ?? 25,
     height: overrides.height ?? 63,
+    angle: overrides.angle ?? 0,
     sensor: overrides.sensor ?? { rayLength: 200 },
   } as Car;
 }
@@ -117,5 +120,29 @@ describe('queryTrafficControlsNearCar', () => {
     const car = makeMockCar({ x: 50, y: 50, sensor: null });
     const controls = queryTrafficControlsNearCar(grid, car);
     expect(controls.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('shows a car the light that faces it, not those of the others', () => {
+    const grid = new TrafficControlGrid(100);
+    const ways = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+    const lights = Object.values(ways).map(([x, y]) => {
+      const light = new Light(new Point(x * -50, y * -50), new Point(x, y), 50);
+      return light;
+    });
+    (['green', 'yellow', 'red', 'off'] as const).forEach(
+      (state, i) => (lights[i].state = state),
+    );
+    grid.rebuild(buildTrafficControls(makeMockWorld(lights)));
+    const seenBy = (direction: Point, bend = 0): string[] =>
+      queryTrafficControlsNearCar(
+        grid,
+        makeMockCar({ angle: carAngleFromDirection(direction) + bend }),
+      ).map(({ state }) => state);
+    expect(seenBy(new Point(0, -1))).toEqual(['green']);
+    expect(seenBy(new Point(0, 1))).toEqual(['yellow']);
+    expect(seenBy(new Point(-1, 0))).toEqual(['red']);
+    expect(seenBy(new Point(1, 0))).toEqual(['off']);
+    // On a bend it still sees its own.
+    expect(seenBy(new Point(0, -1), 0.5)).toEqual(['green']);
   });
 });

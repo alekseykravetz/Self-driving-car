@@ -134,6 +134,30 @@ describe('placeApproachMarking', () => {
     expectPointClose(placement!.directionVector, 1, 0);
   });
 
+  it.each([
+    ['drawn with the traffic', -10, 10],
+    ['drawn against it', 10, -10],
+  ])(
+    'an isolated signal on a one-way road follows its traffic (%s)',
+    (_, from, to) => {
+      const upstream = { point: new Point(from, 0), approach: true, degree: 1 };
+      const downstream = {
+        point: new Point(to, 0),
+        approach: false,
+        degree: 1,
+      };
+      for (const neighbors of [
+        [upstream, downstream],
+        [downstream, upstream],
+      ]) {
+        const entry = makeEntry({ neighbors });
+        const placement = placeApproachMarking(entry, [entry], 10);
+        expectPointClose(placement!.center, 0, 0);
+        expectPointClose(placement!.directionVector, Math.sign(to), 0);
+      }
+    },
+  );
+
   it('returns undefined when no direction can be resolved', () => {
     const entry = makeEntry();
     expect(placeApproachMarking(entry, [entry], 10)).toBeUndefined();

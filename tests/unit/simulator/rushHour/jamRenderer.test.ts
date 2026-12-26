@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mockCanvas2D } from '../../../helpers/mockCanvas2D.js';
 import { CarPlacement } from '../../../../ts/simulation/flow/carPlacement.js';
 import { FlowMetrics } from '../../../../ts/simulation/flow/flowMetrics.js';
-import { compileRoadNetwork } from '../../../../ts/simulation/flow/roadNetwork.js';
+import { compileRoadNetwork } from '../../../../ts/world/traffic/roadNetwork.js';
 import {
   drawClosedRoads,
   drawExitPins,

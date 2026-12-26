@@ -1,7 +1,7 @@
 import { worldPixelsToMeters } from '../../math/worldUnits.js';
 import { CAR_LENGTH, CarState, NONE } from './flowEngine.js';
 import type { FlowEngine } from './flowEngine.js';
-import type { RoadNetwork } from './roadNetwork.js';
+import type { RoadNetwork } from '../../world/traffic/roadNetwork.js';
 import { compileTrafficControl } from './trafficControl.js';
 import type { TrafficControl } from './trafficControl.js';
 

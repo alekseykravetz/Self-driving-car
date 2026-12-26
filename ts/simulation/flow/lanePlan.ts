@@ -1,6 +1,6 @@
 import { worldPixelsToMeters } from '../../math/worldUnits.js';
-import { turnAngle } from './roadNetwork.js';
-import type { RoadLink, RoadNetwork } from './roadNetwork.js';
+import { turnAngle } from '../../world/traffic/roadNetwork.js';
+import type { RoadLink, RoadNetwork } from '../../world/traffic/roadNetwork.js';
 import type { RouteTree } from './routing.js';
 
 /**

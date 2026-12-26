@@ -10,7 +10,7 @@ import {
 import {
   compileRoadNetwork,
   turnAngle,
-} from '../../../../ts/simulation/flow/roadNetwork.js';
+} from '../../../../ts/world/traffic/roadNetwork.js';
 import {
   buildRouteTrees,
   findCityExits,

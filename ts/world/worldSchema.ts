@@ -18,7 +18,7 @@ import { isFiniteNumber, isRecord, isXY } from '../math/serialization.js';
  * and add the upgrade step to `WORLD_MIGRATIONS` in `world.ts`. A file with a
  * HIGHER version comes from a newer build and is refused, never "migrated".
  */
-export const WORLD_SCHEMA_VERSION = 3;
+export const WORLD_SCHEMA_VERSION = 4;
 
 /** Marking `type` values the loader can construct. */
 export const MARKING_TYPES = [

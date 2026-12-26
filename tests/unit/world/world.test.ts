@@ -3,6 +3,7 @@ import { Point } from '../../../ts/math/primitives/point.js';
 import { Segment } from '../../../ts/math/primitives/segment.js';
 import { Polygon } from '../../../ts/math/primitives/polygon.js';
 import { Graph } from '../../../ts/math/graph/graph.js';
+import { SIMULATION_FPS } from '../../../ts/math/worldUnits.js';
 import { Corridor } from '../../../ts/world/corridor.js';
 import {
   buildTreePrototypes,
@@ -96,7 +97,7 @@ describe('World', () => {
       expect(world.roadBorders).toEqual([]);
       expect(world.buildings).toEqual([]);
       expect(world.trees).toEqual([]);
-      expect(world.trafficManager).toBeDefined();
+      expect(world.trafficLights).toBeDefined();
       expect(world.corridors).toEqual([]);
       expect(world.markings).toEqual([]);
     });
@@ -123,7 +124,7 @@ describe('World', () => {
     it('serializes to v3 schema with decoration block', () => {
       const world = new World(new Graph());
       const json = world.toJSON() as Record<string, unknown>;
-      expect(json.version).toBe(3);
+      expect(json.version).toBe(4);
       expect(json.graph).toBeDefined();
       expect(json.roadWidth).toBe(100);
       expect(json.decoration).toBeDefined();
@@ -528,14 +529,14 @@ describe('World', () => {
 
     it('update() advances the light clock by exactly one step', () => {
       const { world } = makeWorldWithLights();
-      expect(world.trafficManager.frameCount).toBe(0);
+      expect(world.trafficLights.steps).toBe(0);
 
       world.update();
-      expect(world.trafficManager.frameCount).toBe(1);
+      expect(world.trafficLights.steps).toBe(1);
 
       world.update();
       world.update();
-      expect(world.trafficManager.frameCount).toBe(3);
+      expect(world.trafficLights.steps).toBe(3);
     });
 
     it('draw() does not advance the light clock, however often it runs', () => {
@@ -545,7 +546,7 @@ describe('World', () => {
 
       world.draw(ctx, options);
       world.draw(ctx, options);
-      expect(world.trafficManager.frameCount).toBe(0);
+      expect(world.trafficLights.steps).toBe(0);
       // No step has run yet, so drawing alone never lit a lamp.
       expect(lights.map((l) => l.state)).toEqual(['off', 'off']);
 
@@ -554,7 +555,7 @@ describe('World', () => {
       expect(states).toEqual(['green', 'red']);
 
       for (let i = 0; i < 500; i++) world.draw(ctx, options);
-      expect(world.trafficManager.frameCount).toBe(1);
+      expect(world.trafficLights.steps).toBe(1);
       expect(lights.map((l) => l.state)).toEqual(states);
     });
 
@@ -563,12 +564,12 @@ describe('World', () => {
       const { ctx } = mockCanvas2D();
       const options = { viewPoint: new Point(0, 0) };
 
-      // The first draw registers the lights with the traffic manager.
+      // The first draw shows the lights to the world.
       world.draw(ctx, options);
 
-      // 120 steps with a draw only every 10th step (renderInterval = 10):
-      // still exactly 2 s of green for the first light.
-      for (let step = 0; step < 120; step++) {
+      // A draw only every 10th step (renderInterval = 10): still exactly 15 s
+      // of green for the first light. The step that ends it shows yellow.
+      for (let step = 1; step < 15 * SIMULATION_FPS; step++) {
         world.update();
         if (step % 10 === 9) world.draw(ctx, options);
         expect(lights[0].state).toBe('green');

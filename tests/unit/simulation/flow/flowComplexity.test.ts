@@ -13,7 +13,7 @@ import {
   createDemand,
   DEFAULT_DEMAND,
 } from '../../../../ts/simulation/flow/demand.js';
-import { compileRoadNetwork } from '../../../../ts/simulation/flow/roadNetwork.js';
+import { compileRoadNetwork } from '../../../../ts/world/traffic/roadNetwork.js';
 import {
   buildRouteTree,
   findCityExits,

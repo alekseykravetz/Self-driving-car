@@ -551,7 +551,12 @@ interface SensorTrafficControl {
 class TrafficControlGrid {
   readonly cellSize: number; // 150
   build(entries: TrafficControlEntry[]): void; // rebuilt on world-markings change
-  query(x: number, y: number, radius: number): SensorTrafficControl[]; // live state read
+  query(
+    x: number,
+    y: number,
+    radius: number,
+    heading?: XY,
+  ): SensorTrafficControl[]; // live state read; with a heading only the lights that face it
 }
 ```
 

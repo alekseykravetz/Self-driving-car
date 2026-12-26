@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { RoadLink } from '../../../../ts/simulation/flow/roadNetwork.js';
+import type { RoadLink } from '../../../../ts/world/traffic/roadNetwork.js';
 import {
   compileRoadNetwork,
   laneOffset,
   rightOf,
-} from '../../../../ts/simulation/flow/roadNetwork.js';
+} from '../../../../ts/world/traffic/roadNetwork.js';
 import { laneGuidesForSegment } from '../../../../ts/world/generation/worldGenerator.js';
-import type { Vertex } from './flowTestGraph.js';
-import { graphOf, linkBetween } from './flowTestGraph.js';
+import type { Vertex } from '../../simulation/flow/flowTestGraph.js';
+import { graphOf, linkBetween } from '../../simulation/flow/flowTestGraph.js';
 
 const WEST: Vertex = [0, 0];
 const MIDDLE: Vertex = [700, 0];

@@ -65,16 +65,16 @@ export class LightEditor extends MarkingEditor {
   #cycleLight(light: Light): void {
     if (!light.overridden) {
       // First click on a non-overridden light: pause automatic cycling at 'off'
-      this.world.trafficManager.overrideLight(light, 'off');
+      light.override('off');
       return;
     }
     const currentIndex = CYCLE_ORDER.indexOf(light.state);
     if (currentIndex === CYCLE_ORDER.length - 1) {
       // Last state ('red') → release back to regular automatic cycling
-      this.world.trafficManager.releaseOverride(light);
+      light.releaseOverride();
     } else {
       const nextState = CYCLE_ORDER[(currentIndex + 1) % CYCLE_ORDER.length];
-      this.world.trafficManager.overrideLight(light, nextState);
+      light.override(nextState);
     }
   }
 

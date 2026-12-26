@@ -33,7 +33,6 @@ import type { Segment } from '../../math/primitives/segment.js';
 import type { Car } from '../../car/car.js';
 import type { IWorld } from '../../world/types.js';
 import { World } from '../../world/world.js';
-import { Light } from '../../world/markings/light.js';
 import { buildRoadBorders } from '../../simulation/spatialGridUtils.js';
 
 /** What a training mode supplies when it starts the session. */
@@ -177,17 +176,12 @@ export class TrainingSimulator extends SimulatorShell {
   }
 
   #enableGreenWave(): void {
-    if (!this.world || !(this.world instanceof World)) return;
-    for (const marking of this.world.markings) {
-      if (marking instanceof Light) {
-        this.world.trafficManager.overrideLight(marking, 'green');
-      }
-    }
+    if (this.world instanceof World)
+      this.world.trafficLights.overrideAll('green');
   }
 
   #disableGreenWave(): void {
-    if (!this.world || !(this.world instanceof World)) return;
-    this.world.trafficManager.releaseAllOverrides();
+    if (this.world instanceof World) this.world.trafficLights.releaseAll();
   }
 
   /**

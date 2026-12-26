@@ -38,7 +38,6 @@ import { Point } from '../../math/primitives/point.js';
 import type { VisibleWorldRect } from '../../math/primitives/rect.js';
 import type { BorderMode } from '../../simulation/types.js';
 import { BODY_MARGIN_RATIO } from '../../car/config.js';
-import { Light } from '../../world/markings/light.js';
 import { getWorldStartInfo } from '../../world/startInfo.js';
 import type { Segment } from '../../math/primitives/segment.js';
 import { drawCar } from '../../car/rendering/carRenderer.js';
@@ -221,18 +220,12 @@ export class TrafficSimulator extends SimulatorShell {
 
   #enableGreenWave(): void {
     this.#statsPanel.setGreenLights(true);
-    if (!this.#world) return;
-    for (const marking of this.#world.markings) {
-      if (marking instanceof Light) {
-        this.#world.trafficManager.overrideLight(marking, 'green');
-      }
-    }
+    this.#world?.trafficLights.overrideAll('green');
   }
 
   #disableGreenWave(): void {
     this.#statsPanel.setGreenLights(false);
-    if (!this.#world) return;
-    this.#world.trafficManager.releaseAllOverrides();
+    this.#world?.trafficLights.releaseAll();
   }
 
   #initStatsPanel(): void {

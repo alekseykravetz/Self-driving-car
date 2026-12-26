@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { RoadNetwork } from '../../../../ts/simulation/flow/roadNetwork.js';
-import { compileRoadNetwork } from '../../../../ts/simulation/flow/roadNetwork.js';
+import type { RoadNetwork } from '../../../../ts/world/traffic/roadNetwork.js';
+import { compileRoadNetwork } from '../../../../ts/world/traffic/roadNetwork.js';
 import type {
   SignalColor,
   SignalLight,
-} from '../../../../ts/simulation/flow/signalPlan.js';
+} from '../../../../ts/world/traffic/signalPlan.js';
 import {
   compileSignals,
   Signals,
-} from '../../../../ts/simulation/flow/signalPlan.js';
-import type { Vertex } from './flowTestGraph.js';
-import { graphOf, linkBetween, metres as at } from './flowTestGraph.js';
+} from '../../../../ts/world/traffic/signalPlan.js';
+import type { Vertex } from '../../simulation/flow/flowTestGraph.js';
+import {
+  graphOf,
+  linkBetween,
+  metres as at,
+} from '../../simulation/flow/flowTestGraph.js';
 
 const CENTRE = at(0, 0);
 const [WEST, EAST] = [at(-200, 0), at(200, 0)];
@@ -74,6 +78,26 @@ describe('compileSignals', () => {
       lightFrom(CENTRE, far),
     ]);
     expect(junctions.length).toBe(2);
+  });
+
+  it('finds a light above any lane of a wide road', () => {
+    const network = compileRoadNetwork(
+      graphOf({ through: [WEST, CENTRE], lanes: 6 }),
+    );
+    const lane = (offset: number, way: 1 | -1): SignalLight => ({
+      center: { x: -100 * 14, y: offset },
+      directionVector: { x: way, y: 0 },
+    });
+    const { linkOfLight } = compileSignals(network, [
+      ...[25, 75, 125].map((offset) => lane(offset, 1)),
+      ...[-25, -75, -125].map((offset) => lane(offset, -1)),
+      lane(200, 1),
+    ]);
+    const [there, back] = [
+      linkBetween(network, WEST, CENTRE).id,
+      linkBetween(network, CENTRE, WEST).id,
+    ];
+    expect(linkOfLight).toEqual([there, there, there, back, back, back, -1]);
   });
 
   it('ignores a light that faces against a one-way road', () => {
@@ -144,6 +168,24 @@ describe('Signals', () => {
     expect(longest.get('green/red')!).toBeLessThan(7.1);
     // Nobody waits on the other side, so there is no reason to stop.
     expect(longest.get('red/green')!).toBeGreaterThan(45);
+  });
+
+  it('takes turns by the clock when the cars are not known', () => {
+    const signals = new Signals(
+      compileSignals(crossing, [lightFrom(WEST), lightFrom(NORTH)]),
+    );
+    const seconds = new Map<string, number>();
+    // Two whole rounds of 40 s.
+    for (let tick = 0; tick < 5 * 80; tick++) {
+      signals.step(0.2);
+      const pair = `${signals.colorOf(west)}/${signals.colorOf(north)}`;
+      seconds.set(pair, (seconds.get(pair) ?? 0) + 0.2);
+    }
+    expect(seconds.get('green/red')).toBeCloseTo(30);
+    expect(seconds.get('red/green')).toBeCloseTo(30);
+    expect(seconds.get('yellow/red')).toBeCloseTo(6);
+    expect(seconds.get('red/yellow')).toBeCloseTo(6);
+    expect(seconds.get('red/red')).toBeCloseTo(8);
   });
 
   it('a light that stands alone turns red too, for pedestrians', () => {

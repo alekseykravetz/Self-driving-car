@@ -5,7 +5,7 @@ setupImageMock();
 
 import { Car } from '../../../ts/car/car.js';
 import { Light } from '../../../ts/world/markings/light.js';
-import { TrafficManager } from '../../../ts/world/trafficManager.js';
+import { TrafficLights } from '../../../ts/world/traffic/trafficLights.js';
 import { TrafficControlGrid } from '../../../ts/math/trafficControlGrid.js';
 import { Graph } from '../../../ts/math/graph/graph.js';
 import { Point } from '../../../ts/math/primitives/point.js';
@@ -45,12 +45,12 @@ function makeCrossroad(): Graph {
 }
 
 describe('Traffic control chain integration', () => {
-  it('TrafficManager creates lights that TrafficControlGrid indexes', () => {
+  it('TrafficLights switches lights that TrafficControlGrid indexes', () => {
     const graph = makeCrossroad();
     const light = new Light(new Point(0, 0), new Point(0, 1), 50);
-    const tm = new TrafficManager(graph, [light]);
-    expect(tm.controlCenters.length).toBe(1);
-    expect(tm.controlCenters[0].lights.length).toBe(1);
+    const traffic = new TrafficLights(graph, [light]);
+    expect(traffic.layout.junctions).toHaveLength(1);
+    traffic.step();
 
     const entries: TrafficControlEntry[] = [
       {
@@ -64,6 +64,7 @@ describe('Traffic control chain integration', () => {
     const hits = grid.query(0, 0, 200);
     expect(hits.length).toBeGreaterThan(0);
     expect(hits[0].polygon).toBe(light.polygon.points);
+    expect(hits[0].state).toBe('green');
   });
 
   it('Sensor.stateAware reads traffic light state through TrafficControlGrid', () => {

@@ -2,7 +2,7 @@ import type { XY } from '../../math/serialization.js';
 import { metersToWorldPixels } from '../../math/worldUnits.js';
 import type { FlowMetrics } from './flowMetrics.js';
 import { roadNameOf } from './roadNames.js';
-import type { RoadLink, RoadNetwork } from './roadNetwork.js';
+import type { RoadLink, RoadNetwork } from '../../world/traffic/roadNetwork.js';
 import type { TrafficControl } from './trafficControl.js';
 
 /** What the cars wait for at a place. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HistoryPoint } from '../../../../ts/simulation/flow/flowMetrics.js';
 import { FlowMetrics } from '../../../../ts/simulation/flow/flowMetrics.js';
-import { compileRoadNetwork } from '../../../../ts/simulation/flow/roadNetwork.js';
+import { compileRoadNetwork } from '../../../../ts/world/traffic/roadNetwork.js';
 import {
   changeBand,
   compareRuns,

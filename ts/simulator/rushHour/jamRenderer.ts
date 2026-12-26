@@ -3,7 +3,7 @@ import type { XY } from '../../math/serialization.js';
 import { LANE_WIDTH_PX } from '../../math/worldUnits.js';
 import type { CarPlacement } from '../../simulation/flow/carPlacement.js';
 import type { FlowMetrics } from '../../simulation/flow/flowMetrics.js';
-import type { RoadNetwork } from '../../simulation/flow/roadNetwork.js';
+import type { RoadNetwork } from '../../world/traffic/roadNetwork.js';
 import { changeBand } from '../../simulation/flow/runComparison.js';
 import type { ChangeBand } from '../../simulation/flow/runComparison.js';
 import { SPEED_BANDS, speedBand } from '../../simulation/flow/speedBands.js';

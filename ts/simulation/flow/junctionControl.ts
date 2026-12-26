@@ -1,6 +1,6 @@
 import { brakingDistance, STANDSTILL_GAP } from './carFollowing.js';
 import type { JunctionRules, Movement } from './junctions.js';
-import type { Signals } from './signalPlan.js';
+import type { Signals } from '../../world/traffic/signalPlan.js';
 
 /** What the junctions see of the traffic. Lengths are in metres. */
 export interface TrafficView {

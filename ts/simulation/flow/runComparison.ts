@@ -1,6 +1,6 @@
 import { worldPixelsToMeters } from '../../math/worldUnits.js';
 import type { HistoryPoint } from './flowMetrics.js';
-import type { RoadNetwork } from './roadNetwork.js';
+import type { RoadNetwork } from '../../world/traffic/roadNetwork.js';
 import type { RunRecord } from './rushHourRun.js';
 
 /** One run in numbers, up to a moment. */

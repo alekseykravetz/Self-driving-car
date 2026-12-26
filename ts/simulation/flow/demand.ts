@@ -7,7 +7,7 @@ import {
   metersToWorldPixels,
   worldPixelsToMeters,
 } from '../../math/worldUnits.js';
-import type { RoadLink, RoadNetwork } from './roadNetwork.js';
+import type { RoadLink, RoadNetwork } from '../../world/traffic/roadNetwork.js';
 import type { RouteTree } from './routing.js';
 
 /** One car's drive from a house out of the city. */

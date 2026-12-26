@@ -5,7 +5,7 @@ import { Segment } from '../../../../ts/math/primitives/segment.js';
 import type {
   RoadLink,
   RoadNetwork,
-} from '../../../../ts/simulation/flow/roadNetwork.js';
+} from '../../../../ts/world/traffic/roadNetwork.js';
 
 export type Vertex = readonly [x: number, y: number];
 

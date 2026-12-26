@@ -40,7 +40,7 @@ class World implements IWorld {
   markings: Marking[]; // Traffic signs, lights, crossings
 
   // Simulation
-  trafficManager: TrafficManager;
+  trafficLights: TrafficLights;
   corridors: Corridor[]; // Authored or generated drivable paths
   cars: Car[]; // Active vehicles
   bestCar: Car | null;
@@ -549,8 +549,7 @@ the highway ways, no extra query is needed.
 — plain math primitives, so the math layer never imports the world-layer marking
 classes). `WorldEditor.parseOsmData()` builds a `Light`/`Crossing`/`Stop`/`Yield`
 per placement, `setAnchor`s it, and pushes onto `world.markings` **in place**
-(the `TrafficManager` holds that array reference and re-reads it for control
-centers). `markingLoader` already handles all four types for save/load.
+(the `TrafficLights` holds that array reference and reads the lights from it). `markingLoader` already handles all four types for save/load.
 
 **Crossings** are symmetric zebra lines, so they are simply oriented **across**
 the road at the node (via `throughAxis`, the two most-opposite neighbours) and
@@ -766,107 +765,46 @@ Buildings and trees are sorted by distance to the viewport center so that closer
 
 ---
 
-## Traffic Management (`ts/world/trafficManager.ts`)
+## Traffic Lights (`ts/world/traffic/`)
 
-### Class Structure
+All pages switch lights by one set of rules. No DOM in here:
 
-```typescript
-type lightControlCenterPoint = Point & {
-  lights: Light[]; // All traffic lights at this intersection
-  ticks: number; // Frame counter for light cycling
-};
+| File                     | Holds                                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `roadNetwork.ts`         | `compileRoadNetwork(graph)`: the drawn roads as directed links between junctions                           |
+| `signalPlan.ts`          | `compileSignals(network, lights)`: the road and the junction of every light. `Signals`: the running lights |
+| `trafficLights.ts`       | `TrafficLights`: the lights of a `World` (`world.trafficLights`)                                           |
+| `turnMisplacedLights.ts` | The upgrade step for old imports (see "Import errors" below)                                               |
 
-class TrafficManager {
-  graph: Graph;
-  markings: Marking[];
-  controlCenters: lightControlCenterPoint[];
-  frameCount: number;
+### Which road, which junction
 
-  // Override API
-  overrideLight(light: Light, state: LightState): void;
-  releaseOverride(light: Light): void;
-  releaseAllOverrides(): void;
+- A light stops the road below it that runs its way (`directionVector`, at most 40° off). It may hang above any lane: an import puts it on the centreline of the road, the editor on the centre of a lane.
+- Lights within 45 m of each other are one junction. Roads that meet head-on share a phase, the others wait. So two directions that cross never have green together.
+- A light with no road that runs its way stays `'off'`.
+- A road without a junction can have a light too (a pedestrian crossing).
 
-  // Cache maintenance only. graphRevision is World.graphRevision, passed in
-  // by World.draw() (a number that changes when the graph does — no hash is
-  // computed here). Never advances the light clock.
-  syncControlCenters(graphRevision: number): void;
+### Phases
 
-  // One simulation step: sets light states, then frameCount++. Called from
-  // World.update(), once per step, never from rendering.
-  step(): void;
-}
-```
+Green, 3 s of yellow, 2 s of red for everybody, then the next phase. A light that stands alone shares its place with pedestrians: 12 s of red in every round.
 
-### Performance: cached control centers
+| Who switches                                | Green                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `World.update()` (every page but Rush Hour) | 15 s for each phase in turn: the world does not know where the cars wait              |
+| Rush Hour (`FlowEngine`)                    | 7 to 40 s, as long as cars keep coming; a road where nobody waits gets no turn at all |
 
-Crossroad detection finds graph points where 3+ segments meet. It builds an
-**endpoint-degree map** in one pass over the segments (keyed by the exact `"x,y"`
-coordinate, since `Point.equals` is an exact compare) and then selects points
-with degree > 2 — near-linear, replacing the original `O(points × segments)`
-scan (`seg.includes(point)` for every point×segment pair) that froze large OSM
-imports. Two caches further reduce work:
+### `TrafficLights`
 
-- **Crossroads** are cached per graph revision — the near-linear scan reruns
-  only when the world reports its graph changed.
-- **Control centers** are rebuilt only when a cheap signature (graph revision +
-  Light count + Light positions) changes. `syncControlCenters()` calls
-  `#refreshControlCenters(graphRevision)`, which is a no-op on frames where nothing
-  changed. Overrides don't change the signature (they're handled in the cycling
-  loop), so pausing/cycling a light never triggers a rebuild.
+- `step()` is one simulation step. Only `World.update()` calls it, once per step, never a draw. Lights are `'off'` until the first step.
+- `sync(graphRevision)` finds roads and junctions again when the graph revision, or the place or direction of a light, changed; otherwise it only compares. `World.draw()` calls it, so a light that was just placed or a road that was just edited counts from the next step. The lights then start their round again.
+- `overrideAll(state)` / `releaseAll()` are the green wave (key `G`) of the traffic and training simulators.
 
-### Initialization
+### Import errors
 
-```
-1. Find all crossroads:
-   → Graph points with degree > 2 (3+ connected segments = intersection)
-
-2. Group all Light markings by nearest crossroad:
-   → For each Light in world.markings:
-     → Find nearest point in the crossroad set
-     → Assign light to that control center
-
-3. Create control centers:
-   → Each crossroad with lights becomes a controlCenter
-   → Contains: position, lights array, tick counter
-```
-
-### Traffic Light Coordination
-
-**Update cycle** (each frame):
-
-```typescript
-for (const center of this.controlCenters) {
-  const greenDuration = 120; // 2 seconds at 60fps
-  const yellowDuration = 60; // 1 second at 60fps
-  const cycleDuration = center.lights.length * (greenDuration + yellowDuration);
-
-  const currentTick = this.frameCount % cycleDuration;
-
-  for (let i = 0; i < center.lights.length; i++) {
-    const offset = i * (greenDuration + yellowDuration);
-    const localTick = (currentTick - offset + cycleDuration) % cycleDuration;
-
-    if (localTick < greenDuration) {
-      center.lights[i].state = 'green';
-    } else if (localTick < greenDuration + yellowDuration) {
-      center.lights[i].state = 'yellow';
-    } else {
-      center.lights[i].state = 'red';
-    }
-  }
-}
-```
-
-**Coordination guarantee**: Only one direction is green at any intersection at a time. Lights cycle through green → yellow → red in sequence, with each direction getting equal time.
+A single signal of an import, with no other one near it, used to get a direction at random, so on a one-way road it could face against the traffic. The importer now turns it with the traffic (`withTraffic` in `osmMarkingPlacement.ts`), and `turnMisplacedLights` turns those in saved worlds (step 4 of `WORLD_MIGRATIONS`). It touches lights only: no "stop" or "give way" sign.
 
 ### Manual Override
 
-Individual lights can be **overridden** to pause automatic cycling and hold a specific state:
-
-- `overrideLight(light, state)` — sets the light to the given state and marks it as overridden. `update()` skips state changes for overridden lights.
-- `releaseOverride(light)` — releases the override and lets `update()` resume normal cycling.
-- `releaseAllOverrides()` — releases all overridden lights at once.
+`light.override(state)` holds a light in a state, `light.releaseOverride()` gives it back; `step()` skips a light that is held, and the others go on.
 
 In the **World Editor**, left-clicking a placed light when the Light editor is active:
 
@@ -968,7 +906,7 @@ the marking keeps its last absolute position. Old saved worlds without an
 type LightState = 'off' | 'green' | 'yellow' | 'red';
 
 class Light extends Marking {
-  state: LightState; // Managed by TrafficManager
+  state: LightState; // Switched by TrafficLights
   border: Segment; // Stop line for cars approaching
 
   // Override API
@@ -980,9 +918,9 @@ class Light extends Marking {
 }
 ```
 
-The `state` property is normally updated by `TrafficManager.step()` once per simulation step (via `World.update()`), cycling through green → yellow → red. When a light is **overridden**, automatic cycling pauses and the light keeps its manually set state. A cyan "M" badge is drawn above overridden lights. Override state is ephemeral — it is not saved with the world.
+The `state` property is normally updated by `TrafficLights.step()` once per simulation step (via `World.update()`), cycling through green → yellow → red. When a light is **overridden**, automatic cycling pauses and the light keeps its manually set state. A cyan "M" badge is drawn above overridden lights. Override state is ephemeral — it is not saved with the world.
 
-**In the World Editor**, left-clicking a placed light cycles through states via `TrafficManager.overrideLight()` / `releaseOverride()`:
+**In the World Editor**, left-clicking a placed light cycles through states via `light.override()` / `releaseOverride()`:
 
 1. First click (not overridden) → pauses automatic cycling, sets state to 'off'
 2. Next clicks → cycles through off → green → yellow → red
@@ -990,7 +928,7 @@ The `state` property is normally updated by `TrafficManager.step()` once per sim
 
 Right-clicking removes the light as with other markings.
 
-AI cars with `sensor.stateAware: true` additionally perceive `Light` markings through their sensor rays — a `TrafficControlGrid` (see [Simulators](Simulators.md#traffic-control-grid-tssimulatortrafficcontrolutilsts--tsmathtrafficcontrolgridts)) indexes light polygons and feeds each ray the live state (green/off=0, yellow=0.5, red=1) when the light sits in front of the road-border hit. Lights update inside `World.draw()`, so perception reads the previous frame's state (one-frame lag).
+AI cars with `sensor.stateAware: true` additionally perceive `Light` markings through their sensor rays — a `TrafficControlGrid` (see [Simulators](Simulators.md#traffic-control-grid-tssimulatortrafficcontrolutilsts--tsmathtrafficcontrolgridts)) indexes light polygons and feeds each ray the live state (green/off=0, yellow=0.5, red=1) when the light sits in front of the road-border hit. A car sees only the lights that face it, not those of the oncoming or the crossing road. Lights update in `World.update()`, before the cars, so perception reads the current step's state.
 
 ### Marking Serialization
 
@@ -1277,7 +1215,7 @@ const world = World.load({"graph":{"points":[{"x":100,"y":200},...],
 3. Recreate markings via `Marking.load()` factory
 4. Call `world.generate()` to rebuild envelopes, borders, buildings, trees
 5. Restore viewport state (zoom, offset)
-6. Initialize TrafficManager
+6. Initialize TrafficLights
 
 ### WorldLoader Integration
 
@@ -1369,7 +1307,7 @@ Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each
 
 ### Traffic control override
 
-`Light` has `#overridden` flag + `override(state)`/`releaseOverride()` methods. `TrafficManager.step()` skips overridden lights (pauses automatic cycling). Left-click a placed light in the world editor: first click pauses cycling (state='off'), then cycles off→green→yellow→red→release (back to regular cycling). Press `G` in the traffic simulator or training simulator (world mode) to force all lights green / restore normal cycling. Override state is ephemeral (not persisted). `LightEditor` uses `stopImmediatePropagation()` on mousedown to intercept clicks on existing lights before the base `MarkingEditor` places a new one.
+`Light` has `#overridden` flag + `override(state)`/`releaseOverride()` methods. `TrafficLights.step()` skips overridden lights (pauses automatic cycling). Left-click a placed light in the world editor: first click pauses cycling (state='off'), then cycles off→green→yellow→red→release (back to regular cycling). Press `G` in the traffic simulator or training simulator (world mode) to force all lights green / restore normal cycling. Override state is ephemeral (not persisted). `LightEditor` uses `stopImmediatePropagation()` on mousedown to intercept clicks on existing lights before the base `MarkingEditor` places a new one.
 
 ### World editor road panel & inspect mode
 

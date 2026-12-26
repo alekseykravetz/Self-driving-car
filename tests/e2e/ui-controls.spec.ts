@@ -880,16 +880,16 @@ test.describe('Traffic', () => {
   });
 
   test('G turns every light green while it is held', async ({ page }) => {
-    // The page keeps its world private: catch the light clock as it ticks.
+    // The page keeps its world private: catch it as it is stepped.
     await page.evaluate(async () => {
-      const path = '/js/world/trafficManager.js';
-      const { TrafficManager } = (await import(path)) as {
-        TrafficManager: { prototype: { step(): void } };
+      const path = '/js/world/world.js';
+      const { World } = (await import(path)) as {
+        World: { prototype: { update(): void } };
       };
-      const step = TrafficManager.prototype.step;
-      TrafficManager.prototype.step = function () {
+      const update = World.prototype.update;
+      World.prototype.update = function () {
         (window as unknown as { __traffic: unknown }).__traffic = this;
-        step.call(this);
+        update.call(this);
       };
     });
     await pickWorld(page, 'Ashkelon_part.world');

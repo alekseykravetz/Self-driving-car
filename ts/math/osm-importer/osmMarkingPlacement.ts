@@ -35,7 +35,7 @@ export interface MarkAccumulator {
  *   2. Radial — the approach neighbour pointing most outward from the centroid
  *      of the other signals at the same junction (a nearby cluster).
  *   3. `throughAxis` — the straight-through road, drawn at the node (isolated
- *      signal, no cluster to give a radial).
+ *      signal, no cluster to give a radial), turned with one-way traffic.
  *
  * When an approach arm is chosen the light slides UPSTREAM along that road's
  * real centreline (`center + dir * min(width, span/2)`), which keeps it centred
@@ -101,7 +101,11 @@ export function placeApproachMarking(
       neighbors.map((n) => n.point),
     );
     if (!axis) return undefined;
-    return { center, directionVector: normalize(axis), width };
+    return {
+      center,
+      directionVector: withTraffic(normalize(axis), center, neighbors),
+      width,
+    };
   }
 
   // Slide upstream to the stop line, clamped so it stays on this edge.
@@ -114,6 +118,33 @@ export function placeApproachMarking(
     directionVector: normalize(new Point(-bestUnit.x, -bestUnit.y)),
     width,
   };
+}
+
+/**
+ * An axis has two ends and no direction: turns it so that it follows the
+ * traffic of a one-way road. Kept as it is where cars come from both ends.
+ */
+function withTraffic(
+  axis: Point,
+  center: Point,
+  neighbors: readonly MarkNeighbor[],
+): Point {
+  /** Whether traffic comes from the neighbour that lies most that way. */
+  const comesFrom = (way: Point): boolean => {
+    let best = -Infinity;
+    let approach = false;
+    for (const neighbor of neighbors) {
+      const d = subtract(neighbor.point, center);
+      if (d.x === 0 && d.y === 0) continue;
+      const score = dot(normalize(d), way);
+      if (score <= best) continue;
+      best = score;
+      approach = neighbor.approach;
+    }
+    return approach;
+  };
+  const back = new Point(-axis.x, -axis.y);
+  return comesFrom(axis) && !comesFrom(back) ? back : axis;
 }
 
 /**

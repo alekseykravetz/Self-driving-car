@@ -1,7 +1,15 @@
 import type { XY } from '../../math/serialization.js';
 import { LANE_WIDTH_PX, worldPixelsToMeters } from '../../math/worldUnits.js';
-import type { RoadLink, RoadNetwork, RoadNode } from './roadNetwork.js';
-import { directionAt, rightOf, turnAngle } from './roadNetwork.js';
+import type {
+  RoadLink,
+  RoadNetwork,
+  RoadNode,
+} from '../../world/traffic/roadNetwork.js';
+import {
+  directionAt,
+  rightOf,
+  turnAngle,
+} from '../../world/traffic/roadNetwork.js';
 
 /** One way through a junction: from the end of a link into the next one. */
 export interface Movement {

@@ -9,6 +9,7 @@
  */
 import { CellIndex } from './cellIndex.js';
 import type { Point } from './primitives/point.js';
+import type { XY } from './serialization.js';
 
 /**
  * A traffic-control polygon plus a live state accessor. Stored in the grid;
@@ -18,6 +19,8 @@ import type { Point } from './primitives/point.js';
 export interface TrafficControlEntry {
   polygon: Point[];
   getState: () => TrafficControlState;
+  /** Unit vector: the way the traffic it is meant for is going. */
+  directionVector?: XY;
 }
 
 /** Traffic state shared by the perception layer and the encoding helper. */
@@ -28,6 +31,12 @@ export interface TrafficControlHit {
   polygon: Point[];
   state: TrafficControlState;
 }
+
+/**
+ * A driver heeds the lights that face them: up to 60° off, because a road
+ * bends. Those of the crossing road and of the oncoming cars are for others.
+ */
+const FACING_COSINE = 0.5;
 
 export class TrafficControlGrid {
   readonly cellSize: number;
@@ -79,16 +88,32 @@ export class TrafficControlGrid {
    * axis-aligned square of half-width `radius` centered on (x, y), each paired
    * with its current light state. Dedup is the cell index's per-query stamp,
    * as in {@link SpatialHashGrid.query}.
+   *
+   * @param heading - Unit vector: leave out the controls that are not meant
+   *   for a car that faces this way.
    */
-  query(x: number, y: number, radius: number): TrafficControlHit[] {
+  query(
+    x: number,
+    y: number,
+    radius: number,
+    heading?: XY,
+  ): TrafficControlHit[] {
     const ids = this.#ids;
     ids.length = 0;
     this.#index.query(x, y, radius, ids);
     const entries = this.#entries;
-    const result = new Array<TrafficControlHit>(ids.length);
+    const result: TrafficControlHit[] = [];
     for (let i = 0; i < ids.length; i++) {
-      const entry = entries[ids[i]];
-      result[i] = { polygon: entry.polygon, state: entry.getState() };
+      const { polygon, getState, directionVector } = entries[ids[i]];
+      if (
+        heading &&
+        directionVector &&
+        heading.x * directionVector.x + heading.y * directionVector.y <
+          FACING_COSINE
+      ) {
+        continue;
+      }
+      result.push({ polygon, state: getState() });
     }
     return result;
   }

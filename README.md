@@ -199,7 +199,7 @@ Self-driving-car/
 │   │   ├── world.ts            # World data + draw + load container
 │   │   ├── corridor.ts         # Standalone race corridor (borders, caps, extend)
 │   │   ├── entry.ts            # World editor page entry point
-│   │   ├── trafficManager.ts   # Traffic light coordination
+│   │   ├── traffic/            # Road network and traffic lights
 │   │   ├── types.ts            # Shared world/editor types (IWorld, Corridor)
 │   │   ├── generation/
 │   │   │   └── worldGenerator.ts # Procedural geometry (roads on edit, items on demand)

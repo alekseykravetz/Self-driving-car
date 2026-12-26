@@ -274,8 +274,8 @@ export class RushHourSimulator extends SimulatorShell {
   }
 
   /**
-   * The lights of the run replace those of `TrafficManager`, where a light
-   * that stands alone never turns red. After `world.update()`, which sets them.
+   * The world's own lights do not know the cars of the run, nor its speed: show
+   * those of the run instead. After `world.update()`, which sets them.
    */
   #showLights(): void {
     const colors = this.#run.lightColors();

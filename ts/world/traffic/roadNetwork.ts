@@ -5,7 +5,7 @@ import type { XY } from '../../math/serialization.js';
 import { LANE_WIDTH_PX, worldPixelsToMeters } from '../../math/worldUnits.js';
 
 /**
- * The road network of the traffic flow: the drawn `Graph` compiled into
+ * The road network that traffic uses: the drawn `Graph` compiled into
  * directed links between junctions. A road that is only bent, not crossed, is
  * one link however many segments draw it, so a city of 20,000 segments moves
  * and is measured on a few thousand links.

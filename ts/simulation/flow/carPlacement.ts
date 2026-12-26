@@ -5,8 +5,8 @@ import type { XY } from '../../math/serialization.js';
 import { LANE_WIDTH_PX, metersToWorldPixels } from '../../math/worldUnits.js';
 import { CAR_LENGTH, CarState, NONE } from './flowEngine.js';
 import type { FlowEngine } from './flowEngine.js';
-import { laneOffset, rightOf } from './roadNetwork.js';
-import type { RoadLink, RoadNetwork } from './roadNetwork.js';
+import { laneOffset, rightOf } from '../../world/traffic/roadNetwork.js';
+import type { RoadLink, RoadNetwork } from '../../world/traffic/roadNetwork.js';
 import { speedBand } from './speedBands.js';
 
 /** Where a car of the flow is drawn, in world pixels. */

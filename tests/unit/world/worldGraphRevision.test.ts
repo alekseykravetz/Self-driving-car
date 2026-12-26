@@ -89,20 +89,20 @@ describe('World graph revision', () => {
     expect(tiers).toHaveBeenCalledTimes(2);
   });
 
-  it('rebuilds the traffic control centers on a new revision', () => {
+  it('finds the junctions of the lights again on a new revision', () => {
     const world = makeWorld();
     const { ctx } = mockCanvas2D();
-    world.markings.push(new Light(new Point(0, 60), new Point(0, -1), 50));
+    world.markings.push(new Light(new Point(0, 60), new Point(0, 1), 50));
     world.draw(ctx, options);
-    const built = world.trafficManager.controlCenters;
-    expect(built).toHaveLength(1);
+    const built = world.trafficLights.layout;
+    expect(built.junctions).toHaveLength(1);
 
     world.draw(ctx, options);
-    expect(world.trafficManager.controlCenters).toBe(built);
+    expect(world.trafficLights.layout).toBe(built);
 
     world.markGraphChanged();
     world.draw(ctx, options);
-    expect(world.trafficManager.controlCenters).not.toBe(built);
+    expect(world.trafficLights.layout).not.toBe(built);
   });
 
   describe('syncGraphRevision() — the world editor’s change detector', () => {
@@ -148,16 +148,16 @@ describe('World graph revision', () => {
     });
   });
 
-  it('a loaded world starts its traffic manager on its own revision', () => {
+  it('a loaded world starts its traffic lights on its own revision', () => {
     const world = makeWorld();
-    world.markings.push(new Light(new Point(0, 60), new Point(0, -1), 50));
+    world.markings.push(new Light(new Point(0, 60), new Point(0, 1), 50));
     const loaded = World.load(JSON.parse(JSON.stringify(world)));
     const { ctx } = mockCanvas2D();
-    const built = loaded.trafficManager.controlCenters;
-    expect(built).toHaveLength(1);
+    const built = loaded.trafficLights.layout;
+    expect(built.junctions).toHaveLength(1);
 
-    // The first draw must find the control centers already current.
+    // The first draw must find the junctions already current.
     loaded.draw(ctx, options);
-    expect(loaded.trafficManager.controlCenters).toBe(built);
+    expect(loaded.trafficLights.layout).toBe(built);
   });
 });

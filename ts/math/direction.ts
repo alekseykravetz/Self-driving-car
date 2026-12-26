@@ -1,4 +1,5 @@
 import type { Point } from './primitives/point.js';
+import type { XY } from './serialization.js';
 import { angle } from './utils.js';
 
 /**
@@ -10,6 +11,11 @@ import { angle } from './utils.js';
 /** Car heading (0 = up, per carPhysics) so the car FACES ALONG `dir`. */
 export function carAngleFromDirection(dir: Point): number {
   return -angle(dir) - Math.PI / 2;
+}
+
+/** The unit vector a car with this heading faces along (see above). */
+export function directionFromCarAngle(carAngle: number): XY {
+  return { x: -Math.sin(carAngle), y: -Math.cos(carAngle) };
 }
 
 /** Canvas rotation so an up-facing sprite/text FACES ALONG `dir`. */

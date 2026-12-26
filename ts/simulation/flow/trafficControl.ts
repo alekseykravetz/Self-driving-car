@@ -2,9 +2,9 @@ import type { XY } from '../../math/serialization.js';
 import { worldPixelsToMeters } from '../../math/worldUnits.js';
 import { compileJunctions } from './junctions.js';
 import type { JunctionRules } from './junctions.js';
-import type { RoadNetwork } from './roadNetwork.js';
-import { compileSignals } from './signalPlan.js';
-import type { SignalLayout } from './signalPlan.js';
+import type { RoadNetwork } from '../../world/traffic/roadNetwork.js';
+import { compileSignals } from '../../world/traffic/signalPlan.js';
+import type { SignalLayout } from '../../world/traffic/signalPlan.js';
 
 /** A light or a sign on a road. */
 export interface RoadSign {

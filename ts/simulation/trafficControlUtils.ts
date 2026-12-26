@@ -5,6 +5,7 @@ import type { TrafficControlEntry } from '../math/trafficControlGrid.js';
 import type { SensorTrafficControl } from '../car/sensors/sensor.js';
 import type { Car } from '../car/car.js';
 import { BODY_MARGIN_RATIO } from '../car/config.js';
+import { directionFromCarAngle } from '../math/direction.js';
 
 /**
  * Shared traffic-control grid utilities, mirroring {@link spatialGridUtils}.
@@ -29,6 +30,7 @@ export function buildTrafficControls(world: IWorld): TrafficControlEntry[] {
       entries.push({
         polygon: light.polygon.points,
         getState: (): LightState => light.state,
+        directionVector: light.directionVector,
       });
     }
   }
@@ -39,7 +41,8 @@ export function buildTrafficControls(world: IWorld): TrafficControlEntry[] {
  * Queries the traffic-control grid for lights within the car's sensor reach
  * plus body margin, returning them in the {@link SensorTrafficControl} shape
  * the sensor consumes. Mirrors {@link queryBordersNearCar}'s broad+narrow
- * filter so a car only senses lights it could physically see.
+ * filter so a car only senses lights it could physically see, and of those only
+ * the ones that face it: the light of the oncoming side is not for this car.
  */
 export function queryTrafficControlsNearCar(
   grid: TrafficControlGrid,
@@ -51,5 +54,10 @@ export function queryTrafficControlsNearCar(
   const bodyMargin = Math.hypot(car.width, car.height) * BODY_MARGIN_RATIO;
   const broadRadius = reach + bodyMargin + grid.cellSize;
 
-  return grid.query(car.x, car.y, broadRadius);
+  return grid.query(
+    car.x,
+    car.y,
+    broadRadius,
+    directionFromCarAngle(car.angle),
+  );
 }

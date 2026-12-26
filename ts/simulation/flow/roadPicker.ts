@@ -1,7 +1,7 @@
 import type { Point } from '../../math/primitives/point.js';
 import type { XY } from '../../math/serialization.js';
 import { StaticIndex } from '../../math/staticIndex.js';
-import type { RoadNetwork } from './roadNetwork.js';
+import type { RoadNetwork } from '../../world/traffic/roadNetwork.js';
 
 /** Finds the road under a click. */
 export class RoadPicker {

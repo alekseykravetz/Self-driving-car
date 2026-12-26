@@ -6,8 +6,8 @@ import {
   FlowEngine,
   TICK_SECONDS,
 } from '../../../../ts/simulation/flow/flowEngine.js';
-import { compileRoadNetwork } from '../../../../ts/simulation/flow/roadNetwork.js';
-import type { RoadNetwork } from '../../../../ts/simulation/flow/roadNetwork.js';
+import { compileRoadNetwork } from '../../../../ts/world/traffic/roadNetwork.js';
+import type { RoadNetwork } from '../../../../ts/world/traffic/roadNetwork.js';
 import {
   buildRouteTrees,
   findCityExits,

@@ -16,7 +16,8 @@ import { WORLD_SCHEMA_VERSION } from './worldSchema.js';
 import type { Marking } from './markings/marking.js';
 import { Start } from './markings/start.js';
 import { Corridor } from './corridor.js';
-import { TrafficManager } from './trafficManager.js';
+import { TrafficLights } from './traffic/trafficLights.js';
+import { turnMisplacedLights } from './traffic/turnMisplacedLights.js';
 import { WorldGenerator } from './generation/worldGenerator.js';
 import {
   drainGenerator,
@@ -140,6 +141,12 @@ const WORLD_MIGRATIONS: { toVersion: number; apply(world: World): void }[] = [
       }
     },
   },
+  {
+    // Before v4, an import could store a single light on a one-way road
+    // against its traffic: turn it, or it would never be lit.
+    toVersion: 4,
+    apply: (world) => turnMisplacedLights(world.graph, world.markings),
+  },
 ];
 
 /** Reconstructs corridors from a saved world, accepting both the new
@@ -204,7 +211,7 @@ export class World implements IWorld {
   buildingSource: BuildingSource = 'generated';
 
   markings: Marking[];
-  trafficManager: TrafficManager;
+  trafficLights: TrafficLights;
   corridors: Corridor[] = [];
 
   // Viewport state
@@ -229,7 +236,7 @@ export class World implements IWorld {
   // and rebuilt when that kind's source changed (see `#staticLayer`).
   #staticLayers: Partial<Record<StaticGeometryKind, StaticLayer>> = {};
   // The key every graph-derived cache uses (tier-sorted envelopes, signage
-  // placements, crossroads / control centers). It changes only when someone
+  // placements, the junctions of the lights). It changes only when someone
   // says the graph changed (`markGraphChanged()`), or the world editor's
   // detector sees it (`syncGraphRevision()`) — never by hashing per frame.
   #graphRevision = 0;
@@ -261,7 +268,7 @@ export class World implements IWorld {
     this.laneGuides = [];
 
     this.markings = [];
-    this.trafficManager = new TrafficManager(this.graph, this.markings);
+    this.trafficLights = new TrafficLights(this.graph, this.markings);
 
     this.generate();
   }
@@ -402,7 +409,7 @@ export class World implements IWorld {
     }
 
     WorldGenerator.reanchorMarkings(world);
-    world.trafficManager = new TrafficManager(
+    world.trafficLights = new TrafficLights(
       world.graph,
       world.markings,
       world.graphRevision,
@@ -604,7 +611,7 @@ export class World implements IWorld {
    * pausing or drawing twice cannot change how fast lights cycle.
    */
   update(): void {
-    this.trafficManager.step();
+    this.trafficLights.step();
   }
 
   draw(ctx: CanvasRenderingContext2D, options: WorldDrawOptions): void {
@@ -625,10 +632,9 @@ export class World implements IWorld {
       ...layerOverrides,
     };
 
-    // Keep the traffic manager's revision-keyed caches (crossroads, control
-    // centers) current. Light states advance in `update()`, not here. No
-    // `Graph.hash()` is computed anywhere in a draw.
-    this.trafficManager.syncControlCenters(this.#graphRevision);
+    // Let the lights see an edited road or a new light. What they show changes
+    // in `update()`, not here. No `Graph.hash()` is computed anywhere in a draw.
+    this.trafficLights.sync(this.#graphRevision);
 
     if (layers.roads) {
       this.#drawRoadLayer(ctx, screenBounds);

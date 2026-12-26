@@ -5,6 +5,7 @@
  */
 import { expect, it } from 'vitest';
 import { readSource } from '../../../../scripts/sources.mjs';
+import { setupImageMock } from '../../../helpers/setupImageMock.js';
 import type { GraphInfo } from '../../../../ts/math/graph/graph.js';
 import { Graph } from '../../../../ts/math/graph/graph.js';
 import { mulberry32 } from '../../../../ts/math/utils.js';
@@ -12,29 +13,39 @@ import {
   DEFAULT_RUSH_HOUR,
   RushHourRun,
 } from '../../../../ts/simulation/flow/rushHourRun.js';
-import type { RoadSign } from '../../../../ts/simulation/flow/trafficControl.js';
 import { Building } from '../../../../ts/world/items/building.js';
+import type { MarkingInfo } from '../../../../ts/world/markings/marking.js';
+import { loadMarking } from '../../../../ts/world/markings/markingLoader.js';
+import { turnMisplacedLights } from '../../../../ts/world/traffic/turnMisplacedLights.js';
 import type { BuildingFootprint } from '../../../../ts/world/types.js';
+
+setupImageMock();
 
 it('everybody gets out, and the rules lock nobody in', () => {
   const world = JSON.parse(readSource('store/world/Ashkelon_city.world')) as {
     graph: GraphInfo;
     decoration: { buildings: BuildingFootprint[] };
-    markings: (RoadSign & { type: string })[];
+    markings: MarkingInfo[];
   };
+  const graph = Graph.load(world.graph);
+  const markings = world.markings
+    .map((marking) => loadMarking(marking))
+    .filter((marking) => marking !== null);
+  // As `World.load` does with a file of this age.
+  turnMisplacedLights(graph, markings);
   const run = new RushHourRun(
     {
-      graph: Graph.load(world.graph),
+      graph,
       buildings: world.decoration.buildings.map((footprint) =>
         Building.loadFootprint(footprint),
       ),
-      markings: world.markings,
+      markings,
     },
     DEFAULT_RUSH_HOUR,
     () => mulberry32(1),
   );
   expect(run.lightColors().length).toBe(111);
-  expect(run.lightColors().filter((color) => color === 'off').length).toBe(5);
+  expect(run.lightColors().filter((color) => color === 'off').length).toBe(0);
 
   let most = 0;
   while (!run.isFinished && run.counts().time < 11.5 * 3600) {

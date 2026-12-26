@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { Point } from '../../../../ts/math/primitives/point.js';
-import { Light, type LightState } from '../../../../ts/world/markings/light.js';
+import { Light } from '../../../../ts/world/markings/light.js';
 import { LightEditor } from '../../../../ts/world/editors/lightEditor.js';
 import { setupImageMock } from '../../../helpers/setupImageMock.js';
 
@@ -44,16 +44,11 @@ function createMockViewport() {
 }
 
 function createMockWorld() {
-  const overrideLight = vi.fn((light: Light, state: LightState) =>
-    light.override(state),
-  );
-  const releaseOverride = vi.fn((light: Light) => light.releaseOverride());
   return {
     graph: { segments: [] },
     roadWidth: 100,
     laneGuides: [] as { p1: Point; p2: Point }[],
     markings: [] as Light[],
-    trafficManager: { overrideLight, releaseOverride },
   };
 }
 
@@ -176,18 +171,11 @@ describe('LightEditor', () => {
     }
 
     dispatchLeftClick();
-    expect(world.trafficManager.overrideLight).toHaveBeenCalledWith(
-      light,
-      'off',
-    );
     expect(light.overridden).toBe(true);
     expect(light.state).toBe('off');
 
     dispatchLeftClick();
-    expect(world.trafficManager.overrideLight).toHaveBeenCalledWith(
-      light,
-      'green',
-    );
+    expect(light.overridden).toBe(true);
     expect(light.state).toBe('green');
 
     dispatchLeftClick();
@@ -197,7 +185,6 @@ describe('LightEditor', () => {
     expect(light.state).toBe('red');
 
     dispatchLeftClick();
-    expect(world.trafficManager.releaseOverride).toHaveBeenCalledWith(light);
     expect(light.overridden).toBe(false);
   });
 
@@ -229,7 +216,8 @@ describe('LightEditor', () => {
     }
 
     dispatchRightClick();
-    expect(world.trafficManager.overrideLight).not.toHaveBeenCalled();
+    expect(light.overridden).toBe(false);
+    expect(light.state).toBe('off');
   });
 
   it('click outside any light polygon is ignored', () => {
@@ -260,6 +248,7 @@ describe('LightEditor', () => {
     }
 
     dispatchLeftClick();
-    expect(world.trafficManager.overrideLight).not.toHaveBeenCalled();
+    expect(light.overridden).toBe(false);
+    expect(light.state).toBe('off');
   });
 });

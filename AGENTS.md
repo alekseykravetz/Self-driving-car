@@ -100,7 +100,7 @@ A module imports only its own layer and lower ones. `scripts/layers.mjs` is the 
 - Traffic state as a brain input (`encodeTrafficState`): red = 1, yellow = 0.5, green / off / absent = 0. Lights are `'off'` until the first step.
 - Brain input size is `stateAware ? rayCount * 2 + 1 : rayCount + 1`; `Car.load()` drops a brain that does not fit.
 - `Polygon.union()` is fragile; `unionGen` must return the same segments in the same order.
-- `world.markings` is shared with `TrafficManager` by reference: push in place, never reassign.
+- `world.markings` is shared with `TrafficLights` by reference: push in place, never reassign.
 - A marking's `directionVector` is the true travel direction; convert only with `ts/math/direction.ts` — no 180° flips.
 - 3D uses the painter's algorithm: the order of the builders in `Camera#getPolygons()` is load-bearing.
 - `StaticIndex.queryRect` keeps list order, and draw order depends on it (tier-sorted asphalt). An index rebuilds when its array's identity, length, first or last item changes.

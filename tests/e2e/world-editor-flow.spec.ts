@@ -59,6 +59,8 @@ test.describe('World editor interaction flows', () => {
     // The OSM toolbar button is conditionally hidden in this layout, so drive
     // the editor's public entry points (the same handlers the button/Cancel
     // invoke) and assert the real panel DOM display state each time.
+    // The page is built after its load event.
+    await page.waitForFunction(() => '__sim' in window);
     const opened = await page.evaluate(() => {
       const sim = (window as unknown as { __sim: { openOsmPanel(): void } })
         .__sim;

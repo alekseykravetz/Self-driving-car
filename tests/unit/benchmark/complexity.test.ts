@@ -27,7 +27,7 @@ import {
   orderSegmentWalk,
 } from '../../../ts/world/streetWalk.js';
 import { Light } from '../../../ts/world/markings/light.js';
-import { TrafficManager } from '../../../ts/world/trafficManager.js';
+import { TrafficLights } from '../../../ts/world/traffic/trafficLights.js';
 import { World } from '../../../ts/world/world.js';
 import { Camera } from '../../../ts/camera/camera.js';
 import { mockCanvas2D } from '../../helpers/mockCanvas2D.js';
@@ -161,11 +161,11 @@ describe('complexity: per-import routines stay near-linear', () => {
     expect(large / small).toBeLessThanOrEqual(sizeRatio * 1.5);
   });
 
-  it('TrafficManager crossroad detection', () => {
+  it('TrafficLights: the roads and junctions of the lights', () => {
     const { ratio } = growth((graph) => {
-      // One light, so the crossroad scan (skipped when there are none) runs.
+      // One light, so the roads (left alone when there are none) are compiled.
       const light = new Light(new Point(0, 0), new Point(0, 1), 50);
-      new TrafficManager(graph, [light]).syncControlCenters(1);
+      new TrafficLights(graph, [light]).sync(1);
     });
     expect(ratio).toBeLessThanOrEqual(MAX_GROWTH);
   });

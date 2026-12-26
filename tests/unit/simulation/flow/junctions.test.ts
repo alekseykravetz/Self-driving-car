@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Movement } from '../../../../ts/simulation/flow/junctions.js';
-import type { RoadNetwork } from '../../../../ts/simulation/flow/roadNetwork.js';
-import { compileRoadNetwork } from '../../../../ts/simulation/flow/roadNetwork.js';
+import type { RoadNetwork } from '../../../../ts/world/traffic/roadNetwork.js';
+import { compileRoadNetwork } from '../../../../ts/world/traffic/roadNetwork.js';
 import type { RoadSigns } from '../../../../ts/simulation/flow/trafficControl.js';
 import { compileTrafficControl } from '../../../../ts/simulation/flow/trafficControl.js';
 import type { TestRoad, Vertex } from './flowTestGraph.js';

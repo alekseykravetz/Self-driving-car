@@ -630,7 +630,7 @@ The traffic-control set is built per frame by the simulator via `buildTrafficCon
 
 `Sensor.draw()` renders a single ray from the car to the nearest obstacle at `(sr.x, sr.y)`, colored by `sr.type` (yellow for border, red for car, colored by state for traffic control) with a dot at the endpoint. No continuation ray is drawn past the nearest hit — the brain only sees the closest obstacle. See [Sensor Visualization](#sensor-visualization) for the full per-ray rules.
 
-> Lights advance in `World.update()` (`TrafficManager.step()`), which each simulator calls once per simulation step before the cars update, so perception reads the current step's light state.
+> Lights advance in `World.update()` (`TrafficLights.step()`), which each simulator calls once per simulation step before the cars update, so perception reads the current step's light state.
 
 ### Sensor Rendering (SensorRenderer)
 
@@ -900,7 +900,7 @@ After deserialization, `Car.load()` checks `brainsCompatible(brain, rayCount, st
 
 ### Traffic-aware sensors
 
-`Sensor.update()` and `Car.update()` take an optional `trafficControls` second param; only cars with `sensor.stateAware === true` consume it. Traffic-state encoding (`encodeTrafficState` in `ts/car/sensors/sensor.ts`): red=1, yellow=0.5, green/off/absent=0 — how blocking the control is. Lights advance in `World.update()` (→ `TrafficManager.step()`), which every host calls once per simulation step BEFORE the cars update, so perception reads the current step's state. The flag is exposed in the UI via the "State Aware" checkbox in the training init modal (`#tiCarStateAware`) and the live training panel (`#carStateAware`); both default to off (legacy behavior).
+`Sensor.update()` and `Car.update()` take an optional `trafficControls` second param; only cars with `sensor.stateAware === true` consume it. Traffic-state encoding (`encodeTrafficState` in `ts/car/sensors/sensor.ts`): red=1, yellow=0.5, green/off/absent=0 — how blocking the control is. Lights advance in `World.update()` (→ `TrafficLights.step()`), which every host calls once per simulation step BEFORE the cars update, so perception reads the current step's state. The flag is exposed in the UI via the "State Aware" checkbox in the training init modal (`#tiCarStateAware`) and the live training panel (`#carStateAware`); both default to off (legacy behavior).
 
 ### Traffic-state ray rendering
 

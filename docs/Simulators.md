@@ -895,10 +895,10 @@ build/query pattern but is consumed only by cars with
 via the "State Aware" checkbox in the init modal and live training panel;
 defaults to off → legacy input layer):
 
-| Function                                 | Purpose                                                                                                                                     |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `buildTrafficControls(world)`            | Extracts `Light` markings into `TrafficControlEntry[]` (`{ polygon, getState }`) and builds a `TrafficControlGrid`                          |
-| `queryTrafficControlsNearCar(grid, car)` | Broad-phase grid query + reach filter, returning `SensorTrafficControl[]` within sensor range + body margin (mirrors `queryBordersNearCar`) |
+| Function                                 | Purpose                                                                                                                                                                                                        |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `buildTrafficControls(world)`            | Extracts `Light` markings into `TrafficControlEntry[]` (`{ polygon, getState, directionVector }`) for a `TrafficControlGrid`                                                                                   |
+| `queryTrafficControlsNearCar(grid, car)` | Broad-phase grid query + reach filter, returning `SensorTrafficControl[]` within sensor range + body margin that face the car (at most 60° off): the lights of the oncoming and the crossing road are left out |
 
 The grid is rebuilt only when world markings change (world load / editor save),
 never per frame. Light **state** is read live at query time via the `getState`
@@ -1864,7 +1864,7 @@ Detailed notes that used to live in `AGENTS.md`. `AGENTS.md` keeps the rule each
 
 The model behind the Rush Hour page (`html/rush-hour.html`): thousands of simple cars drive from the houses to the city exits. The finished plan is `tasks/archive/20261226-city-traffic-flow/city-traffic-flow.md`.
 
-`compileRoadNetwork(graph)` (`ts/simulation/flow/roadNetwork.ts`) turns the drawn segments into `RoadLink`s: one per travel direction between two nodes. A node is a junction, a dead end, or a place where the road type, lanes, speed or roundabout flag changes; a bend is not a node. The network is a snapshot of the graph.
+`compileRoadNetwork(graph)` (`ts/world/traffic/roadNetwork.ts`) turns the drawn segments into `RoadLink`s: one per travel direction between two nodes. A node is a junction, a dead end, or a place where the road type, lanes, speed or roundabout flag changes; a bend is not a node. The network is a snapshot of the graph.
 
 - **Lanes.** Traffic keeps right: a direction owns the rightmost lanes of the road, and `laneOffset(link, lane)` is measured from the centreline of the whole road towards `rightOf(direction)`. The painted lanes of the editor (`laneGuidesForSegment`) run the same way. The file holds only the total, so an odd lane goes to the drawn direction, and a single lane serves both.
 - **Speed.** The posted limit, else a default by road type; capped in a roundabout and on a lane shared by both directions.
@@ -1898,7 +1898,7 @@ The model behind the Rush Hour page (`html/rush-hour.html`): thousands of simple
 - **Wide junctions.** Where two divided roads cross, four short links form a ring between the carriageways. Four cars that wait there, one on each, would lock each other in for good, so `insideJunction` marks links under 32 m that lead back to themselves over at most three others: a car asks for the whole way through at once, waits before the junction until it gets it, and keeps it until it is out. Its claims carry the precedence of the road it comes from.
 - **Waiting.** A car at its line makes a claim that others respect. Where two roads merge in a jam they take turns, and after 40 s of waiting a car is let in by everybody. The waiting time starts again only when the car has crossed, not when it gets a pass: otherwise two cars can hand the pass to each other forever.
 - **Nobody is locked in.** A car that waits 120 s in front of a free road simply goes, and `freedCars` counts it. The panel shows the count as an error of the simulation. It is 0 on `Ashkelon_city`; `bundledCityRun.test.ts` and "a town full of cars" keep it there.
-- **Lights** (`signalPlan.ts`). A light belongs to the road that runs its way below it; one that faces against a one-way road (an import error) stays off. Lights within 45 m are one junction, and roads that meet head-on share a phase. A green lasts 7 to 40 s, as long as cars keep coming; then 3 s of yellow and 2 s of red for all. A junction with a single phase gets a second one for pedestrians. `TrafficManager` is not used, because a light that stands alone never turns red there.
+- **Lights** (`ts/world/traffic/signalPlan.ts`, see [World Editor](WorldEditor.md#traffic-lights-tsworldtraffic)). The same rules as on every other page, but here the lights know the cars: a green lasts 7 to 40 s, as long as cars keep coming, and a road where nobody waits gets no turn. The run has lights of its own, because it plays faster than the world; the page shows their colours.
 
 `RushHourRun` (`ts/simulation/flow/rushHourRun.ts`) holds these parts together for one world. `restart(settings)` keeps the network and the routes and makes new trips from a new random source, so the same settings and seed give the same morning (`?seed=<n>`, 1 by default). `problem` says why a world has no rush hour: a hand-drawn world has no road types, so it has no exits.
 
@@ -1928,7 +1928,7 @@ The model behind the Rush Hour page (`html/rush-hour.html`): thousands of simple
 
 ### Simulation time is stepped in `update()`, never in `draw()`
 
-`World.update()` advances the world by one simulation step (today: `TrafficManager.step()`, the traffic-light clock; a light phase lasts `STEPS_PER_LIGHT_TICK = SIMULATION_FPS` steps). Every host calls it exactly once per step — training world mode, traffic, human-backprop, race, the landing preview, and the world editor's `animate()` — so the render-interval setting and repaints (resize, `pause()`) cannot change how long a light lasts, and a paused simulator freezes lights together with cars. `IWorld.update()` is part of the shared world interface (`SimpleWorld.update()` is a no-op). `World.draw()` must stay free of simulation state changes; lights are `'off'` until the first step.
+`World.update()` advances the world by one simulation step (today: `TrafficLights.step()`, the traffic-light clock, `1 / SIMULATION_FPS` s per step). Every host calls it exactly once per step — training world mode, traffic, human-backprop, race, the landing preview, and the world editor's `animate()` — so the render-interval setting and repaints (resize, `pause()`) cannot change how long a light lasts, and a paused simulator freezes lights together with cars. `IWorld.update()` is part of the shared world interface (`SimpleWorld.update()` is a no-op). `World.draw()` must stay free of simulation state changes; lights are `'off'` until the first step.
 
 ### Training state lives in `TrainingSession`, not in the panel
 

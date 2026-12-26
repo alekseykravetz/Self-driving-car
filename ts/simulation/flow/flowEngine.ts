@@ -11,10 +11,10 @@ import { LaneChanges, politely } from './laneChange.js';
 import type { CarAhead } from './laneChange.js';
 import { compileLanes, planRouteLanes } from './lanePlan.js';
 import type { LanePlan, RouteLanes } from './lanePlan.js';
-import type { RoadLink, RoadNetwork } from './roadNetwork.js';
+import type { RoadLink, RoadNetwork } from '../../world/traffic/roadNetwork.js';
 import type { RouteTree } from './routing.js';
-import { Signals } from './signalPlan.js';
-import type { SignalColor } from './signalPlan.js';
+import { Signals } from '../../world/traffic/signalPlan.js';
+import type { SignalColor } from '../../world/traffic/signalPlan.js';
 import { compileTrafficControl } from './trafficControl.js';
 import type { TrafficControl } from './trafficControl.js';
 

@@ -1,6 +1,7 @@
 import type { XY } from '../../math/serialization.js';
 import { StaticIndex } from '../../math/staticIndex.js';
 import {
+  LANE_WIDTH_PX,
   metersToWorldPixels,
   worldPixelsToMeters,
 } from '../../math/worldUnits.js';
@@ -30,8 +31,12 @@ export interface SignalLayout {
 
 /** Lights closer together than this (m) stand at the same junction. */
 const JUNCTION_RADIUS = metersToWorldPixels(45);
-/** A light belongs to a road this close to it (px): it hangs above it. */
-const ROAD_REACH = 30;
+/**
+ * A light belongs to a road when it hangs above one of its lanes: an import
+ * puts it on the centreline, the editor on the centre of a lane.
+ */
+const reachOf = ({ roadLanes }: RoadLink): number =>
+  Math.max(30, ((roadLanes - 1) / 2) * LANE_WIDTH_PX + 5);
 /** Largest angle between a light and its road, and within one phase. */
 const SAME_WAY_COSINE = Math.cos((40 * Math.PI) / 180);
 
@@ -96,11 +101,12 @@ function indexPieces(links: readonly RoadLink[]): StaticIndex<Piece> {
       offset += segment.length();
     });
   }
-  return new StaticIndex(pieces, ({ start, end }, out) => {
-    out.minX = Math.min(start.x, end.x);
-    out.minY = Math.min(start.y, end.y);
-    out.maxX = Math.max(start.x, end.x);
-    out.maxY = Math.max(start.y, end.y);
+  return new StaticIndex(pieces, ({ link, start, end }, out) => {
+    const reach = reachOf(link);
+    out.minX = Math.min(start.x, end.x) - reach;
+    out.minY = Math.min(start.y, end.y) - reach;
+    out.maxX = Math.max(start.x, end.x) + reach;
+    out.maxY = Math.max(start.y, end.y) + reach;
   });
 }
 
@@ -109,8 +115,8 @@ function nearestRoad(
   { center, directionVector }: SignalLight,
 ): { link: number; position: number } | undefined {
   let best: { link: number; position: number } | undefined;
-  let bestDistance = ROAD_REACH;
-  for (const piece of pieces.queryNear(center.x, center.y, ROAD_REACH)) {
+  let bestDistance = Infinity;
+  for (const piece of pieces.queryNear(center.x, center.y, 0)) {
     const { start, end } = piece;
     const dx = end.x - start.x;
     const dy = end.y - start.y;
@@ -130,7 +136,7 @@ function nearestRoad(
       start.x + share * dx - center.x,
       start.y + share * dy - center.y,
     );
-    if (distance >= bestDistance) continue;
+    if (distance >= Math.min(bestDistance, reachOf(piece.link))) continue;
     bestDistance = distance;
     best = {
       link: piece.link.id,
@@ -198,6 +204,8 @@ function phasesOf(
 /** Seconds. A green ends when nobody comes any more, or after the longest. */
 const SHORTEST_GREEN = 7;
 const LONGEST_GREEN = 40;
+/** Every green where nobody reports the cars that come. */
+const FIXED_GREEN = 15;
 const PEDESTRIAN_GREEN = 12;
 const YELLOW = 3;
 /** Everybody has red while the junction empties. */
@@ -218,6 +226,7 @@ interface JunctionClock {
  * The running lights. Like most city signals they react to traffic: a phase
  * keeps its green while cars keep coming, but not longer than
  * `LONGEST_GREEN` when somebody else waits, and an empty road gets no turn.
+ * Without word of the traffic every phase gets `FIXED_GREEN` in turn.
  */
 export class Signals {
   readonly layout: SignalLayout;
@@ -251,8 +260,11 @@ export class Signals {
     return link === undefined || link < 0 ? 'off' : this.#colors[link];
   }
 
-  /** @param isWanted - Whether a car is close to the light of a link. */
-  step(seconds: number, isWanted: (link: number) => boolean): void {
+  /**
+   * @param isWanted - Whether a car is close to the light of a link; leave it
+   *   out where the cars are not known.
+   */
+  step(seconds: number, isWanted?: (link: number) => boolean): void {
     for (const clock of this.#clocks) {
       clock.elapsed += seconds;
       const stage = clock.stage;
@@ -261,7 +273,7 @@ export class Signals {
     }
   }
 
-  #advance(clock: JunctionClock, isWanted: (link: number) => boolean): void {
+  #advance(clock: JunctionClock, isWanted?: (link: number) => boolean): void {
     const { phases, phase, stage, elapsed } = clock;
     // Sums of 0.2 fall a rounding error short.
     const hasLasted = (seconds: number): boolean => elapsed > seconds - 1e-6;
@@ -285,12 +297,15 @@ export class Signals {
       return;
     }
     const isOver =
-      isForPedestrians || hasLasted(LONGEST_GREEN) || !links.some(isWanted);
+      isForPedestrians ||
+      hasLasted(isWanted ? LONGEST_GREEN : FIXED_GREEN) ||
+      (isWanted !== undefined && !links.some(isWanted));
     if (!isOver) return;
     for (let i = 1; i < phases.length; i++) {
       const next = (phase + i) % phases.length;
       const isNeeded =
         isForPedestrians ||
+        !isWanted ||
         phases[next].length === 0 ||
         phases[next].some(isWanted);
       if (!isNeeded) continue;

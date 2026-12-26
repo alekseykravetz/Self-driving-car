@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readSource } from '../../../../scripts/sources.mjs';
 import type { GraphInfo } from '../../../../ts/math/graph/graph.js';
 import { Graph } from '../../../../ts/math/graph/graph.js';
-import type { RoadNetwork } from '../../../../ts/simulation/flow/roadNetwork.js';
-import { compileRoadNetwork } from '../../../../ts/simulation/flow/roadNetwork.js';
+import type { RoadNetwork } from '../../../../ts/world/traffic/roadNetwork.js';
+import { compileRoadNetwork } from '../../../../ts/world/traffic/roadNetwork.js';
 import type { RouteTree } from '../../../../ts/simulation/flow/routing.js';
 import {
   buildRouteTree,

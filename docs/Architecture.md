@@ -119,7 +119,7 @@ math/primitives (Point, Segment, Polygon, Envelope)
   → math/spatialGrid, math/osm-importer
   → rendering (drawPoint, drawSegment, drawPolygon, drawEnvelope)
   → storage/localStore (the only localStorage access point; key registry)
-  → world: items, markings, editors (Layer 2 tools — ports only, see below), corridor, trafficManager
+  → world: items, markings, editors (Layer 2 tools — ports only, see below), corridor, traffic (road network, lights)
   → world/world, world/simple/simpleWorld, world/loader
   → camera, viewport, mini-map
   → audio
@@ -188,7 +188,7 @@ graph TD
     MiniMap --> RaceSimulator
     Camera --> TrainingSimulator
     Camera --> RaceSimulator
-    TrafficManager --> World
+    TrafficLights --> World
 ```
 
 ---
@@ -257,7 +257,7 @@ Environment generation and interactive editing.
 | `world.ts`                            | World class structure, properties, draw, static loader                                                                                               |
 | `generation/worldGenerator.ts`        | Procedural road/lane/separator/building/tree generation                                                                                              |
 | `corridor.ts`                         | Standalone drivable-path object (authored or on-the-fly)                                                                                             |
-| `trafficManager.ts`                   | Traffic light cycling and intersection coordination                                                                                                  |
+| `traffic/`                            | The road network compiled from the graph, and the traffic lights every page uses                                                                     |
 | `types.ts`                            | World-layer types and ports: `IWorld`, `EditorType`, `BrushState`/`SegmentMetadata`, `EditorViewport`, `WorldEditorPersistence`                      |
 | `page/worldEditorPage.ts`             | `WorldEditor` — Layer-4 page host: owns `Viewport`, `MiniMap`, `KeyboardManager`, toolbars/panel wiring, save/load, and coordinates the editor tools |
 | `page/storeWorldEditorPersistence.ts` | `StoreWorldEditorPersistence` — `WorldEditorPersistence` port implemented over `StoreManager` + `localStorage` (`editorWorld`, `editor:worldLayers`) |

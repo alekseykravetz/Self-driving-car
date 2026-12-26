@@ -269,8 +269,8 @@ function makeWorldWithLight(): World {
   );
   world.generate({ buildings: false, trees: false });
   world.markings.push(new Light(new Point(0, 60), new Point(0, -1), 50));
-  // Register the light with the traffic manager (what the first draw does).
-  world.trafficManager.syncControlCenters(world.graphRevision);
+  // Let the traffic lights see it (what the first draw does).
+  world.trafficLights.sync(world.graphRevision);
   return world;
 }
 
@@ -544,7 +544,7 @@ describe('SimulatorShell', () => {
       shell['animate'](1);
       shell['animate'](2);
 
-      expect(shell.world.trafficManager.frameCount).toBe(1);
+      expect(shell.world.trafficLights.steps).toBe(1);
       expect(shell.worldDraws).toBe(1);
       expect(requestAnimationFrame).toHaveBeenCalledTimes(scheduled);
     });
@@ -907,16 +907,16 @@ describe('SimulatorShell', () => {
       chooseRenderInterval(toolbars, 5);
       const light = shell.world.markings[0] as Light;
 
-      // 120 frames = 2 s of simulated time = the whole green phase, even
-      // though the world is drawn only every 5th frame.
-      for (let frame = 0; frame < 120; frame++) {
+      // Just under 15 s of simulated time = the whole green phase, even though
+      // the world is drawn only every 5th frame.
+      for (let frame = 0; frame < 895; frame++) {
         shell.runAnimate(frame);
         expect(light.state).toBe('green');
       }
-      expect(shell.world.trafficManager.frameCount).toBe(120);
-      expect(shell.worldDraws).toBe(24);
+      expect(shell.world.trafficLights.steps).toBe(895);
+      expect(shell.worldDraws).toBe(179);
 
-      shell.runAnimate(120);
+      for (let frame = 895; frame < 905; frame++) shell.runAnimate(frame);
       expect(light.state).toBe('yellow');
     });
 
@@ -925,32 +925,32 @@ describe('SimulatorShell', () => {
       const light = shell.world.markings[0] as Light;
 
       for (let frame = 0; frame < 30; frame++) shell.runAnimate(frame);
-      expect(shell.world.trafficManager.frameCount).toBe(30);
+      expect(shell.world.trafficLights.steps).toBe(30);
       const state = light.state;
 
       shell.isPausedValue = true;
       for (let frame = 30; frame < 400; frame++) shell.runAnimate(frame);
 
       expect(shell.worldDraws).toBe(400);
-      expect(shell.world.trafficManager.frameCount).toBe(30);
+      expect(shell.world.trafficLights.steps).toBe(30);
       expect(light.state).toBe(state);
 
       shell.isPausedValue = false;
       shell.runAnimate(400);
-      expect(shell.world.trafficManager.frameCount).toBe(31);
+      expect(shell.world.trafficLights.steps).toBe(31);
     });
 
     it('pause() repaints without advancing the light clock', () => {
       vi.stubGlobal('cancelAnimationFrame', vi.fn());
       const { shell } = createShell({ ShellClass: WorldShell });
       shell.runAnimate(0);
-      expect(shell.world.trafficManager.frameCount).toBe(1);
+      expect(shell.world.trafficLights.steps).toBe(1);
 
       shell.pause();
       shell.pause();
 
       expect(shell.worldDraws).toBe(3);
-      expect(shell.world.trafficManager.frameCount).toBe(1);
+      expect(shell.world.trafficLights.steps).toBe(1);
     });
   });
 
