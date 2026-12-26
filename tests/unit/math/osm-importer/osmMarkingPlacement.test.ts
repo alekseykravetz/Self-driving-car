@@ -55,6 +55,31 @@ describe('approachFacingDir', () => {
     expectPointClose(dir!, 0, -1);
   });
 
+  it('ignores a direction tag that contradicts a one-way road', () => {
+    const upstream = { point: new Point(-10, 0), approach: true, degree: 1 };
+    const downstream = { point: new Point(10, 0), approach: false, degree: 3 };
+    const entry = makeEntry({
+      kind: 'yield',
+      neighbors: [upstream, downstream],
+      directedApproach: downstream.point,
+    });
+    expectPointClose(approachFacingDir(entry)!, -1, 0);
+  });
+
+  it('never faces a one-way road that leads away from the junction', () => {
+    // On the junction itself: a two-way street, opposite a one-way road out.
+    const street = { point: new Point(-10, 0), approach: true, degree: 1 };
+    const wayOut = { point: new Point(10, 0), approach: false, degree: 1 };
+    const side = { point: new Point(0, 10), approach: true, degree: 1 };
+    for (const neighbors of [
+      [street, wayOut, side],
+      [wayOut, street, side],
+    ]) {
+      const entry = makeEntry({ kind: 'stop', neighbors });
+      expectPointClose(approachFacingDir(entry)!, -1, 0);
+    }
+  });
+
   it('faces the single approach neighbor on a one-way road', () => {
     const entry = makeEntry({
       neighbors: [
@@ -120,6 +145,17 @@ describe('placeApproachMarking', () => {
     const placement = placeApproachMarking(entry, [entry, other], 10);
     expectPointClose(placement!.center, 0, -5);
     expectPointClose(placement!.directionVector, 0, 1);
+  });
+
+  it('ignores a direction tag that contradicts a one-way road', () => {
+    const upstream = { point: new Point(-10, 0), approach: true, degree: 1 };
+    const downstream = { point: new Point(10, 0), approach: false, degree: 1 };
+    const entry = makeEntry({
+      neighbors: [upstream, downstream],
+      directedApproach: downstream.point,
+    });
+    const placement = placeApproachMarking(entry, [entry], 10);
+    expectPointClose(placement!.directionVector, 1, 0);
   });
 
   it('falls back to the through axis for an isolated signal (no cluster)', () => {

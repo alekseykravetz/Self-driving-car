@@ -36,16 +36,11 @@ import {
   WORLD_SCHEMA_VERSION,
   parseWorldInfo,
 } from '../../../ts/world/worldSchema.js';
+import {
+  BUNDLED_WORLDS,
+  readBundledWorld,
+} from '../../helpers/bundledWorlds.js';
 import { setupImageMock } from '../../helpers/setupImageMock.js';
-
-// The bundled worlds, read as text by Vite (the project has no Node types).
-const WORLD_FILES: [string, string][] = Object.entries(
-  import.meta.glob<string>('../../../store/world/*.world', {
-    query: '?raw',
-    import: 'default',
-    eager: true,
-  }),
-).map(([path, text]) => [path.split('/').pop()!, text]);
 
 const MARKING_KEYS = ['type', 'center', 'directionVector', 'width', 'height'];
 const ANCHOR_KEYS = ['p1', 'p2', 'offset', 'lateral', 'flipped'];
@@ -505,12 +500,20 @@ describe('bundled worlds', () => {
   });
 
   it('finds the bundled files', () => {
-    expect(WORLD_FILES.length).toBeGreaterThanOrEqual(6);
+    expect(BUNDLED_WORLDS.length).toBeGreaterThanOrEqual(6);
   });
 
-  it.each(WORLD_FILES)(
+  // Building the roads of all cities twice takes many minutes on CI. The rest
+  // of what `import:city` made is checked without that in bundledCities.test.ts.
+  const worlds = BUNDLED_WORLDS.filter(
+    (file) =>
+      !file.endsWith('_city.world') ||
+      ['Ashkelon_city.world', 'Sderot_city.world'].includes(file),
+  );
+  it.each(worlds)(
     '%s: load, save, load gives the same world in fewer bytes',
-    (_file, text) => {
+    (file) => {
+      const text = readBundledWorld(file);
       const original = JSON.parse(text) as {
         markings?: { type: string }[];
         graph: { points: unknown[]; segments: unknown[] };

@@ -88,7 +88,8 @@ const allCars = StoreManager.getAllCars(); // Every selectable car across all so
 
 ## Adding New Assets
 
-1. Place the file in `store/world/` or `store/car/`
+1. Place the file in `store/world/` or `store/car/`, or let `npm run import:city`
+   make the world of a city there ([OSM Import](OSMImport.md))
 2. Run `npm run store:manifest`. It appends the new file to `store/manifest.json`
    (existing order is kept — the first world is the default selection) and
    writes each world's metadata:

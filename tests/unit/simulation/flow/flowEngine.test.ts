@@ -317,7 +317,7 @@ describe('FlowEngine: the bundled city', () => {
       fast.advance(1);
       if (frame % 5 === 0) expectNoOverlap(fast, network);
     }
-    expect(fast.time).toBeCloseTo(8 * 3600 + minutes * 60);
+    expect(fast.time).toBeCloseTo(7 * 3600 + minutes * 60);
     expect(slow.time).toBe(fast.time);
     expect(slow.state).toEqual(fast.state);
     expect(slow.link).toEqual(fast.link);

@@ -42,9 +42,9 @@ describe('RushHourRun', () => {
   it('has a morning by default: 8 to 9, one car per 380 m²', () => {
     expect(DEFAULT_RUSH_HOUR).toEqual({
       areaPerCar: 380,
-      windowStart: 8 * 3600,
-      windowEnd: 9 * 3600,
-      windowPeak: 8 * 3600 + 20 * 60,
+      windowStart: 7 * 3600,
+      windowEnd: 8 * 3600,
+      windowPeak: 7 * 3600 + 20 * 60,
       peakShape: 'normal',
       exitShares: null,
       closedRoads: [],
@@ -59,7 +59,7 @@ describe('RushHourRun', () => {
     const { total } = run.counts();
     expect(total).toBeGreaterThanOrEqual(12);
     expect(run.counts()).toEqual({
-      time: 8 * 3600,
+      time: 7 * 3600,
       total,
       waiting: 0,
       driving: 0,

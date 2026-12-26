@@ -1,19 +1,8 @@
 import type { World } from '../world.js';
 import type { EditorViewport } from '../types.js';
-import type { Point } from '../../math/primitives/point.js';
-import { Polygon } from '../../math/primitives/polygon.js';
-import type { Segment } from '../../math/primitives/segment.js';
 import type { OsmData } from '../../math/osm-importer/osm.js';
 import { Osm } from '../../math/osm-importer/osm.js';
-import { Building } from '../items/building.js';
-import { Light } from '../markings/light.js';
-import { Crossing } from '../markings/crossing.js';
-import { Stop } from '../markings/stop.js';
-import { Yield } from '../markings/yield.js';
-import {
-  expandDirectionalMarking,
-  OSM_STOP_YIELD_SIZE_PX,
-} from '../osmDirectionalMarkings.js';
+import { applyOsmGen } from '../osmImport.js';
 import {
   yieldToBrowser,
   runChunkedGenerator,
@@ -167,99 +156,12 @@ export class WorldEditorOsmImporter {
             fraction: f,
           }),
       );
-      // Update the world's graph
-      world.graph.points = result.points;
-      world.graph.segments = result.segments;
-
-      // Import OSM node markings (traffic signals, pedestrian crossings, stop
-      // and give-way signs) as their corresponding Light/Crossing/Stop/Yield
-      // markings, anchored to the graph so they follow later road edits.
-      // Mutate the array in place: the world's TrafficLights holds this exact
-      // reference and reads the lights from it.
       overlay?.update({
         stage: 'roads',
         label: 'Placing traffic signs…',
         fraction: 1,
       });
-      world.markings.length = 0;
-      // `expandDirectionalMarking` needs the segments incident to each stop/
-      // yield node. Index them once by "x,y" endpoint key so each seed is an
-      // O(1) lookup instead of an O(segments) scan (near-linear over the map).
-      const incidentByKey = new Map<string, Segment[]>();
-      const nodeKeyOf = (p: Point): string => `${p.x},${p.y}`;
-      for (const seg of world.graph.segments) {
-        const k1 = nodeKeyOf(seg.p1);
-        const k2 = nodeKeyOf(seg.p2);
-        (incidentByKey.get(k1) ?? incidentByKey.set(k1, []).get(k1)!).push(seg);
-        if (k2 !== k1) {
-          (incidentByKey.get(k2) ?? incidentByKey.set(k2, []).get(k2)!).push(
-            seg,
-          );
-        }
-      }
-      // Import may place many markings; yield to the browser every few so it
-      // never blocks long enough to freeze the tab.
-      let markCount = 0;
-      const yieldEvery = async (): Promise<void> => {
-        if ((++markCount & 15) === 0) await yieldToBrowser();
-      };
-      const addMarking = (m: Light | Crossing | Stop | Yield): void => {
-        m.setAnchor(world.graph);
-        world.markings.push(m);
-      };
-      for (const l of result.lights) {
-        addMarking(new Light(l.center, l.directionVector, l.width));
-        await yieldEvery();
-      }
-      for (const c of result.crossings) {
-        addMarking(
-          new Crossing(
-            c.center,
-            c.directionVector,
-            c.width,
-            c.height ?? c.width,
-          ),
-        );
-        await yieldEvery();
-      }
-      for (const s of result.stops) {
-        for (const lane of expandDirectionalMarking(
-          s.center,
-          s.directionVector,
-          world.graph,
-          undefined,
-          incidentByKey.get(nodeKeyOf(s.center)) ?? [],
-        )) {
-          addMarking(
-            new Stop(
-              lane.center,
-              lane.directionVector,
-              OSM_STOP_YIELD_SIZE_PX,
-              OSM_STOP_YIELD_SIZE_PX,
-            ),
-          );
-        }
-        await yieldEvery();
-      }
-      for (const y of result.yields) {
-        for (const lane of expandDirectionalMarking(
-          y.center,
-          y.directionVector,
-          world.graph,
-          undefined,
-          incidentByKey.get(nodeKeyOf(y.center)) ?? [],
-        )) {
-          addMarking(
-            new Yield(
-              lane.center,
-              lane.directionVector,
-              OSM_STOP_YIELD_SIZE_PX,
-              OSM_STOP_YIELD_SIZE_PX,
-            ),
-          );
-        }
-        await yieldEvery();
-      }
+      await runChunkedGenerator(applyOsmGen(world, result), () => undefined);
       // Note: on-street parking (`parking:*`) is imported as segment metadata
       // (`parkingLeft`/`parkingRight`) and baked into the road envelope during
       // generation — not as standalone markings. See WorldGenerator/World.
@@ -302,20 +204,6 @@ export class WorldEditorOsmImporter {
       }
 
       this.closePanel(); // Close panel on success
-
-      // Real OSM building footprints (if the query returned any) become the
-      // world's buildings and flag it as OSM-sourced so generation never
-      // overwrites them. With no building ways the world stays `generated` and
-      // the procedural building generator runs as before.
-      if (result.buildings.length > 0) {
-        world.buildings = result.buildings.map(
-          (b) => new Building(new Polygon(b.points), b.height, b.houseNumber),
-        );
-        world.buildingSource = 'osm';
-      } else {
-        world.buildings = [];
-        world.buildingSource = 'generated';
-      }
 
       // Generate road (and, when auto-regen is on, item) geometry time-sliced
       // with the visible progress overlay so a large import never freezes the

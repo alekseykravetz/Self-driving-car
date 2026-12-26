@@ -12,15 +12,15 @@ Rules only, one line each, each ending with what enforces it: `[tsc]`, `[lint]`,
 
 **`npm run check` is the definition of done** — the gate CI runs: format check, lint with zero warnings, both type-checks, repo invariants, unit tests, browser tests. Without a downloaded Playwright Chromium: `PW_CHANNEL=chrome npm run check`.
 
-| Command                                              | Purpose                                                                                                                       |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `npm start`                                          | Dev: `tsc --watch`, static server on :9090, format + lint on save                                                             |
-| `npm run fix:all`                                    | Prettier + ESLint auto-fix — run before every commit                                                                          |
-| `npm run check`                                      | The gate; its parts: `format:check`, `lint:check`, `typecheck`, `check:repo`, `test`, `test:e2e`                              |
-| `npm test` / `npm run test:fast`                     | Unit tests: all / only those of changed files; `npm run test:coverage` adds coverage (floors in `vitest.config.ts` only rise) |
-| `npm run test:visual` / `npm run test:visual:update` | Playwright screenshots (not part of the gate) / re-record the baselines                                                       |
-| `npm run rebuild`                                    | Delete `js/` and recompile — clears `.js` files orphaned by a rename                                                          |
-| `npm run store:manifest`                             | Rewrite `store/manifest.json` after adding or editing a bundled world or car                                                  |
+| Command                                              | Purpose                                                                                                                                                     |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm start`                                          | Dev: `tsc --watch`, static server on :9090, format + lint on save                                                                                           |
+| `npm run fix:all`                                    | Prettier + ESLint auto-fix — run before every commit                                                                                                        |
+| `npm run check`                                      | The gate; its parts: `format:check`, `lint:check`, `typecheck`, `check:repo`, `test`, `test:e2e`                                                            |
+| `npm test` / `npm run test:fast`                     | Unit tests: all / only those of changed files; `npm run test:coverage` adds coverage (floors in `vitest.config.ts` only rise)                               |
+| `npm run test:visual` / `npm run test:visual:update` | Playwright screenshots (not part of the gate) / re-record the baselines                                                                                     |
+| `npm run rebuild`                                    | Delete `js/` and recompile — clears `.js` files orphaned by a rename                                                                                        |
+| `npm run store:manifest`                             | Rewrite `store/manifest.json` after adding or editing a bundled world or car; `npm run import:city` makes a world of a city of Israel (`docs/OSMImport.md`) |
 
 ## Fixed constraints
 

@@ -137,6 +137,12 @@ export class JunctionControl {
   #locked: Float64Array;
   #tickSeconds: number;
   #stepCount = 0;
+  /** Per link: the junction its light belongs to, or -1. */
+  #litJunction: Int32Array;
+  /** Per car: the junction whose light it passed last, or -1. */
+  #enteredOn: Int32Array;
+  /** Per link: the last step in which its red held a car on a road before. */
+  #heldInStep: Int32Array;
 
   // One step.
   #asking: number[] = [];
@@ -165,6 +171,13 @@ export class JunctionControl {
     this.#waitsSince = new Float64Array(cars).fill(Infinity);
     this.#locked = new Float64Array(cars);
     this.#order = new Float64Array(cars);
+    const links = traffic.linkLength.length;
+    this.#litJunction = new Int32Array(links).fill(NONE);
+    signals.layout.junctions.forEach((phases, junction) => {
+      for (const link of phases.flat()) this.#litJunction[link] = junction;
+    });
+    this.#enteredOn = new Int32Array(cars).fill(NONE);
+    this.#heldInStep = new Int32Array(links).fill(-2);
     this.stopIn = new Float64Array(cars).fill(Infinity);
     this.mergeAfter = new Int32Array(cars).fill(NONE);
     this.mergeGap = new Float64Array(cars);
@@ -185,6 +198,8 @@ export class JunctionControl {
   }
 
   #isWaitedFor(link: number): boolean {
+    // Where there is no place before the light, they wait a junction earlier.
+    if (this.#heldInStep[link] >= this.#stepCount - 1) return true;
     const { firstLane, first, behind, position } = this.#traffic;
     const light = this.#signals.layout.stopAt[link];
     for (let lane = firstLane[link]; lane < firstLane[link + 1]; lane++) {
@@ -333,17 +348,42 @@ export class JunctionControl {
     // The line before the wide junction the walk is in, or before the next one.
     let entry = NaN;
     let entryPrecedence = 0;
+    let enteredOn = this.#enteredOn[car];
+    /** Metres of the current link that belong to the junction before it. */
+    let blocked = 0;
     for (;;) {
       const next = nextLink(car, link);
       const movement = this.#movementOf(link, next);
       const distance = start + linkLength[link];
       const line = distance - (movement?.setback ?? 0);
       const toLight = start + this.#signals.layout.stopAt[link];
-      if (toLight >= 0 && toLight >= braking && this.#isRed(link)) {
+      const litJunction = this.#litJunction[link];
+      const isOwnLink = link === linkOf[car];
+      // Who came in on green clears the junction: a second light in the middle
+      // of it, with no place to wait before it, may never be green with the
+      // first one.
+      const isClearing =
+        !isOwnLink &&
+        litJunction !== NONE &&
+        litJunction === enteredOn &&
+        this.#signals.layout.stopAt[link] - blocked < carLength;
+      if (
+        toLight >= 0 &&
+        toLight >= braking &&
+        !isClearing &&
+        this.#isRed(link)
+      ) {
+        if (!isOwnLink && toLight < DETECTOR_LENGTH) {
+          this.#heldInStep[link] = this.#stepCount;
+        }
         // A light may hang beyond the place where a car is out of the way.
         const isLineFirst = line >= braking && line < toLight;
         this.#stop(car, isLineFirst ? line : toLight);
         return;
+      }
+      if (litJunction !== NONE) {
+        enteredOn = litJunction;
+        if (isOwnLink) this.#enteredOn[car] = litJunction;
       }
       const isInside = this.#isInside(link);
       if (!isInside) {
@@ -405,6 +445,7 @@ export class JunctionControl {
         }
       }
       start += linkLength[link];
+      blocked = movement?.clearance ?? 0;
       link = next;
       lane = toLane;
       if (leader === NONE && lastOn[lane] !== car) leader = lastOn[lane];

@@ -22,13 +22,13 @@ describe('<rush-hour-panel>', () => {
 
   it('shows the default morning', () => {
     expect(find<HTMLInputElement>('rushAreaPerCar').value).toBe('380');
-    expect(find<HTMLInputElement>('rushWindowStart').value).toBe('08:00');
-    expect(find<HTMLInputElement>('rushWindowEnd').value).toBe('09:00');
+    expect(find<HTMLInputElement>('rushWindowStart').value).toBe('07:00');
+    expect(find<HTMLInputElement>('rushWindowEnd').value).toBe('08:00');
     expect(panel.settings).toEqual({
       areaPerCar: 380,
-      windowStart: 28800,
-      windowEnd: 32400,
-      windowPeak: 30000,
+      windowStart: 25200,
+      windowEnd: 28800,
+      windowPeak: 26400,
       peakShape: 'normal',
       exitShares: null,
     });
@@ -38,13 +38,13 @@ describe('<rush-hour-panel>', () => {
     const listener = vi.fn();
     panel.setSettingsListener(listener);
     type('rushAreaPerCar', '200');
-    type('rushWindowEnd', '08:30');
+    type('rushWindowEnd', '07:30');
     expect(listener).toHaveBeenLastCalledWith({
       areaPerCar: 200,
-      windowStart: 28800,
-      windowEnd: 30600,
+      windowStart: 25200,
+      windowEnd: 27000,
       // Still a third of the way through.
-      windowPeak: 29400,
+      windowPeak: 25800,
       peakShape: 'normal',
       exitShares: null,
     });
@@ -54,10 +54,10 @@ describe('<rush-hour-panel>', () => {
   it('corrects what cannot be simulated, and shows the correction', () => {
     type('rushAreaPerCar', '1');
     expect(panel.settings.areaPerCar).toBe(50);
-    type('rushWindowEnd', '07:00');
-    expect(find<HTMLInputElement>('rushWindowEnd').value).toBe('08:05');
+    type('rushWindowEnd', '06:00');
+    expect(find<HTMLInputElement>('rushWindowEnd').value).toBe('07:05');
     type('rushWindowStart', '');
-    expect(find<HTMLInputElement>('rushWindowStart').value).toBe('08:00');
+    expect(find<HTMLInputElement>('rushWindowStart').value).toBe('07:00');
     type('rushWindowStart', '23:59');
     expect(find<HTMLInputElement>('rushWindowEnd').value).toBe('23:59');
     expect(panel.settings.windowEnd).toBeGreaterThan(
@@ -66,10 +66,10 @@ describe('<rush-hour-panel>', () => {
   });
 
   it('takes the busiest moment, inside the window', () => {
-    type('rushWindowPeak', '08:45');
-    expect(panel.settings.windowPeak).toBe(8.75 * 3600);
+    type('rushWindowPeak', '07:45');
+    expect(panel.settings.windowPeak).toBe(7.75 * 3600);
     type('rushWindowPeak', '11:00');
-    expect(find<HTMLInputElement>('rushWindowPeak').value).toBe('09:00');
+    expect(find<HTMLInputElement>('rushWindowPeak').value).toBe('08:00');
     const press = (shape: string): void =>
       panel.querySelector<HTMLElement>(`[data-peak="${shape}"]`)!.click();
     press('even');
@@ -330,11 +330,11 @@ describe('<rush-hour-panel>', () => {
 
   it('draws the cars on the road over the morning', () => {
     panel.setHistory([
-      { time: 28800, driving: 0 },
-      { time: 28860, driving: 42 },
+      { time: 25200, driving: 0 },
+      { time: 25260, driving: 42 },
     ]);
-    expect(find('rushChart').textContent).toContain('Most: 42 at 08:01');
-    expect(find('rushChart').textContent).toContain('09:00');
+    expect(find('rushChart').textContent).toContain('Most: 42 at 07:01');
+    expect(find('rushChart').textContent).toContain('08:00');
   });
 
   it('explains every colour', () => {

@@ -111,7 +111,7 @@ test('a city drives out, stops and starts again', async ({ page }) => {
   await expect(page.locator('#rushPlan')).toContainText('9 city exits', {
     timeout: 60_000,
   });
-  await expect(page.locator('#rushClock')).toHaveText('08:00:00');
+  await expect(page.locator('#rushClock')).toHaveText('07:00:00');
 
   // Fewer cars when a car stands for more square metres of house.
   const cars = async (): Promise<number> =>
@@ -168,7 +168,7 @@ test('a city drives out, stops and starts again', async ({ page }) => {
   await expect(page.locator('#rushClock')).toHaveText(clock);
 
   await page.locator('#rushResetBtn').click();
-  await expect(page.locator('#rushClock')).toHaveText('08:00:00');
+  await expect(page.locator('#rushClock')).toHaveText('07:00:00');
   await expect(page.locator('#rushDriving')).toHaveText('0');
   await expect(start).toBeEnabled();
 

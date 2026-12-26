@@ -256,6 +256,7 @@ Environment generation and interactive editing.
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `world.ts`                            | World class structure, properties, draw, static loader                                                                                               |
 | `generation/worldGenerator.ts`        | Procedural road/lane/separator/building/tree generation                                                                                              |
+| `osmImport.ts`                        | `applyOsmGen`: puts parsed OpenStreetMap data into a world; shared by the editor and `scripts/import-city.mjs`                                       |
 | `corridor.ts`                         | Standalone drivable-path object (authored or on-the-fly)                                                                                             |
 | `traffic/`                            | The road network compiled from the graph, and the traffic lights every page uses                                                                     |
 | `types.ts`                            | World-layer types and ports: `IWorld`, `EditorType`, `BrushState`/`SegmentMetadata`, `EditorViewport`, `WorldEditorPersistence`                      |

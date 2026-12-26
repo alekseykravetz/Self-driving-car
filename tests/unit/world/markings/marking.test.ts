@@ -50,6 +50,38 @@ describe('Marking', () => {
     expect(typeof m.anchor!.lateral).toBe('number');
   });
 
+  describe('at a junction', () => {
+    const [west, middle, east, south] = [
+      new Point(-200, 0),
+      new Point(0, 0),
+      new Point(200, 0),
+      new Point(0, 200),
+    ];
+    const graph = new Graph(
+      [west, middle, east, south],
+      [
+        new Segment(west, middle),
+        new Segment(middle, east),
+        new Segment(middle, south),
+      ],
+    );
+
+    it('a sign keeps its direction where a side road is nearer', () => {
+      // On the right lane of the main road, right above the side road.
+      const sign = new Marking(new Point(0, 25), new Point(1, 0), 50, 50);
+      sign.setAnchor(graph);
+      sign.reanchor(graph);
+      expect(sign.directionVector.x).toBeCloseTo(1);
+      expect([sign.center.x, sign.center.y]).toEqual([0, 25]);
+    });
+
+    it('one that stands on no road of its direction takes the nearest', () => {
+      const sign = new Marking(new Point(3, 150), new Point(1, 0), 50, 50);
+      sign.setAnchor(graph);
+      expect(sign.anchor!.p2.y).toBe(200);
+    });
+  });
+
   it('setAnchor() on graph with no segments creates no anchor', () => {
     const m = makeMarking();
     const graph = new Graph();

@@ -10,18 +10,15 @@ import {
   loadWorldOrEmpty,
 } from '../../../ts/world/loader/loadWorld.js';
 import { World } from '../../../ts/world/world.js';
+import {
+  BUNDLED_WORLDS,
+  readBundledWorld,
+} from '../../helpers/bundledWorlds.js';
 import { setupImageMock } from '../../helpers/setupImageMock.js';
 
 // The bundled assets, read as text by Vite (the project has no Node types).
 const rawFiles = (files: Record<string, string>): [string, string][] =>
   Object.entries(files).map(([path, text]) => [path.split('/').pop()!, text]);
-const WORLD_FILES = rawFiles(
-  import.meta.glob<string>('../../../store/world/*.world', {
-    query: '?raw',
-    import: 'default',
-    eager: true,
-  }),
-);
 const CAR_FILES = rawFiles(
   import.meta.glob<string>('../../../store/car/*.car', {
     query: '?raw',
@@ -30,7 +27,7 @@ const CAR_FILES = rawFiles(
   }),
 );
 const bundledWorld = (name: string): unknown =>
-  JSON.parse(WORLD_FILES.find(([file]) => file === name)![1]);
+  JSON.parse(readBundledWorld(name));
 
 const MARKING = {
   type: 'stop',
@@ -238,7 +235,7 @@ describe('parseCarInfo', () => {
 describe('bundled assets', () => {
   it('finds the bundled files', () => {
     expect(CAR_FILES.length).toBeGreaterThanOrEqual(8);
-    expect(WORLD_FILES.length).toBeGreaterThanOrEqual(6);
+    expect(BUNDLED_WORLDS.length).toBeGreaterThanOrEqual(6);
   });
 
   it.each(CAR_FILES)('car %s passes the validator', (_file, text) => {
@@ -246,8 +243,8 @@ describe('bundled assets', () => {
     expect(result.ok ? '' : result.error).toBe('');
   });
 
-  it.each(WORLD_FILES)('world %s passes the validator', (_file, text) => {
-    const result = parseWorldInfo(JSON.parse(text));
+  it.each(BUNDLED_WORLDS)('world %s passes the validator', (file) => {
+    const result = parseWorldInfo(JSON.parse(readBundledWorld(file)));
     expect(result.ok ? '' : result.error).toBe('');
   });
 });

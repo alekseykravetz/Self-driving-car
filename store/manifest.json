@@ -41,6 +41,174 @@
       "roads": 890,
       "hasStart": true,
       "hasTarget": false
+    },
+    {
+      "file": "Afula_city.world",
+      "bytes": 3959938,
+      "roads": 12763,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Arad_city.world",
+      "bytes": 2906325,
+      "roads": 10059,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Beit_Shemesh_city.world",
+      "bytes": 7958574,
+      "roads": 27518,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Dimona_city.world",
+      "bytes": 4045729,
+      "roads": 14678,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Karmiel_city.world",
+      "bytes": 5522352,
+      "roads": 18145,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Kiryat_Gat_city.world",
+      "bytes": 3258132,
+      "roads": 11171,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Kiryat_Shmona_city.world",
+      "bytes": 2822675,
+      "roads": 9706,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Nahariya_city.world",
+      "bytes": 3698234,
+      "roads": 12807,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Sderot_city.world",
+      "bytes": 2744886,
+      "roads": 9145,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Tiberias_city.world",
+      "bytes": 2955920,
+      "roads": 9677,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Acre_city.world",
+      "bytes": 2803466,
+      "roads": 9721,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Ashdod_city.world",
+      "bytes": 6760668,
+      "roads": 20735,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Herzliya_city.world",
+      "bytes": 7321943,
+      "roads": 20323,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Kfar_Saba_city.world",
+      "bytes": 5723287,
+      "roads": 18621,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Nazareth_city.world",
+      "bytes": 5624861,
+      "roads": 19004,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Netanya_city.world",
+      "bytes": 6857661,
+      "roads": 19696,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Netivot_city.world",
+      "bytes": 3243657,
+      "roads": 11978,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Ofakim_city.world",
+      "bytes": 2742953,
+      "roads": 9276,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Beer_Sheva_city.world",
+      "bytes": 12966542,
+      "roads": 39850,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Holon_city.world",
+      "bytes": 10692225,
+      "roads": 27582,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Petah_Tikva_city.world",
+      "bytes": 10536845,
+      "roads": 27063,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Rishon_LeZion_city.world",
+      "bytes": 15026136,
+      "roads": 43150,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Bat_Yam_city.world",
+      "bytes": 5824634,
+      "roads": 15704,
+      "hasStart": true,
+      "hasTarget": false
+    },
+    {
+      "file": "Haifa_city.world",
+      "bytes": 16894326,
+      "roads": 48676,
+      "hasStart": true,
+      "hasTarget": false
     }
   ],
   "cars": [

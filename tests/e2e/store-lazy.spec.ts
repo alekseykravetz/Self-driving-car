@@ -11,6 +11,10 @@ import { test, expect, type Page } from '@playwright/test';
 
 const CITY = 'Ashkelon_city.world';
 
+interface Manifest {
+  worlds: unknown[];
+}
+
 /** The `.world` files the page asks for, in request order. */
 function watchWorldRequests(page: Page): string[] {
   const files: string[] = [];
@@ -30,10 +34,12 @@ test('the landing page lists all worlds but downloads only the preview world', a
   );
   await page.goto('/', { waitUntil: 'load' });
   expect((await manifest).ok()).toBe(true);
+  const { worlds: listed } = (await (await manifest).json()) as Manifest;
+  expect(listed.length).toBeGreaterThanOrEqual(6);
 
   // The Store panel shows every bundled world without their files.
   const rows = page.locator('#storeWorldsBody tr');
-  await expect(rows).toHaveCount(6);
+  await expect(rows).toHaveCount(listed.length);
   await expect(page.locator('#storeWorldsBody')).toContainText('Ashkelon_city');
   expect(worlds, 'world files fetched to list the worlds').toEqual([]);
 
@@ -57,7 +63,11 @@ test('a simulator page downloads only the selected world', async ({ page }) => {
 
 test('picking another world downloads that world, once', async ({ page }) => {
   const worlds = watchWorldRequests(page);
+  const manifest = page.waitForResponse((r) =>
+    r.url().endsWith('/store/manifest.json'),
+  );
   await page.goto('/html/traffic.html', { waitUntil: 'load' });
+  const { worlds: listed } = (await (await manifest).json()) as Manifest;
   await page.waitForLoadState('networkidle');
   expect(worlds).toEqual(['circle.world']);
 
@@ -72,9 +82,11 @@ test('picking another world downloads that world, once', async ({ page }) => {
     await page.locator('#loadWorldBtn').click();
   };
 
-  // All six worlds are offered although only one has been downloaded.
+  // All worlds are offered although only one has been downloaded.
   await page.locator('#loadWorldBtn').click();
-  await expect(page.locator('#worldPickerList input')).toHaveCount(6);
+  await expect(page.locator('#worldPickerList input')).toHaveCount(
+    listed.length,
+  );
   await page.locator('#loadWorldBtn').click();
 
   await pick('mirror.world');

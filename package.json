@@ -21,6 +21,7 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "check:repo": "node scripts/check-repo.mjs",
     "store:manifest": "node scripts/store-manifest.mjs",
+    "import:city": "node scripts/import-city.mjs",
     "check": "npm run format:check && npm run lint:check && npm run typecheck && npm run check:repo && npm test && npm run test:e2e",
     "lint:watch": "node --watch --watch-path=ts node_modules/eslint/bin/eslint.js ts/**/*.ts --fix",
     "graphify": "python3 -m graphify update .",

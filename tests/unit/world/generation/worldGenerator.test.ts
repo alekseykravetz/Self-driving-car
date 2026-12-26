@@ -108,6 +108,24 @@ describe('WorldGenerator', () => {
     expect(world.roadBorders.length).toBeGreaterThan(0);
   });
 
+  it('generateRoads copes with the borders of a large city', () => {
+    const world = createEmptyWorld();
+    const roads = 20_000;
+    for (let i = 0; i < roads; i++) {
+      const x = (i % 150) * 200;
+      const y = Math.floor(i / 150) * 100;
+      const [p1, p2] = [new Point(x, y), new Point(x + 100, y)];
+      world.graph.points.push(p1, p2);
+      world.graph.segments.push(new Segment(p1, p2));
+    }
+
+    WorldGenerator.generateRoads(world);
+
+    // More than a call takes as arguments: `push(...borders)` threw here.
+    expect(world.roadBorders.length).toBeGreaterThan(130_000);
+    expect(world.laneGuides.length).toBe(2 * roads);
+  });
+
   it('generateRoads creates lane guides', () => {
     const world = createWorldWithRoad();
 

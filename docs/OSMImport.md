@@ -59,6 +59,34 @@ footprints from the query are preserved as OSM buildings instead of being
 replaced by procedural buildings. Large imports run in stages and display a
 progress overlay.
 
+## Importing a whole city into the store
+
+A city is too large to paste into the editor. `scripts/import-city.mjs` does all
+of the above for one city of Israel, with the same code (`applyOsmGen` in
+`ts/world/osmImport.ts`), and writes `store/world/<File_name>.world`:
+
+```bash
+npm run rebuild
+npm run import:city -- "קריית גת" Kiryat_Gat_city
+npm run store:manifest
+```
+
+- The first argument is the name of the city in OpenStreetMap, in any of its
+  languages. `--data <file.json>` keeps the answer of the server in a file, and
+  reads it from there the next time.
+- The map holds the buildings inside the municipal border and the roads up to
+  1.5 km outside it. Cut at the border itself, most ways out end in the middle
+  of an interchange, and a whole city queues for the one that is left.
+- The script puts a Start on a main street near the middle, for the training
+  pages.
+- Before it saves the world it runs the whole Rush Hour in it (a minute for a
+  town, much longer for a large city). It refuses a city without exits, one
+  where the traffic stands still for good, and one where the junction rules lock
+  in more than one car in a thousand. A long jam that keeps moving is no reason.
+  `--no-check` skips this.
+- What OpenStreetMap does not know is missing: in Hadera, for example, only 153
+  buildings are drawn (December 2026), so hardly anybody drives there.
+
 ## Included example
 
 [`saves/tel-aviv-osm-data.json`](../saves/tel-aviv-osm-data.json) is a raw

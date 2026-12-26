@@ -48,7 +48,7 @@ it('everybody gets out, and the rules lock nobody in', () => {
   expect(run.lightColors().filter((color) => color === 'off').length).toBe(0);
 
   let most = 0;
-  while (!run.isFinished && run.counts().time < 11.5 * 3600) {
+  while (!run.isFinished && run.counts().time < 10.5 * 3600) {
     run.advance(60);
     most = Math.max(most, run.counts().driving);
   }

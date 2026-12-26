@@ -26,12 +26,25 @@ export interface MarkAccumulator {
 }
 
 /**
+ * The upstream side by the node's direction tag. Some tags name the end of a
+ * one-way road that the traffic leaves by: a mistake, which is ignored.
+ */
+function taggedApproach({
+  directedApproach,
+  neighbors,
+}: MarkAccumulator): Point | undefined {
+  const tagged = neighbors.filter((n) => n.point === directedApproach);
+  const isAgainstTraffic = tagged.length > 0 && !tagged.some((n) => n.approach);
+  return isAgainstTraffic ? undefined : directedApproach;
+}
+
+/**
  * Places an approach-facing marking (a traffic light) so it sits on the correct
  * approach arm, centred on the road, at the stop line just before the junction.
  *
  * Facing is resolved in priority order:
  *   1. `directedApproach` — from the node's `traffic_signals:direction` tag
- *      (authoritative when present).
+ *      (authoritative, unless it contradicts a one-way road).
  *   2. Radial — the approach neighbour pointing most outward from the centroid
  *      of the other signals at the same junction (a nearby cluster).
  *   3. `throughAxis` — the straight-through road, drawn at the node (isolated
@@ -46,7 +59,9 @@ export function placeApproachMarking(
   allEntries: MarkAccumulator[],
   width: number,
 ): OsmMarkingPlacement | undefined {
-  const { center, neighbors, directedApproach } = entry;
+  const { center, neighbors } = entry;
+  const directedApproach = taggedApproach(entry);
+  const approachable = neighbors.filter((n) => n.approach);
   let bestUnit: Point | undefined;
   let bestPoint: Point | undefined;
 
@@ -77,7 +92,6 @@ export function placeApproachMarking(
       const radial = subtract(center, centroid); // outward = approach side
       const radialUnit =
         radial.x !== 0 || radial.y !== 0 ? normalize(radial) : undefined;
-      const approachable = neighbors.filter((n) => n.approach);
       const pool = approachable.length > 0 ? approachable : neighbors;
       let bestScore = -Infinity;
       for (const n of pool) {
@@ -152,17 +166,20 @@ function withTraffic(
  * text must read for the approaching driver. Returns a unit vector pointing
  * back toward the oncoming traffic (the caller negates this to get the
  * canonical travel direction, into the junction). Priority:
- *   1. `directedApproach` — the node's `direction` tag.
+ *   1. `directedApproach` — the node's `direction` tag, unless it contradicts
+ *      a one-way road.
  *   2. The single one-way approach neighbour (the upstream side) when the road
  *      is one-way (exactly one approach side, at least one non-approach side).
  *   3. Two-way road: face AWAY from the junction — the driver approaches the
  *      more-connected node, so orient toward the neighbour most opposite to the
  *      highest-`degree` (junction) neighbour.
  *   4. `throughAxis` — no junction cue (e.g. mid-block); sign not resolvable.
+ * A guess of 3 or 4 is turned around when no traffic comes from that side.
  * Returns `undefined` when no usable direction exists.
  */
 export function approachFacingDir(entry: MarkAccumulator): Point | undefined {
-  const { center, neighbors, directedApproach } = entry;
+  const { center, neighbors } = entry;
+  const directedApproach = taggedApproach(entry);
 
   // 1. Authoritative direction tag: face the upstream (approach) side.
   if (directedApproach) {
@@ -203,7 +220,7 @@ export function approachFacingDir(entry: MarkAccumulator): Point | undefined {
           upstream = x;
         }
       }
-      return normalize(upstream.d);
+      return upstreamSide(normalize(upstream.d), center, neighbors);
     }
   }
 
@@ -212,7 +229,17 @@ export function approachFacingDir(entry: MarkAccumulator): Point | undefined {
     center,
     neighbors.map((n) => n.point),
   );
-  return axis ? normalize(axis) : undefined;
+  return axis ? upstreamSide(normalize(axis), center, neighbors) : undefined;
+}
+
+/** Turns a guess around when only the other side has traffic that comes in. */
+function upstreamSide(
+  guess: Point,
+  center: Point,
+  neighbors: readonly MarkNeighbor[],
+): Point {
+  const travel = withTraffic(new Point(-guess.x, -guess.y), center, neighbors);
+  return new Point(-travel.x, -travel.y);
 }
 
 /**

@@ -16,6 +16,7 @@ import {
   add,
   getNearestSegment,
 } from '../../math/utils.js';
+import { LANE_WIDTH_PX } from '../../math/worldUnits.js';
 import { drawPolygon } from '../../rendering/polygonRenderer.js';
 
 export type MarkingType =
@@ -67,6 +68,9 @@ export interface MarkingInfo {
   height: number;
   anchor?: MarkingAnchorInfo;
 }
+
+/** A road runs the way of a marking within 45 degrees. */
+const ALIGNED_COSINE = Math.SQRT1_2;
 
 /** Finds the graph segment matching a saved anchor (same endpoint order). */
 function findAnchorSegment(
@@ -124,11 +128,11 @@ export class Marking {
 
   /**
    * Computes and stores a graph-relative anchor from the marking's current
-   * position, binding it to the nearest graph segment. Called when a marking is
+   * position, binding it to the road it stands on. Called when a marking is
    * placed in the editor so it can later follow road edits.
    */
   setAnchor(graph: Graph): void {
-    const seg = getNearestSegment(this.center, graph.segments);
+    const seg = this.#roadBelow(graph.segments);
     if (!seg) return;
     this.#anchorSegment = seg;
     const proj = seg.projectPoint(this.center);
@@ -147,6 +151,25 @@ export class Marking {
       lateral,
       flipped,
     };
+  }
+
+  /**
+   * The nearest road. In a junction that may be the crossing one, and
+   * `reanchor` would turn the marking along it: a road that runs the way of the
+   * marking goes first, if the marking stands on it.
+   */
+  #roadBelow(segments: Segment[]): Segment | null {
+    const isAligned = (segment: Segment): boolean =>
+      Math.abs(dot(segment.directionVector(), this.directionVector)) >
+      ALIGNED_COSINE;
+    const nearest = getNearestSegment(this.center, segments);
+    if (!nearest || isAligned(nearest)) return nearest;
+    const own = getNearestSegment(this.center, segments.filter(isAligned));
+    const isOnIt =
+      own &&
+      own.distanceToPoint(this.center) <=
+        ((own.lanes ?? 2) * LANE_WIDTH_PX) / 2;
+    return isOnIt ? own : nearest;
   }
 
   /**

@@ -176,6 +176,40 @@ describe('a traffic light', () => {
   });
 });
 
+/**
+ * A left or right turn with a second light 5 m behind the first junction, in
+ * the phase of the crossing road: no car fits between the two.
+ */
+describe('a second light in the middle of a junction', () => {
+  const BEHIND = at(0, 15);
+  const FAR_EAST = at(300, 15);
+  const roads = [
+    into(WEST),
+    into(NORTH),
+    into(EAST),
+    { ...into(WEST), through: [CENTRE, BEHIND] },
+    { ...outTo(EAST), through: [BEHIND, FAR_EAST] },
+    { ...outTo(SOUTH), through: [BEHIND, SOUTH] },
+    // Its cars cross the turn, so nobody may stop in the junction.
+    outTo(at(-300, 60)),
+  ];
+  const [x, y] = at(0, 5);
+  const inner = { center: { x, y }, directionVector: { x: 0, y: 1 } };
+
+  it.each([
+    ['who came in on green clears the junction', WEST],
+    ['who came in without a light gets a green there', EAST],
+  ])('%s', (_, lit) => {
+    const town = new Town(roads, {
+      lights: [lightFor(lit), inner],
+      givesWay: [],
+    });
+    const engine = town.start(town.queue(WEST, CENTRE, FAR_EAST, 12));
+    runUntilEmpty(engine, 300);
+    expect(engine.freedCars).toBe(0);
+  });
+});
+
 /** Runs a town with and without the others; how much later is one car? */
 function delayOf(town: Town, trip: Trip, others: Trip[]): number {
   const arrival = (trips: Trip[]): number => {

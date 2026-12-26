@@ -220,6 +220,8 @@ function hasParkingSide(
 
 // --- Converted Osm Object ---
 
+const roundPx = (value: number): number => Math.round(value * 100) / 100;
+
 type OsmPoint = Point & {
   id: number;
 };
@@ -322,7 +324,9 @@ export class Osm {
       const x =
         deltaLon === 0 ? width / 2 : invLerp(minLon, maxLon, node.lon) * width;
 
-      const point = new Point(x, y) as OsmPoint;
+      // A hundredth of a pixel is finer than the seven digits of OSM, and
+      // saves a third of a city's file.
+      const point = new Point(roundPx(x), roundPx(y)) as OsmPoint;
       point.id = node.id; // Attach OSM ID to the Point object (requires Point class modification)
       nodeMap.set(node.id, point); // Store in map for quick lookup
       // Node conversion is O(nodes); yield through the ~0.15→0.3 progress band.
@@ -612,6 +616,8 @@ export class Osm {
       const roadWidth = lanes * LANE_WIDTH_PX;
 
       if (kind === 'light') {
+        // No traffic comes here, as where the map is cut: it stops nobody.
+        if (!neighbors.some(({ approach }) => approach)) continue;
         const placement = placeApproachMarking(
           entry,
           markEntries,

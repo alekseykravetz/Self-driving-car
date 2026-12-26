@@ -55,9 +55,11 @@ export type PeakShape = 'even' | 'normal' | 'sharp';
 export const DEFAULT_DEMAND: Readonly<DemandOptions> = {
   areaPerCar: 380,
   maxCarsPerBuilding: 10,
-  windowStart: 8 * 3600,
-  windowPeak: 8 * 3600 + 20 * 60,
-  windowEnd: 9 * 3600,
+  // Traffic counts of the Ministry of Transport: the junctions of Israel are
+  // busiest from 7:30 to 8:30, the ways out of Ashkelon from 6:45 to 7:45.
+  windowStart: 7 * 3600,
+  windowPeak: 7 * 3600 + 20 * 60,
+  windowEnd: 8 * 3600,
   peakShape: 'normal',
   exitShares: null,
 };

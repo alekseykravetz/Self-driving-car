@@ -463,3 +463,5 @@ Detailed technical documentation is maintained in the `docs/` directory:
 ## License
 
 ISC
+
+The city maps in `store/world/` are made from data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License.

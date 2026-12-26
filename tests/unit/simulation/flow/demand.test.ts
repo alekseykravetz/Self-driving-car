@@ -171,7 +171,7 @@ describe('createDemand: when cars leave', () => {
   const leavingBetween = (from: number, to: number): number =>
     trips.filter(
       ({ departAt }) =>
-        departAt >= (8 * 60 + from) * 60 && departAt < (8 * 60 + to) * 60,
+        departAt >= (7 * 60 + from) * 60 && departAt < (7 * 60 + to) * 60,
     ).length;
 
   it('only inside the window, in order', () => {

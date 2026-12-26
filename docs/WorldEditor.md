@@ -555,6 +555,13 @@ per placement, `setAnchor`s it, and pushes onto `world.markings` **in place**
 the road at the node (via `throughAxis`, the two most-opposite neighbours) and
 drawn there — width = full road (`lanes * LANE_WIDTH_PX`).
 
+**Anchors.** `Marking.setAnchor()` binds a marking to the road it stands on, and
+`reanchor()` turns it along that road. In a junction the nearest road may be the
+crossing one, so a road that runs the way of the marking (within 45 degrees) and
+has the marking on it goes first. Before that, some signs and lights of imported
+junctions were turned by 90 degrees; `bundledCities.test.ts` checks every sign of
+every city in the store.
+
 **Parking** differs from the four node markings above: OSM tags parking as a
 **way-side attribute** (`parking:right*` / `parking:left*` / `parking:both*`,
 and the legacy `parking:lane:*`), not a discrete node, and it is a **road
@@ -580,7 +587,8 @@ hand-drawn segments.
 **Stops / give-ways** are DIRECTIONAL painted markings — the "STOP" / "YIELD"
 text must read for the approaching driver. `approachFacingDir()` resolves the
 upstream (oncoming-traffic) direction in priority order: (1) the node's
-`direction` tag; (2) the single one-way approach neighbour (the upstream side);
+`direction` tag, unless it contradicts a one-way road (a mistake in the data:
+13 signs of Karmiel had it); (2) the single one-way approach neighbour (the upstream side);
 (3) on a two-way road, face **away from the junction** — the driver approaches
 the more-connected node, so the sign faces the neighbour most opposite to the
 highest-`degree` one (`degree` = how many way-endpoints reference the node); (4)
@@ -619,7 +627,7 @@ facing in priority order:
 1. **Direction tag** — if the node has `direction` or `traffic_signals:direction`
    (`forward` = controls traffic in way-node order, approaching from the previous
    node; `backward` = the opposite), that authoritatively picks the approach
-   neighbour. (Preferred from a through/interior node when the node is in several
+   neighbour, unless it contradicts a one-way road. (Preferred from a through/interior node when the node is in several
    ways.)
 2. **Radial** — otherwise, signals within `SIGNAL_CLUSTER_RADIUS_PX` (400
    world-px ≈ 28 m) form one junction; the arm is the approach-side neighbour

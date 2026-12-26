@@ -158,9 +158,15 @@ function* wgGenerateRoadsGen(world: WorldGeneratable): Generator<number, void> {
 
   const roadPolygons = world.envelopes.map((envelope) => envelope.polygon);
   const borders = yield* remapGen(unionGen(roadPolygons), 0.1, 1);
-  world.roadBorders.push(...borders);
-  world.laneGuides.push(...wgGenerateLaneGuides(world.graph));
-  world.separatorBorders.push(...wgGenerateSeparatorBorders(world.graph));
+  append(world.roadBorders, borders);
+  append(world.laneGuides, wgGenerateLaneGuides(world.graph));
+  append(world.separatorBorders, wgGenerateSeparatorBorders(world.graph));
+}
+
+/** `push(...items)` overflows the stack from about 120,000 items on, which
+ * the road borders of a large city reach. */
+function append<T>(target: T[], items: readonly T[]): void {
+  for (const item of items) target.push(item);
 }
 
 export class WorldGenerator {
